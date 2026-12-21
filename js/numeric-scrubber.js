@@ -118,6 +118,15 @@
       return Number.isFinite(value) && value > 0 ? value : 1;
     }
 
+    // Direct typing remains possible for warmups and logging off-list sets.
+    function move(value, distance, blankAtEdge = false) {
+      if (!distance) return value;
+      if (!input.dataset.weights) return round(value + distance * step());
+      const values = input.dataset.weights.split(",").map(Number);
+      const candidates = distance > 0 ? values.filter(v => v > value) : values.filter(v => v < value).reverse();
+      return candidates[Math.abs(distance)-1] ?? (blankAtEdge ? null : candidates.at(-1) ?? value);
+    }
+
     function unit() {
       return String(input.dataset.scrubberUnit || "");
     }
@@ -132,7 +141,7 @@
 
     function render(value, offset = 0, snapping = false) {
       preview = normalize(value);
-      const currentStep = step();
+
 
       const distances =
         input.disabled
@@ -142,8 +151,8 @@
       track.innerHTML =
         distances
           .map((distance) => {
-          const itemValue = round(preview + distance * currentStep);
-          const unavailable = itemValue < min() || itemValue > max();
+          const itemValue = move(preview, distance, true);
+          const unavailable = itemValue == null || itemValue < min() || itemValue > max();
           const classes = [
             "numeric-scrubber-item",
             distance === 0 ? "is-selected" : "",
@@ -223,7 +232,7 @@
         return;
       }
       const before = committed;
-      const after = commit(committed + direction * step());
+      const after = commit(move(committed, direction));
       if (Math.abs(after - before) > 0.000001) {
         feedback();
       }
@@ -298,14 +307,14 @@
       event.preventDefault();
       const pixels = Math.max(28, number(input.dataset.scrubberPixelsPerStep, 44));
       const index = Math.round(dx / pixels);
-      const next = normalize(startValue + index * step());
+      const next = normalize(move(startValue, index));
 
       if (Math.abs(next - preview) > 0.000001) {
         preview = next;
         feedback();
       }
 
-      const actualIndex = Math.round((preview - startValue) / step());
+      const actualIndex = input.dataset.weights ? index : Math.round((preview - startValue) / step());
       const remainder = dx - actualIndex * pixels;
       const offset = -clamp(remainder, -pixels * 0.48, pixels * 0.48);
       render(preview, offset);

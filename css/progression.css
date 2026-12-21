@@ -215,3 +215,71 @@
   }
 }
 
+
+.progression-evidence {
+  font-size:12px;
+  line-height:1.55;
+  margin-top:8px;
+  color:var(--muted);
+}
+.progression-evidence summary {
+  color:var(--accent);
+  cursor:pointer;
+  font-weight:700;
+  padding:11px 0;
+}
+.progression-evidence p {margin:3px 0 8px}
+.progression-evidence div {
+  display:grid;
+  grid-template-columns:4em 1fr auto;
+  gap:5px;
+  padding:8px 0;
+  border-top:1px solid var(--line);
+}
+.progression-evidence strong {color:var(--text);font-size:13px;overflow-wrap:anywhere}
+.set-assessment:not([hidden]) {
+  display:flex;
+  align-items:center;
+  grid-column:1/-1;
+  font-size:13px;
+  font-weight:600;
+  min-height:44px;
+  gap:8px;
+}
+.set-row .set-assessment input[type=checkbox] {
+  width:19px;
+  height:19px;
+  accent-color:var(--accent);
+}
+.performance-review:not(:empty),.recovery-review {
+  margin-top:12px;
+  padding:12px;
+  border-radius:14px;
+  background:var(--surface-2);
+  font-size:13px;
+  line-height:1.55;
+  word-break:keep-all;
+}
+.performance-review:empty {display:none}
+.performance-review p,.recovery-review p {margin:0}
+.performance-review p:not(:first-child),.recovery-review p {margin-top:7px}
+.performance-review small {color:var(--muted);font-size:12px}
+.recovery-review {border:1px solid var(--line);background:var(--primary-soft)}
+.recovery-review strong {color:var(--accent)}
+
+#weightListFields[hidden], #fixedStepFields[hidden] { display: none; }
+#weightListFields:not([hidden]), #fixedStepFields:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+#exerciseWeightList { width: 100%; min-width: 0; font-size: 16px; }
+#weightListHint { color: #52647d; line-height: 1.55; word-break: keep-all; }
+
+.stop-field { display:grid; gap:7px; margin:12px 0 18px; font-size:14px; }
+.stop-field select { border:1px solid var(--line,#cad6e7); border-radius:12px; padding:10px; font-size:16px; color:inherit; background:transparent; }
+.stop-field small,.current-target { color:var(--muted); font-size:13px; }
+.replay-panel { min-width:0; padding:16px; }
+.replay-panel summary { cursor:pointer; font-weight:700; padding:6px 0; }
+.replay-panel p { white-space:pre-line; overflow-wrap:anywhere; font-size:14px; line-height:1.65; }
+.review-count { font-weight:700; font-size:14px; }

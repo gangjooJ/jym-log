@@ -1644,8 +1644,10 @@
 
                     <p>
                       ${escapeHtml(
-                        exercise.type ||
-                        "운동 기록"
+                        [exercise.type || "운동 기록",
+                          exercise.goal && exercise.goal !== "unspecified"
+                            ? window.JYMLog.progressionPolicy.goals[exercise.goal] : ""
+                        ].filter(Boolean).join(" · ")
                       )}
                     </p>
                   </div>
@@ -1680,6 +1682,12 @@
                                 set.reps
                               ) || 0
                             }회
+                            <small class="history-set-detail">${escapeHtml([
+                              Object.hasOwn(window.JYMLog.progressionPolicy.setKinds, set.kind)
+                                ? window.JYMLog.progressionPolicy.setKinds[set.kind] : "",
+                              set.maxEffort === true && set.rir===0 && set.kind==="work" ? "최대 반복 평가" : "",
+                              window.JYMLog.progressionPolicy.isRir(set.rir) ? "RIR " + (set.rir === 4 ? "4+" : set.rir) : ""
+                            ].filter(Boolean).join(" · "))}</small>
                           </strong>
 
                           <em class="session-set-status">

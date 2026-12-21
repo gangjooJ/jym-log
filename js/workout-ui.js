@@ -230,6 +230,68 @@
     );
   }
 
+  const policy = window.JYMLog.progressionPolicy;
+  const optionsToggle = document.getElementById("toggleSetOptions");
+
+  function detailText(set) {
+    const kind = Object.hasOwn(policy.setKinds, set.kind) ? policy.setKinds[set.kind] : "미분류";
+    const rir = policy.isRir(set.rir) ? "RIR " + (set.rir === 4 ? "4+" : set.rir) : "";
+    return [kind === "본세트" ? "" : kind, rir, set.maxEffort===true ? "최대 반복 평가" : ""].filter(Boolean).join(" · ");
+  }
+
+  function setOptions(set, index, exercise) {
+    const lastAdaptive = index === exercise.sets-1 && exercise.progressionPolicy?.recommendationMode === "adaptive";
+    const options = (labels, value) => Object.entries(labels).map(([id, label]) =>
+      `<option value="${id}" ${id === String(value) ? "selected" : ""}>${label}</option>`
+    ).join("");
+    const title = (index + 1) + "세트 ";
+    return `
+      <small class="set-detail-summary">${detailText(set)}</small>
+      <div class="set-detail-fields">
+        <select data-detail="kind" aria-label="${title}유형">
+          ${!Object.hasOwn(policy.setKinds, set.kind) ? '<option value="" disabled selected>미분류</option>' : ""}
+          ${options(policy.setKinds, set.kind)}
+        </select>
+        <select data-detail="rir" aria-label="${title}RIR">
+          <option value="">RIR 선택</option>
+          ${options(["RIR 0", "RIR 1", "RIR 2", "RIR 3", "RIR 4+"], set.rir)}
+        </select>
+        ${lastAdaptive ? `<label class="set-assessment" ${set.kind==="work"&&set.rir===0?"":"hidden"}>
+          <input type="checkbox" data-detail="maxEffort" ${set.maxEffort===true?"checked":""}>
+          최대 반복 평가로 기록 (선택)
+        </label>` : ""}
+      </div>`;
+  }
+
+  function updateSetHelp() {
+    const hasSpecialSet = [...setList.querySelectorAll('[data-detail="kind"]')]
+      .some(input => input.value && input.value !== "work");
+    document.getElementById("setOptionsHelp").textContent = hasSpecialSet
+      ? "워밍업·탑세트·백오프가 포함된 운동은 이번 회차에 일괄 증량을 추천하지 않아요."
+      : "RIR은 세트를 마친 뒤 더 할 수 있었던 횟수예요. 입력은 선택 사항입니다.";
+  }
+
+  function handleDetailChange(event) {
+    const input = event.target.closest("[data-detail]");
+    if (!input) return;
+    const row = input.closest(".set-row");
+    const field = input.dataset.detail;
+    const value = field === "maxEffort" ? input.checked : field === "rir" ? (input.value === "" ? null : Number(input.value)) : input.value;
+    try {
+      const set = workout.updateSetDetail(workout.state.activeExercise, Number(row.dataset.set), field, value);
+      row.querySelector(".set-detail-summary").textContent = detailText(set);
+      const assessment=row.querySelector(".set-assessment");
+      if (assessment) {
+        assessment.hidden = set.kind!=="work" || set.rir!==0;
+        assessment.querySelector("input").checked = set.maxEffort===true;
+      }
+      updateSetHelp();
+    } catch (error) {
+      showToast(error.message);
+      renderWorkout();
+    }
+  }
+
   function renderWorkout() {
     syncState();
 
@@ -253,8 +315,25 @@
     workoutStep.textContent =
       `운동 ${exerciseIndex + 1} / ${exercises.length}`;
 
+    const goal = policy.normalizeGoal(exercise.goal);
+    document.getElementById("workoutGoal").textContent =
+      goal === "unspecified" ? "기본 기록" : policy.goals[goal];
+
     workoutTitle.textContent =
       exercise.name;
+
+    const guideButton = document.getElementById("workoutGuide");
+    if (guideButton) {
+      const guide = window.JYMLog.exerciseGuides?.resolve(exercise);
+      guideButton.hidden = !guide;
+      if (guide) {
+        guideButton.dataset.guideId = guide.id;
+        guideButton.setAttribute("aria-label", guide.name + " 3D 가이드");
+      } else {
+        delete guideButton.dataset.guideId;
+        guideButton.removeAttribute("aria-label");
+      }
+    }
 
     workoutProgress.style.width =
       `${((exerciseIndex + 1) / exercises.length) * 100}%`;
@@ -267,8 +346,11 @@
       }`;
 
     incrementText.textContent =
-      `${exercise.increment}kg`;
+      exercise.incrementKind === "list" && !exercise.increment ? "최고 중량" : `${exercise.increment}kg`;
 
+    if (exercise.progressionPolicy?.recommendationMode === "adaptive" && exercise.plannedReps) {
+      targetText.textContent = exercise.weight + "kg · " + exercise.setTargets.join(" / ") + "회";
+    }
     previousText.textContent =
       exercise.previous;
 
@@ -335,6 +417,7 @@
               data-numeric-scrubber
               data-scrubber-unit="kg"
               data-scrubber-step="${weightStep}"
+              data-weights="${exercise.incrementKind === "list" ? exercise.availableWeights.map(Number).join(",") : ""}"
               data-scrubber-pixels-per-step="38"
               aria-label="${setIndex + 1}세트 중량"
             >
@@ -381,12 +464,14 @@
           >
             ${set.done ? "✓" : "완료"}
           </button>
+          ${setOptions(set, setIndex, exercise)}
         </div>
       `);
     }
 
     setList.innerHTML =
       rows.join("");
+    updateSetHelp();
 
     window.JYMLog
       .numericScrubber
@@ -621,7 +706,7 @@
 
   function isProgressionAction(action) {
     return (
-      action === "increase" ||
+      action === "increase" || action === "add-rep" ||
       action === "advance-stage"
     );
   }
@@ -838,8 +923,9 @@
           .nextStageIndex
       ) || 0;
 
-    const alreadyApplied =
-      recommendation.action ===
+    const alreadyApplied = recommendation.recommendationKey
+      ? matched.exercise.lastRecommendationSession === recommendation.sessionId
+      : recommendation.action ===
         "increase"
         ? areWeightsEqual(
             matched.exercise.weight,
@@ -869,6 +955,7 @@
     }
 
     if (
+      (recommendation.recommendationKey && policy.recommendationKey(matched.exercise) !== recommendation.recommendationKey) ||
       !areWeightsEqual(
         matched.exercise.weight,
         recommendation.currentWeight
@@ -894,7 +981,7 @@
       showButton: true,
       canApply: true,
       state: "ready",
-      buttonText:
+      buttonText: recommendation.action === "add-rep" ? "세트별 반복 목표 적용" :
         recommendation.action ===
           "advance-stage"
           ? "다음 반복 단계 적용"
@@ -910,6 +997,9 @@
   function getRecommendationBadge(
     action
   ) {
+    if (action === "add-rep") return {label:"반복 증가", className:"advance"};
+    if (action === "review") return {label:"검토", className:"repeat"};
+    if (action === "skip") return {label:"판정 보류", className:"manual"};
     if (action === "increase") {
       return {
         label: "증량",
@@ -942,6 +1032,36 @@
       label: "유지",
       className: "maintain"
     };
+  }
+
+  function renderPerformance(performance) {
+    if (!performance || (!performance.plateau && performance.estimate == null && !performance.assessment)) return "";
+    const {estimate,delta,assessment,plateau}=performance;
+    const sign=n=>n>0?"+"+n:String(n);
+    const comparison=delta==null?"":delta===0?" · 직전과 동일":` · 직전 대비 ${sign(delta)}kg`;
+    return `<div class="performance-review">
+      ${estimate==null ? "" : `<p><strong>추정 1RM ${estimate}kg</strong>${comparison}</p>
+        <small>가장 많이 반복한 본세트 기준 · RIR 미보정</small>`}
+      ${assessment ? `<p><strong>최대 반복 평가 · APRE 응용</strong><br>마지막 본세트 ${assessment.actual}회 · 목표 ${assessment.target}회 대비 ${sign(assessment.difference)}회</p>`:""}
+      ${plateau ? `<p><strong>정체 가능성</strong><br>같은 목표에 세 번 연속 미달했어요. 총 반복 수 ${performance.totals.join(" → ")}회. 세트별 기록과 휴식 시간을 확인해 보세요.</p>`:""}
+    </div>`;
+  }
+
+  function renderEvidence(recommendation) {
+    if (!recommendation.evidence?.length) return "";
+    const escape = escapeRecommendationHtml;
+    const target = recommendation.currentSetTargets.join(" / ");
+    const rows = recommendation.evidence.map(({reps, rir}, index) => {
+      const last = rir == null ? "미입력" : rir === 4 ? "4+" : String(rir);
+      return `<div><span>${["이번", "직전", "두 회 전"][index]}</span>
+        <strong>${escape(reps.join(" / "))}회</strong><span>RIR ${escape(last)}</span></div>`;
+    });
+    return `<details class="progression-evidence">
+      <summary>같은 목표로 수행한 기록 ${rows.length}회</summary>
+      <p>목표 ${escape(formatWeight(recommendation.currentWeight))}kg · ${escape(target)}회</p>
+      ${rows.join("")}
+      <p>본세트별 반복 수와 마지막 세트의 RIR입니다.</p>
+    </details>`;
   }
 
   function renderRecommendationItem(
@@ -1041,6 +1161,8 @@
         </div>
 
         ${selectionMarkup}
+        ${applyState.canApply && Array.isArray(recommendation.currentSetTargets) ?
+          `<p class="current-target">현재 ${escapeRecommendationHtml(recommendation.currentWeight+"kg · "+recommendation.currentSetTargets.join(" / ")+"회")} → 다음 목표</p>` : ""}
 
         <div class="progression-target">
           ${escapeRecommendationHtml(
@@ -1060,6 +1182,8 @@
           )}
         </p>
 
+        ${renderPerformance(recommendation.performance)}
+        ${renderEvidence(recommendation)}
         ${applyMarkup}
       </article>
     `;
@@ -1107,8 +1231,7 @@
     const advanceCount =
       list.filter(
         (recommendation) =>
-          recommendation.action ===
-          "advance-stage"
+          ["advance-stage", "add-rep"].includes(recommendation.action)
       ).length;
 
     const repeatCount =
@@ -1140,14 +1263,14 @@
     if (recommendText) {
       recommendText.textContent =
         `증량 ${increaseCount}개 · ` +
-        `단계 ${advanceCount}개 · ` +
+        `반복 증가 ${advanceCount}개 · ` +
         `한 번 더 ${repeatCount}개 · ` +
-        `유지·수동 ${maintainCount + manualCount}개`;
+        `유지·검토 등 ${maintainCount + manualCount}개`;
     }
 
     if (recommendReason1) {
       recommendReason1.textContent =
-        "이번 운동의 모든 세트와 동일 목표의 최근 기록을 운동별로 비교했습니다.";
+        "종목별 추천 근거와 판정 보류 사유를 아래에서 확인하세요.";
     }
 
     if (recommendReason2) {
@@ -1176,12 +1299,28 @@
       return;
     }
 
-    recommendationList.innerHTML =
-      list
-        .map(
-          renderRecommendationItem
-        )
-        .join("");
+    const review = window.JYMLog.progressionEngine?.recoveryReview?.(list);
+    const notice = review ? `<aside class="card recovery-review">
+        <strong>디로딩 검토</strong>
+        <p>${escapeRecommendationHtml(review.names.join(" · "))} / 피로도 ${review.fatigue.join(" → ")}점</p>
+        <p>${review.count}개 종목이 같은 세 회차에서 정체 신호를 보였고 최근 두 회차의 피로도는 모두 4점 이상이었어요.</p>
+        <p>다음 주에는 세트 수나 운동 강도를 일시적으로 낮출지 검토해 보세요. 루틴은 그대로 유지됩니다.</p>
+      </aside>` : "";
+    const checkCount = list.filter(r=>["skip","review"].includes(r.action)).length;
+    const replay = window.JYMLog.history?.replayReport ? `
+      <details class="card replay-panel"><summary>과거 기록으로 추천 비교</summary>
+      <p aria-live="polite">최근 50회까지 비교합니다.</p></details>` : "";
+    recommendationList.innerHTML = notice + (checkCount ? `<p class="review-count">확인 필요 ${checkCount}개 · 검토 또는 판정 보류</p>` : "") +
+      list.map(renderRecommendationItem).join("") + replay;
+    const panel = recommendationList.querySelector(".replay-panel");
+    panel?.addEventListener("toggle", async () => {
+      if (!panel.open || panel.dataset.loaded) return;
+      panel.dataset.loaded="1";
+      const output=panel.querySelector("p");
+      output.textContent="기록을 비교하고 있어요.";
+      try { output.textContent=await window.JYMLog.history.replayReport(); }
+      catch { delete panel.dataset.loaded; output.textContent="기록을 확인할 수 없습니다. 닫았다가 다시 열어 주세요."; }
+    });
 
     setRecommendationListMessage(
       `총 ${list.length}개 운동의 다음 목표를 분석했습니다.`
@@ -1511,6 +1650,9 @@
         .applyActiveRoutineProgressionTransition(
           exerciseIndex,
           {
+            sessionId: recommendation.sessionId,
+            recommendationKey: recommendation.recommendationKey,
+            nextSetTargets: recommendation.nextSetTargets,
             action:
               recommendation.action,
             routineExerciseId:
@@ -1701,6 +1843,9 @@
           .applyActiveRoutineProgressionTransition(
             exerciseIndex,
             {
+              sessionId: recommendation.sessionId,
+              recommendationKey: recommendation.recommendationKey,
+              nextSetTargets: recommendation.nextSetTargets,
               action:
                 recommendation.action,
               routineExerciseId:
@@ -2028,7 +2173,7 @@
       syncState();
 
       if (!state.completed) {
-        workout.finishWorkout();
+        workout.finishWorkout(document.getElementById("workoutStopReason")?.value);
         syncState();
       }
 
@@ -2445,6 +2590,8 @@
   }
 
   function openFatigueModal() {
+    const reason = document.getElementById("workoutStopReason");
+    if (reason) reason.value = state.stopReason || "";
     if (!fatigueModal) {
       return false;
     }
@@ -2594,6 +2741,13 @@
         }
       }
     );
+
+    optionsToggle?.addEventListener("click", () => {
+      const open = setList.classList.toggle("show-set-details");
+      optionsToggle.setAttribute("aria-expanded", String(open));
+      document.getElementById("setOptionsHelp").classList.toggle("hidden", !open);
+    });
+    setList?.addEventListener("change", handleDetailChange);
 
     setList?.addEventListener(
       "input",

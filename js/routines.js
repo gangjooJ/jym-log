@@ -242,6 +242,8 @@ function buildProgressionSignature(
   return JSON.stringify({
     weight: Number(exercise.weight),
     strategy: policy.strategy,
+    recommendationMode: policy.recommendationMode,
+    min: Number(exercise.min),
     enabled: policy.enabled,
     requiredSuccesses:
       policy.requiredSuccesses,
@@ -458,6 +460,14 @@ function validateExerciseInput(
     }];
   }
 
+  if (input.recommendationMode === "adaptive" && ["load", "rep-range"].includes(strategy)) {
+    if (weight <= 0 || Math.round(weight * 100) / 100 !== weight)
+      throw new Error("자동 추천은 0kg보다 큰 중량을 소수 두 자리까지 지원합니다.");
+    if (strategy === "rep-range" && minReps === maxReps)
+      throw new Error("반복 범위형은 최대 반복을 최소 반복보다 크게 설정해 주세요.");
+    if (strategy === "load" && minReps === 100)
+      throw new Error("초과 반복을 기록할 수 있도록 목표를 99회 이하로 설정해 주세요.");
+  }
   const rest = Number(input.rest);
 
   if (
@@ -470,13 +480,16 @@ function validateExerciseInput(
     );
   }
 
-  const increment =
-    Number(input.increment);
+  const incrementKind = input.incrementKind ?? "direct";
+  const options = incrementKind === "list" ? progressionPolicy.weightOptions(input.availableWeights, weight) : null;
+  if (options?.error) throw new Error(options.error);
+  const increment = options ? options.step : input.incrementKind == null
+    ? Number(input.increment)
+    : progressionPolicy.equipmentStep(incrementKind, Number(input.incrementUnit));
 
   if (
     !Number.isFinite(increment) ||
-    increment <= 0 ||
-    increment > 100
+    (!options && (increment <= 0 || increment > 100))
   ) {
     throw new Error(
       "증량 단위는 0보다 크고 100kg 이하여야 합니다."
@@ -528,9 +541,13 @@ function validateExerciseInput(
     max: maxReps,
     rest,
     increment,
+    incrementKind,
+    availableWeights: options?.values ?? null,
+    goal: progressionPolicy.normalizeGoal(input.goal ?? currentExercise.goal),
     progressionPolicy: {
       schemaVersion: 1,
       strategy,
+      recommendationMode: input.recommendationMode ?? currentExercise.progressionPolicy?.recommendationMode,
       enabled:
         strategy !== "manual",
       requiredSuccesses,
@@ -566,6 +583,8 @@ function validateExerciseInput(
     routineId,
     {
       ...baseExercise,
+      plannedReps: keepState && proposedPolicy.recommendationMode === "adaptive"
+        ? currentExercise.plannedReps ?? null : null,
       progressionPolicy:
         proposedPolicy,
       progressionState:
@@ -1772,11 +1791,28 @@ async function applyActiveRoutineProgressionTransition(
     );
   }
 
+  const adaptive = policy.recommendationMode === "adaptive";
+  if ((adaptive || transitionInput.recommendationKey) &&
+      (!adaptive || transitionInput.recommendationKey !== progressionPolicy.recommendationKey(currentExercise) ||
+       !transitionInput.sessionId || currentExercise.lastRecommendationSession === transitionInput.sessionId)) {
+    throw new Error("이미 반영했거나 설정이 바뀐 추천입니다. 현재 목표를 확인해 주세요.");
+  }
+  let plannedReps = null;
   let nextWeight =
     Number(currentExercise.weight);
   let nextState;
 
-  if (
+  if (transitionInput.action === "add-rep") {
+    const reps = transitionInput.nextSetTargets;
+    if (!adaptive || policy.strategy !== "rep-range" || !Array.isArray(reps) ||
+        reps.length !== target.setCount ||
+        !reps.every((n,i) => Number.isInteger(n) && n >= target.inputSetTargets[i] && n <= target.maxReps) ||
+        !reps.some((n,i) => n > target.inputSetTargets[i])) {
+      throw new Error("현재 반복 범위와 추천 횟수가 일치하지 않습니다.");
+    }
+    plannedReps = [...reps];
+    nextState = {...state, successStreak: 0, failureStreak: 0};
+  } else if (
     transitionInput.action ===
     "advance-stage"
   ) {
@@ -1813,6 +1849,10 @@ async function applyActiveRoutineProgressionTransition(
       );
     }
 
+    if (currentExercise.incrementKind === "list" &&
+        !progressionPolicy.weightOptions(currentExercise.availableWeights, currentExercise.weight).next) {
+      throw new Error("등록된 다음 중량이 없습니다. 중량 목록을 확인해 주세요.");
+    }
     nextWeight = Math.round(
       (
         Number(currentExercise.weight) +
@@ -1820,6 +1860,10 @@ async function applyActiveRoutineProgressionTransition(
       ) * 100
     ) / 100;
 
+    if (adaptive && (nextWeight > 1000 ||
+        Math.round(currentExercise.increment * 100) * 10 > Math.round(currentExercise.weight * 100))) {
+      throw new Error("자동 증량 범위를 벗어났습니다.");
+    }
     nextState = {
       currentStageIndex:
         policy.resetStageIndex,
@@ -1867,6 +1911,8 @@ async function applyActiveRoutineProgressionTransition(
       {
         ...currentExercise,
         weight: nextWeight,
+        plannedReps,
+        lastRecommendationSession: adaptive ? transitionInput.sessionId : null,
         progressionState:
           nextState
       },
@@ -1886,7 +1932,7 @@ async function applyActiveRoutineProgressionTransition(
     transitionInput.action ===
       "advance-stage"
       ? "반복 단계 적용 완료"
-      : "추천 중량 적용 완료"
+      : "다음 운동 목표 적용 완료"
   );
 
   return updatedExercise;

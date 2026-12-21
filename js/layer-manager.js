@@ -604,6 +604,8 @@ window.JYMLog.layerManager =
     document.addEventListener(
       "keydown",
       (event) => {
+        // A native modal owns Escape and focus while the editor stays mounted.
+        if (event.target?.closest?.("dialog[open]")) return;
         if (!activeLayerId) {
           return;
         }

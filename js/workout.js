@@ -114,6 +114,7 @@ window.JYMLog.workout = (() => {
     completedAt: null,
     sets: {},
     fatigue: 3,
+    stopReason: null,
     completed: false,
     updatedAt: 0
   };
@@ -520,6 +521,8 @@ window.JYMLog.workout = (() => {
             exercise,
             setIndex
           ),
+        kind: "work",
+        rir: null,
         done: false
       };
 
@@ -630,11 +633,9 @@ window.JYMLog.workout = (() => {
       setIndex
     );
 
-    set[field] =
-      normalizeSetFieldValue(
-        field,
-        value
-      );
+    const normalized = normalizeSetFieldValue(field,value);
+    if (normalized !== set[field]) delete set.maxEffort;
+    set[field] = normalized;
 
     /*
     * 완료된 세트의 값을 무효한 값으로 바꾸면
@@ -650,6 +651,26 @@ window.JYMLog.workout = (() => {
     saveState();
 
     return set;
+  }
+
+  function updateSetDetail(exerciseIndex, setIndex, field, value) {
+    if (!Number.isInteger(setIndex) || setIndex < 0 || !exercises[exerciseIndex] ||
+        setIndex >= exercises[exerciseIndex].sets || state.completed) {
+      throw new Error("수정할 수 없는 세트입니다.");
+    }
+    const validKind = field === "kind" && typeof value === "string" && Object.hasOwn(progressionPolicy.setKinds, value);
+    const validRir = field === "rir" && (value === null || progressionPolicy.isRir(value));
+    const set = getSet(exerciseIndex, setIndex);
+    const validAssessment = field === "maxEffort" && typeof value === "boolean" &&
+      setIndex === exercises[exerciseIndex].sets - 1 && set.kind === "work" && set.rir === 0 &&
+      exercises[exerciseIndex].progressionPolicy?.recommendationMode === "adaptive";
+    if (validKind || validRir || validAssessment) {
+      set[field] = value;
+      if (set.kind !== "work" || set.rir !== 0 || !set.maxEffort) delete set.maxEffort;
+      saveState();
+      return set;
+    }
+    throw new Error("세트 유형 또는 RIR을 확인해 주세요.");
   }
 
   function toggleSetDone(
@@ -802,7 +823,7 @@ window.JYMLog.workout = (() => {
     return state;
   }
 
-  function finishWorkout() {
+  function finishWorkout(reason = null) {
     const validation =
       validateWorkoutCompletion(
         state
@@ -822,6 +843,7 @@ window.JYMLog.workout = (() => {
       return state;
     }
 
+    state.stopReason = ["pain","fatigue","time","other"].includes(reason) ? reason : null;
     state.completed = true;
 
     if (!state.completedAt) {
@@ -1282,6 +1304,7 @@ window.JYMLog.workout = (() => {
     formatTime,
     getSet,
     updateSet,
+    updateSetDetail,
     validateSet,
     validateWorkoutCompletion,
     toggleSetDone,

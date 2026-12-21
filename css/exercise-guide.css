@@ -1,0 +1,91 @@
+.guide-button,
+#closeExerciseGuide {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--accent);
+  background: var(--primary-soft);
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+}
+.guide-button[hidden],
+#exerciseGuideDialog [hidden] {
+  display: none;
+}
+.exercise-catalog-result-row.has-guide {
+  grid-template-columns: minmax(0, 1fr) 44px 42px;
+}
+.exercise-catalog-result-row .guide-button {
+  padding: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.workout-guide-action {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+}
+.workout-head > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#exerciseGuideDialog {
+  position: fixed;
+  box-sizing: border-box;
+  width: min(100%, 1080px);
+  height: min(94dvh, 980px);
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  padding: 0;
+  background: var(--surface);
+  color: var(--text);
+  border: none;
+  border-radius: 22px;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+#exerciseGuideDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+#exerciseGuideDialog::backdrop {
+  background: rgba(10, 18, 39, 0.54);
+}
+body:has(#exerciseGuideDialog[open]) {
+  overflow: hidden;
+}
+.guide-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.guide-head strong {
+  font-size: 16px;
+  word-break: keep-all;
+}
+#exerciseGuideStatus {
+  padding: 22px;
+}
+#exerciseGuideDialog iframe {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  border: 0;
+}
+@media (max-width: 760px) {
+  #exerciseGuideDialog {
+    height: 100dvh;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}

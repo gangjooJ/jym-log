@@ -79,8 +79,9 @@
 }
 
 .numeric-scrubber-item {
-  flex: 0 0
-    var(--numeric-scrubber-slot);
+  /* Keep the track's intrinsic width equal to the sum of its slots in WebKit. */
+  width: var(--numeric-scrubber-slot);
+  flex: 0 0 var(--numeric-scrubber-slot);
   display: flex;
   align-items: center;
   justify-content: center;

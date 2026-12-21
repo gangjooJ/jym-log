@@ -2,6 +2,12 @@
 
 JYM Log는 개인의 운동 루틴과 세트 기록을 관리하고, 여러 기기에서 운동 기록을 이어서 사용할 수 있도록 만든 모바일 중심 운동 기록 PWA입니다.
 
+## 증량 알고리즘
+
+[종목별 중량 설정과 판정 흐름](docs/algorithm/README.md) · [추천 명세](docs/progression-v040.md) · [수정 로그](docs/algorithm/CHANGELOG.md)
+
+[모바일 자동 검증 및 실행 방법](docs/mobile/README.md)
+
 ## 배포 주소
 
 https://gangjooj.github.io/jym-log/

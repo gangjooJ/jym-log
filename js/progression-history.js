@@ -134,6 +134,7 @@
     return Number(first.target.weight) === Number(second.target.weight) &&
       first.target.strategy === second.target.strategy &&
       Number(first.target.stageIndex) === Number(second.target.stageIndex) &&
+      (first.policy.recommendationMode ?? "legacy") === (second.policy.recommendationMode ?? "legacy") &&
       first.policy.requiredSuccesses === second.policy.requiredSuccesses &&
       arraysEqual(first.target.successSetTargets, second.target.successSetTargets);
   }
@@ -302,7 +303,11 @@
     let badge = "재도전";
     let statusMessage = "최근 목표를 달성하지 못해 현재 목표 재도전이 필요합니다.";
 
-    if (targetChanged) {
+    if (latest.evaluation.mixedKinds) {
+      state = "mixed";
+      badge = "판정 보류";
+      statusMessage = "세트 유형이 달라 일괄 증량을 판정하지 않았습니다.";
+    } else if (targetChanged) {
       const kind = changes[0]?.kind;
       if (kind === "recommended-increase") {
         state = "applied";
@@ -317,6 +322,10 @@
         badge = "목표 변경";
         statusMessage = `최근 완료 목표와 현재 루틴 목표가 다릅니다.`;
       }
+    } else if (routineModel.policy.recommendationMode === "adaptive") {
+      state = "adaptive";
+      badge = "자동 추천";
+      statusMessage = "성공 횟수는 목표 반복 달성 기준입니다. RIR과 증량 간격을 반영한 추천은 운동 완료 화면에서 확인하세요.";
     } else if (latest.success && currentStreak >= requiredSuccesses) {
       state = "ready";
       badge = routineModel.policy.strategy === "stage" ? "다음 단계 준비" : "증량 준비";
@@ -340,7 +349,7 @@
       requiredSuccesses,
       totalSuccesses,
       recordCount: records.length,
-      latestSuccess: latest.success,
+      latestSuccess: latest.evaluation.mixedKinds ? null : latest.success,
       latestCompletedAtMillis: latest.completedAtMillis,
       statusMessage,
       changes
@@ -366,6 +375,7 @@
       readyCount: countState("ready"),
       progressCount: countState("progress"),
       retryCount: countState("retry"),
+      mixedCount: countState("mixed"),
       changedCount: countState("changed"),
       noRecordCount: countState("no-records"),
       totalSuccesses: exerciseHistories.reduce((total, history) => total + history.totalSuccesses, 0),

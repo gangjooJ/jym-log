@@ -78,6 +78,10 @@ function getExerciseSets(
           ] ??
           exercise.min
         ) || 0,
+      kind: Object.hasOwn(progressionPolicy.setKinds, savedSet?.kind) ? savedSet.kind : null,
+      rir: progressionPolicy.isRir(savedSet?.rir) ? savedSet.rir : null,
+      ...(savedSet?.maxEffort === true && savedSet.done && savedSet.kind === "work" &&
+          savedSet.rir === 0 && setIndex === target.setCount - 1 ? {maxEffort:true} : {}),
       done: Boolean(savedSet?.done)
     });
   }
@@ -124,11 +128,8 @@ function buildExerciseResults(
         routineExerciseId:
           normalizedExercise
             .routineExerciseId,
-        exerciseId:
-          normalizedExercise.id,
-
-                exerciseId:
-          normalizedExercise.id,
+        exerciseId: normalizedExercise.id,
+        goal: normalizedExercise.goal,
 
         templateId:
           normalizedExercise
@@ -413,6 +414,7 @@ async function persistCompletedWorkoutSession(
         getCompletedSetCount(state),
       totalVolume:
         getTotalVolume(state),
+      stopReason: state.stopReason || null,
       fatigue:
         Number(state.fatigue) || 3,
       benchPressSuccess:

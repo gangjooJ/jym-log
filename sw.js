@@ -1,4 +1,4 @@
-const CACHE_NAME = "jym-log-v0.3.0";
+const CACHE_NAME = "jym-log-v0.4.0-dev9-replay";
 
 const APP_SHELL = [
   "./",
@@ -50,6 +50,10 @@ const APP_SHELL = [
   "./js/progression-policy.js",
   "./js/workout.js?v=v0300",
   "./js/progression-engine.js",
+  "./js/progression-comparison.js",
+  "./js/performance.js",
+  "./js/progression-replay.js",
+  "./js/progression-preview.js",
   "./js/workout-ui.js?v=v0300",
   "./js/routine-ui.js?v=v0300",
   "./js/routine-schedule.js",
@@ -58,6 +62,17 @@ const APP_SHELL = [
   "./js/pwa-update.js?v=v0300",
   "./js/accessibility.js?v=v0300",
 
+  "./css/exercise-guide.css",
+  "./js/exercise-guides.js",
+  "./js/exercise-guide-ui.js",
+  "./js/exercise-catalog.js",
+  "./labs/anatomy/index.html",
+  "./labs/anatomy/three.min.js",
+  "./labs/anatomy/joint.js",
+  "./labs/anatomy/grip.js",
+  "./labs/anatomy/surface.js",
+  "./labs/anatomy/athlete.js",
+  "./labs/anatomy/viewer.js",
   "./manifest.webmanifest",
 
   "./assets/jym-mark.svg",
@@ -182,7 +197,7 @@ self.addEventListener("fetch", (event) => {
 
         // 오프라인 상태에서 화면 주소를 열었을 때
         // 캐시된 기본 화면을 대신 반환합니다.
-        if (request.mode === "navigate") {
+        if (request.mode === "navigate" && request.destination !== "iframe") {
           return caches.match("./index.html");
         }
 

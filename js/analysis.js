@@ -1,3 +1,4 @@
+import { calculateEstimatedOneRm } from "./performance.js";
 import {
   loadRecentWorkoutSessions
 } from "./history.js";
@@ -151,49 +152,6 @@ function countSessionCompletedSets(
     storedCount,
     derivedCount
   );
-}
-
-function calculateEstimatedOneRm(
-  weight,
-  reps
-) {
-  const normalizedWeight =
-    Math.max(
-      0,
-      Number(weight) || 0
-    );
-
-  const normalizedReps =
-    Math.max(
-      0,
-      Number(reps) || 0
-    );
-
-  if (
-    normalizedWeight <= 0 ||
-    normalizedReps <= 0
-  ) {
-    return 0;
-  }
-
-  if (normalizedReps === 1) {
-    return normalizedWeight;
-  }
-
-  return Math.round(
-    (
-      normalizedWeight *
-      (
-        1 +
-        Math.min(
-          normalizedReps,
-          30
-        ) /
-        30
-      )
-    ) *
-    10
-  ) / 10;
 }
 
 function createExerciseSessionPoint(

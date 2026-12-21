@@ -187,6 +187,7 @@
         recommendedEquipment: [
           "barbell",
           "dumbbell",
+          "cable",
           "smith-machine",
           "machine"
         ]
@@ -277,9 +278,11 @@
 
       createTemplate({
         id: "barbell-row",
-        name: "바벨 로우",
+        name: "벤트오버 로우",
         aliases: [
-          "바벨로우",
+          "바벨 로우",
+          "덤벨 로우",
+          "케이블 벤트오버 로우",
           "Bent Over Row"
         ],
         primaryBodyPart: "back",
@@ -291,6 +294,8 @@
           "horizontal-pull",
         recommendedEquipment: [
           "barbell",
+          "dumbbell",
+          "cable",
           "smith-machine"
         ]
       }),
@@ -413,6 +418,7 @@
         recommendedEquipment: [
           "barbell",
           "dumbbell",
+          "cable",
           "smith-machine"
         ]
       }),
@@ -605,6 +611,7 @@
         recommendedEquipment: [
           "barbell",
           "dumbbell",
+          "cable",
           "smith-machine"
         ]
       }),
@@ -828,7 +835,8 @@
           "hip-hinge",
         recommendedEquipment: [
           "barbell",
-          "dumbbell"
+          "dumbbell",
+          "cable"
         ]
       }),
 
