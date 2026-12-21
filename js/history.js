@@ -393,6 +393,7 @@ async function loadWorkoutSessionById(
 
   const snapshot =
     await getDoc(sessionDocument);
+  if (auth.currentUser?.uid !== user.uid) throw new Error("로그인 계정이 변경되었습니다.");
 
   if (!snapshot.exists()) {
     return null;

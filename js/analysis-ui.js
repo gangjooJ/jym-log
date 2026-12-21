@@ -6,7 +6,7 @@
 
   const ANALYSIS_MODULE_URL =
     new URL(
-      "./analysis.js?v=v0300",
+      "./analysis.js?v=v040rc1",
       document.currentScript?.src ||
         window.location.href
     ).href;

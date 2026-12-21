@@ -19,16 +19,16 @@ import {
 import {
   initializeWorkoutSync,
   stopWorkoutSync
-} from "./sync.js?v=v0300";
+} from "./sync.js?v=v040rc1";
 
 import {
   ensureActiveRoutine,
   alignRoutineWithWorkoutState
-} from "./routines.js?v=v0300";
+} from "./routines.js?v=v040rc1";
 
 import "./sessions.js";
 import "./history.js";
-import "./analysis.js?v=v0300";
+import "./analysis.js?v=v040rc1";
 
 const workout =
   window.JYMLog.workout;

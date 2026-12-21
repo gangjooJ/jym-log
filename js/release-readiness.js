@@ -5,7 +5,7 @@
     window.JYMLog || {};
 
   const TARGET_VERSION =
-    "v0.3.0";
+    "v0.4.0-rc.1";
 
   const VALID_STATES =
     new Set([
@@ -25,6 +25,22 @@
     ]);
 
   const CHECKLIST = [
+    {
+      id:"equipment-list", group:"루틴", title:"운동별 중량 목록",
+      description:"중복 제거, 양방향 이동, 최고 중량과 추천 적용 후 다음 간격을 확인합니다."
+    },
+    {
+      id:"guide-variants", group:"운동", title:"3D 시범과 장비 전환",
+      description:"기구 변경 후 시점과 재생 위치, 닫은 뒤 세트 입력 보존을 확인합니다."
+    },
+    {
+      id:"recommendation-check", group:"기록", title:"중단과 추천 적용",
+      description:"중단 시 판정 보류, 변경 전후 목표와 근거, 취소 및 중복 적용 방지를 확인합니다."
+    },
+    {
+      id:"history-replay", group:"기록", title:"기록 재생 및 계정 분리",
+      description:"이전 목표가 유지되고 계정 전환 후 다른 사용자의 결과가 보이지 않는지 확인합니다."
+    },
     {
       id: "startup-auth",
       group: "기본 실행",

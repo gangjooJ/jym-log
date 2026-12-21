@@ -435,6 +435,8 @@ async function persistCompletedWorkoutSession(
     }
   );
 
+  // The write belongs to the original account even if it finished after sign-out.
+  if (auth.currentUser?.uid !== user.uid) throw new Error("로그인 계정이 변경되었습니다.");
   window.dispatchEvent(
     new CustomEvent(
       "jym-log:workout-session-saved",
@@ -469,9 +471,12 @@ function saveCompletedWorkoutSession(
     );
   }
 
+  const uid = auth.currentUser?.uid;
+  if (!uid) return persistCompletedWorkoutSession(state);
+  const pendingKey = JSON.stringify([uid,sessionId]);
   const existingSave =
     pendingSessionSaves.get(
-      sessionId
+      pendingKey
     );
 
   /*
@@ -490,18 +495,18 @@ function saveCompletedWorkoutSession(
       () => {
         if (
           pendingSessionSaves.get(
-            sessionId
+            pendingKey
           ) === savePromise
         ) {
           pendingSessionSaves.delete(
-            sessionId
+            pendingKey
           );
         }
       }
     );
 
   pendingSessionSaves.set(
-    sessionId,
+    pendingKey,
     savePromise
   );
 
