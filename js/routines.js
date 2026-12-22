@@ -51,7 +51,7 @@ function inWorkout() {
 }
 
 function editingRoutine() {
-  if (inWorkout() && editorSelection?.session === workout.state.startedAt &&
+  if (inWorkout() && editorSelection && editorSelection.session === workout.state.startedAt &&
       editorSelection.userId === activeRoutine?.userId) {
     return availableRoutines.find(item => item.id === editorSelection.id) || activeRoutine;
   }
@@ -1283,6 +1283,33 @@ async function switchActiveRoutine(
   return activeRoutine;
 }
 
+async function selectCreatedRoutine(routine, session) {
+  if (routine.userId !== activeRoutine?.userId) return routine;
+  replaceRoutineInCache(
+    routine
+  );
+
+  if (session || inWorkout()) {
+    if (session === workout.state.startedAt && inWorkout()) selectForEditing(routine.id);
+    else window.JYMLog.routineUI?.refresh();
+    return routine;
+  }
+
+  activeRoutine =
+    routine;
+
+  await savePreferredRoutineId(
+    routine.userId,
+    routine.id
+  );
+
+  applyActiveRoutineToWorkout(
+    true
+  );
+
+  return routine;
+}
+
 async function createRoutine(
   nameValue,
   descriptionValue = ""
@@ -1348,30 +1375,7 @@ async function createRoutine(
     }
   );
 
-  if (routine.userId !== activeRoutine?.userId) return routine;
-  replaceRoutineInCache(
-    routine
-  );
-
-  if (session || inWorkout()) {
-    if (session === workout.state.startedAt && inWorkout()) selectForEditing(routine.id);
-    else window.JYMLog.routineUI?.refresh();
-    return routine;
-  }
-
-  activeRoutine =
-    routine;
-
-  await savePreferredRoutineId(
-    routine.userId,
-    routine.id
-  );
-
-  applyActiveRoutineToWorkout(
-    true
-  );
-
-  return routine;
+  return selectCreatedRoutine(routine, session);
 }
 
 async function duplicateActiveRoutine(
@@ -1462,30 +1466,7 @@ async function duplicateActiveRoutine(
     }
   );
 
-  if (routine.userId !== activeRoutine?.userId) return routine;
-  replaceRoutineInCache(
-    routine
-  );
-
-  if (session || inWorkout()) {
-    if (session === workout.state.startedAt && inWorkout()) selectForEditing(routine.id);
-    else window.JYMLog.routineUI?.refresh();
-    return routine;
-  }
-
-  activeRoutine =
-    routine;
-
-  await savePreferredRoutineId(
-    routine.userId,
-    routine.id
-  );
-
-  applyActiveRoutineToWorkout(
-    true
-  );
-
-  return routine;
+  return selectCreatedRoutine(routine, session);
 }
 
 async function deleteActiveRoutine() {

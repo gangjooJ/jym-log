@@ -2773,12 +2773,12 @@
       const count = workout.getCompletedSetCount();
       if (!window.confirm("‘" + state.routineName + "’ 운동을 취소할까요?\n완료한 " + count + "세트를 포함해 이번 운동의 입력 내용이 삭제됩니다. 루틴과 이전 기록은 유지됩니다.")) return;
       workout.resetWorkout();
-      workout.saveState();
+      const saved = workout.saveState();
       syncState();
       setRestTimerVisible(false);
       window.JYMLog.routineUI?.refresh();
       navigate("home", {historyMode: "replace", force: true});
-      showToast("이번 운동을 취소했습니다.");
+      showToast(saved ? "이번 운동을 취소했습니다." : "취소 상태를 저장하지 못했습니다. 기기 저장 공간을 확인해 주세요.");
     });
 
     finishWorkoutBtn
