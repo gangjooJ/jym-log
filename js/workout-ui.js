@@ -196,6 +196,11 @@
       "workoutPlanStatus"
     );
 
+  const workoutEntryStatusBadge =
+    document.getElementById(
+      "workoutEntryStatusBadge"
+    );
+
   const workoutAllSkippedEmpty =
     document.getElementById(
       "workoutAllSkippedEmpty"
@@ -492,8 +497,8 @@
 
     const planEntries = workout.getSessionEntries?.() || [];
     const usingPlan = planEntries.length > 0;
-    const activeEntries = usingPlan
-      ? planEntries.filter((entry) => entry.status === "active")
+    const navigableEntries = usingPlan
+      ? planEntries.filter((entry) => entry.status !== "skipped")
       : [];
 
     if (workoutPlanStatus) {
@@ -504,8 +509,11 @@
         : "오늘 운동 구성";
     }
 
-    if (usingPlan && activeEntries.length === 0) {
+    if (usingPlan && navigableEntries.length === 0) {
       setWorkoutContentVisible(false);
+      if (workoutEntryStatusBadge) {
+        workoutEntryStatusBadge.hidden = true;
+      }
       workoutStep.textContent = `운동 0 / ${planEntries.length}`;
       workoutTitle.textContent = "모든 운동 건너뜀";
       workoutProgress.style.width = "0%";
@@ -525,11 +533,20 @@
     const exerciseIndex = usingPlan
       ? (activeEntry
           ? planEntries.findIndex((e) => e.entryId === activeEntry.entryId)
-          : Math.max(0, planEntries.findIndex((e) => e.status === "active")))
+          : Math.max(0, planEntries.findIndex((e) => e.status !== "skipped")))
       : (Number(state.activeExercise) || 0);
 
+    const currentEntry = usingPlan ? planEntries[exerciseIndex] : null;
+    if (workoutEntryStatusBadge) {
+      const isPartialPreserved = currentEntry?.status === "partial-replaced";
+      workoutEntryStatusBadge.hidden = !isPartialPreserved;
+      if (isPartialPreserved) {
+        workoutEntryStatusBadge.textContent = "부분 교체(보존) · 완료 기록 수정 가능";
+      }
+    }
+
     const exercise = usingPlan
-      ? planEntries[exerciseIndex]?.exercise
+      ? currentEntry?.exercise
       : exercises[exerciseIndex];
 
     if (!exercise) {
@@ -539,9 +556,9 @@
       return;
     }
 
-    const totalCount = usingPlan ? activeEntries.length : exercises.length;
+    const totalCount = usingPlan ? navigableEntries.length : exercises.length;
     const activePos = usingPlan
-      ? activeEntries.findIndex((e) => e.entryId === planEntries[exerciseIndex]?.entryId)
+      ? navigableEntries.findIndex((e) => e.entryId === currentEntry?.entryId)
       : exerciseIndex;
     const displayPos = activePos >= 0 ? activePos : 0;
 
@@ -2918,23 +2935,23 @@
 
     const planEntries = workout.getSessionEntries?.() || [];
     if (planEntries.length > 0) {
-      const activeEntries = planEntries.filter((entry) => entry.status === "active");
-      if (activeEntries.length === 0) {
+      const navigableEntries = planEntries.filter((entry) => entry.status !== "skipped");
+      if (navigableEntries.length === 0) {
         renderWorkout();
         return;
       }
       const currentEntry = workout.getActiveEntry?.();
       const currentPos = currentEntry
-        ? activeEntries.findIndex((entry) => entry.entryId === currentEntry.entryId)
+        ? navigableEntries.findIndex((entry) => entry.entryId === currentEntry.entryId)
         : 0;
       let nextPos = currentPos + direction;
       if (direction > 0) {
-        nextPos = nextPos % activeEntries.length;
+        nextPos = nextPos % navigableEntries.length;
       }
-      if (nextPos < 0 || nextPos >= activeEntries.length) {
+      if (nextPos < 0 || nextPos >= navigableEntries.length) {
         return;
       }
-      workout.setActiveEntryById(activeEntries[nextPos].entryId);
+      workout.setActiveEntryById(navigableEntries[nextPos].entryId);
       syncState();
       renderWorkout();
       window.scrollTo(0, 0);
@@ -3695,7 +3712,7 @@
           } else if (entry.status === "partial-replaced") {
             badges.push(`<span class="session-badge is-replaced">부분 교체(보존)</span>`);
           }
-          if (entry.entryId === activeId && entry.status === "active") {
+          if (entry.entryId === activeId && entry.status !== "skipped") {
             badges.push(`<span class="session-badge">현재</span>`);
           }
 
@@ -3715,7 +3732,7 @@
               <div class="session-plan-actions">
                 <button type="button" class="ghost-btn" data-plan-action="up" data-entry-id="${escapeRecommendationHtml(entry.entryId)}" ${idx === 0 ? "disabled" : ""} aria-label="위로 이동">▲</button>
                 <button type="button" class="ghost-btn" data-plan-action="down" data-entry-id="${escapeRecommendationHtml(entry.entryId)}" ${idx === entries.length - 1 ? "disabled" : ""} aria-label="아래로 이동">▼</button>
-                ${!isPartial && !isSkipped ? `<button type="button" class="secondary-btn" data-plan-action="focus" data-entry-id="${escapeRecommendationHtml(entry.entryId)}">이동</button>` : ""}
+                ${!isSkipped ? `<button type="button" class="secondary-btn" data-plan-action="focus" data-entry-id="${escapeRecommendationHtml(entry.entryId)}">이동</button>` : ""}
                 ${!isPartial ? `<button type="button" class="secondary-btn" data-plan-action="replace" data-entry-id="${escapeRecommendationHtml(entry.entryId)}">교체</button>` : ""}
                 ${!isPartial ? `<button type="button" class="ghost-btn" data-plan-action="skip" data-entry-id="${escapeRecommendationHtml(entry.entryId)}">${isSkipped ? "복원" : "건너뛰기"}</button>` : ""}
                 ${isAdded ? `<button type="button" class="ghost-btn routine-delete-btn" data-plan-action="remove" data-entry-id="${escapeRecommendationHtml(entry.entryId)}">삭제</button>` : ""}

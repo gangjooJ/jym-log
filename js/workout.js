@@ -285,6 +285,10 @@ window.JYMLog.workout = (() => {
     };
   }
 
+  function isEntryNavigable(entry) {
+    return Boolean(entry && entry.status !== "skipped");
+  }
+
   function hasSessionPlan() {
     return Boolean(
       state.sessionPlan &&
@@ -334,13 +338,13 @@ window.JYMLog.workout = (() => {
     const activeIdx = entries.findIndex(
       (entry) => entry.entryId === state.activeEntryId
     );
-    if (activeIdx >= 0 && entries[activeIdx].status === "active") {
+    if (activeIdx >= 0 && isEntryNavigable(entries[activeIdx])) {
       state.activeExercise = activeIdx;
       return;
     }
 
     const firstActiveIdx = entries.findIndex(
-      (entry) => entry.status === "active"
+      (entry) => isEntryNavigable(entry)
     );
     if (firstActiveIdx >= 0) {
       state.activeEntryId = entries[firstActiveIdx].entryId;
@@ -431,7 +435,7 @@ window.JYMLog.workout = (() => {
     const found = state.sessionPlan.entries.find(
       (entry) =>
         entry.entryId === state.activeEntryId &&
-        entry.status === "active"
+        isEntryNavigable(entry)
     );
     return found || null;
   }
@@ -442,12 +446,12 @@ window.JYMLog.workout = (() => {
       return null;
     }
     for (let i = fromIndex + 1; i < entries.length; i += 1) {
-      if (entries[i].status === "active") {
+      if (isEntryNavigable(entries[i])) {
         return entries[i].entryId;
       }
     }
     for (let i = 0; i < fromIndex; i += 1) {
-      if (entries[i].status === "active") {
+      if (isEntryNavigable(entries[i])) {
         return entries[i].entryId;
       }
     }
@@ -1112,7 +1116,7 @@ window.JYMLog.workout = (() => {
       return false;
     }
     const index = state.sessionPlan.entries.findIndex(
-      (entry) => entry.entryId === entryId && entry.status === "active"
+      (entry) => entry.entryId === entryId && isEntryNavigable(entry)
     );
     if (index < 0) {
       return false;
@@ -1128,7 +1132,7 @@ window.JYMLog.workout = (() => {
   ) {
     if (hasSessionPlan()) {
       const entry = state.sessionPlan.entries[exerciseIndex];
-      if (entry && entry.status === "active") {
+      if (isEntryNavigable(entry)) {
         state.activeEntryId = entry.entryId;
         state.activeExercise = exerciseIndex;
         saveState();

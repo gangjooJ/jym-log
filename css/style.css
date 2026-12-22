@@ -3346,6 +3346,9 @@ html[data-theme="dark"] .set-row.done .set-number {
   color: var(--muted);
   border: 1px solid var(--line);
 }
+.session-badge[hidden] {
+  display: none;
+}
 .session-badge.is-replaced {
   color: #1d4ed8;
   border-color: #93c5fd;

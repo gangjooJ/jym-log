@@ -256,6 +256,14 @@ test("부분 교체 시 완료 세트 보존 + 루틴 반영 미리보기에서 
   assert.equal(preview.nextExercises[0].done, undefined);
   assert.equal(preview.changes[0].type, "partial-replace");
   assert.ok(preview.changes[0].after.includes("1종목으로 정리"));
+
+  // partial-replaced 보존 항목으로 이동·조회·수정 가능해야 하며 대체 항목에 영향 없어야 함
+  assert.equal(app.workout.setActiveEntryById(entries[0].entryId), true);
+  assert.equal(app.workout.getActiveEntry().entryId, entries[0].entryId);
+  assert.equal(app.workout.getActiveEntry().status, "partial-replaced");
+  app.workout.updateSet(0, 0, "weight", 87.5);
+  assert.equal(app.workout.getSessionEntries()[0].sets[0].weight, 87.5);
+  assert.equal(app.workout.getSessionEntries()[1].sets[0].weight, 28);
 });
 
 test("현재 활성 종목 건너뛰기 시 다음 활성 종목으로 자동 이동 + 전체 건너뜀 안전 처리 + 집계 제외", async () => {
