@@ -3794,3 +3794,53 @@ html[data-theme="dark"] .set-row-wrap.is-set-dragging .set-row.done {
     font-size: 12px;
   }
 }
+
+/* v0.4.3: 상단 헤더 현재 화면 제목 통합 및 360px 말줄임 보호 */
+.topbar {
+  gap: 8px;
+}
+.topbar-leading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.brand {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 10px;
+}
+.brand-mark {
+  flex: 0 0 auto;
+}
+.topbar-actions {
+  flex: 0 0 auto;
+}
+.header-screen-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  color: var(--text);
+}
+@media (max-width: 420px) {
+  .topbar {
+    gap: 6px;
+  }
+  .topbar-leading {
+    gap: 6px;
+  }
+  .brand {
+    gap: 8px;
+  }
+  .brand-mark {
+    width: 34px;
+    height: 24px;
+  }
+  .header-screen-title {
+    font-size: 18px;
+  }
+}
