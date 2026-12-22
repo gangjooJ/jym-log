@@ -251,6 +251,12 @@ function normalizeWorkoutSession(
         data.benchPressSuccess
       ),
 
+    programContext:
+      data.programContext &&
+      typeof data.programContext === "object"
+        ? data.programContext
+        : null,
+
     exercises
   };
 

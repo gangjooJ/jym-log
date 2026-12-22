@@ -284,7 +284,7 @@ def check(browser, engine, width, height, output):
         }"""
         page.evaluate(await_history)
         detail = page.locator("#sessionDetailExerciseList").text_content()
-        for text in ("최대 반복 평가", "근력 향상", "워밍업", "탑세트 · RIR 0", "백오프 · RIR 4+", "본세트"):
+        for text in ("최대 반복 평가", "근력 향상", "워밍업", "탑세트", "RIR 0", "백오프", "RIR 4+", "본세트"):
             assert text in detail, detail
         page.screenshot(path=output / f"{engine}-{width}-sets.png")
         page.evaluate("""() => {

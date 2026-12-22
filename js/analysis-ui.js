@@ -448,6 +448,11 @@
           )
         );
 
+        barItem.classList.toggle(
+          "is-deload",
+          Boolean(item.isDeload)
+        );
+
         const valueElement =
           document.createElement(
             "span"
@@ -475,9 +480,9 @@
           )}px`;
 
         column.title =
-          config.formatter(
-            value
-          );
+          item.isDeload
+            ? `${config.formatter(value)} (디로딩)`
+            : config.formatter(value);
 
         const label =
           document.createElement(
@@ -487,10 +492,14 @@
         label.className =
           "analysis-bar-label";
 
-        label.textContent =
+        const baseDateLabel =
           formatBarDate(
             item.completedAtMillis
           );
+        label.textContent =
+          item.isDeload
+            ? `${baseDateLabel}(디)`
+            : baseDateLabel;
 
         barItem.append(
           valueElement,
@@ -634,27 +643,43 @@
       );
 
     if (badge) {
-      badge.dataset.state =
-        exercise
-          .isPersonalRecord
-          ? "pr"
-          : "steady";
+      if (latest.isDeload) {
+        badge.dataset.state = "deload";
+        badge.textContent = "디로딩";
+      } else {
+        badge.dataset.state =
+          exercise
+            .isPersonalRecord
+            ? "pr"
+            : "steady";
 
-      badge.textContent =
-        exercise
-          .isPersonalRecord
-          ? "새 개인기록"
-          : "최근 기록";
+        badge.textContent =
+          exercise
+            .isPersonalRecord
+            ? "새 개인기록"
+            : "최근 기록";
+      }
     }
 
     renderBars(
       exercise.trend
     );
 
-    stateMessage.textContent =
-      exercise.sessionCount === 1
-        ? "기록이 더 쌓이면 직전 세션과 변화를 비교합니다."
-        : `최근 ${exercise.trend.length}회의 성과 추이를 표시했습니다.`;
+    const statusNotes = [];
+    if (latest.isDeload) {
+      statusNotes.push("최신 기록은 디로딩 세션으로 개인기록(PR) 집계에서 제외됩니다.");
+    } else if (exercise.sessionCount === 1) {
+      statusNotes.push("기록이 더 쌓이면 직전 세션과 변화를 비교합니다.");
+    } else {
+      statusNotes.push(`최근 ${exercise.trend.length}회의 성과 추이를 표시했습니다.`);
+    }
+    if (exercise.deloadSessionCount > 0 && !latest.isDeload) {
+      statusNotes.push(`디로딩 ${exercise.deloadSessionCount}회는 차트에서 구분 표시됩니다.`);
+    }
+    if (latest.warmupSetCount > 0) {
+      statusNotes.push("워밍업 세트는 볼륨·1RM 집계에서 제외됩니다.");
+    }
+    stateMessage.textContent = statusNotes.join(" ");
   }
 
   function render(

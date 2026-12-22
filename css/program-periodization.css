@@ -309,3 +309,124 @@
   background: rgba(251, 191, 36, 0.14);
   border-color: rgba(251, 191, 36, 0.4);
 }
+
+/* History & Session Detail v0.5.0 Badges */
+.history-program-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.history-program-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag.is-deload {
+  background: rgba(217, 119, 6, 0.16);
+  color: #b45309;
+}
+
+.session-program-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  margin: 0 0 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.session-program-banner.is-deload {
+  background: rgba(217, 119, 6, 0.12);
+  border-color: rgba(217, 119, 6, 0.35);
+}
+
+.session-program-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.session-program-copy strong {
+  font-size: 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.session-program-copy small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.session-set-index {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.set-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.set-role-badge.is-warmup {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.set-role-badge.is-top {
+  background: rgba(79, 70, 229, 0.14);
+  color: #4f46e5;
+}
+
+.set-role-badge.is-backoff {
+  background: rgba(2, 132, 199, 0.14);
+  color: #0284c7;
+}
+
+.set-role-badge.is-work {
+  background: rgba(15, 118, 110, 0.12);
+  color: #0f766e;
+}
+
+:root[data-theme="dark"] .tag.is-deload {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde68a;
+}
+
+:root[data-theme="dark"] .session-program-banner.is-deload {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+:root[data-theme="dark"] .set-role-badge.is-top {
+  background: rgba(129, 140, 248, 0.22);
+  color: #c7d2fe;
+}
+
+:root[data-theme="dark"] .set-role-badge.is-backoff {
+  background: rgba(56, 189, 248, 0.2);
+  color: #bae6fd;
+}
+
+:root[data-theme="dark"] .set-role-badge.is-work {
+  background: rgba(45, 212, 191, 0.2);
+  color: #99f6e4;
+}

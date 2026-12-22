@@ -43,6 +43,7 @@ def check(browser, url):
       await caches.open('jym-log-v0.4.0');
       await caches.open('jym-log-v0.4.1');
       await caches.open('jym-log-v0.4.2');
+      await caches.open('jym-log-v0.4.3');
       await navigator.serviceWorker.register('./previous-sw.js');
     }""")
     page.wait_for_function("navigator.serviceWorker.controller !== null")
@@ -55,7 +56,7 @@ def check(browser, url):
     }""")
     page.wait_for_function("navigator.serviceWorker.controller?.scriptURL.endsWith('/sw.js') && navigator.serviceWorker.controller.state === 'activated'")
     keys = page.evaluate("caches.keys()")
-    assert "other-app" in keys and "jym-log-v0.3.0" not in keys and "jym-log-v0.4.0" not in keys and "jym-log-v0.4.1" not in keys and "jym-log-v0.4.2" not in keys and "jym-log-v0.4.3" in keys, keys
+    assert "other-app" in keys and "jym-log-v0.3.0" not in keys and "jym-log-v0.4.0" not in keys and "jym-log-v0.4.1" not in keys and "jym-log-v0.4.2" not in keys and "jym-log-v0.4.3" not in keys and "jym-log-v0.5.0" in keys, keys
     context.set_offline(True)
     page.reload()
     expect(page.locator("#target")).to_contain_text("82.5kg")
