@@ -683,6 +683,10 @@
         ? `<button type="button" class="ghost-btn set-move-btn set-move-down" data-set-action="down" data-set-id="${setIdValue}" ${setIndex === setCount - 1 ? "disabled" : ""} aria-label="${setIndex + 1}세트 아래로 이동">▼</button>`
         : "";
 
+      const dragHandleMarkup = rowEditable
+        ? `<div class="set-drag-handle" data-set-drag-handle="true" role="button" tabindex="-1" aria-label="${setIndex + 1}세트 순서 드래그 이동"><span aria-hidden="true">⋮⋮</span></div>`
+        : "";
+
       rows.push(`
         <div
           class="set-row-wrap"
@@ -692,11 +696,12 @@
         >
         ${outerMoveUp}
         <div
-          class="set-row ${set.done ? "done" : ""}"
+          class="set-row ${rowEditable ? "has-drag-handle" : ""} ${set.done ? "done" : ""}"
           data-set="${setIndex}"
           data-set-id="${setIdValue}"
           data-set-editable="${rowEditable ? "true" : "false"}"
         >
+          ${dragHandleMarkup}
           <div class="set-number">
             ${setIndex + 1}
           </div>
@@ -4448,11 +4453,20 @@
       });
     }
 
-    function startSetDragCandidate({ mode, pointerId = null, touchId = null, target, clientX, clientY }) {
+    function startSetDragCandidate({
+      mode,
+      pointerId = null,
+      touchId = null,
+      target,
+      clientX,
+      clientY,
+      immediate = false
+    }) {
       if (!target?.closest) {
         return;
       }
-      if (target.closest(DRAG_INTERACTIVE_SELECTOR)) {
+      const isHandle = Boolean(target.closest(".set-drag-handle"));
+      if (!isHandle && target.closest(DRAG_INTERACTIVE_SELECTOR)) {
         return;
       }
       const wrap = target.closest('.set-row-wrap[data-set-editable="true"]');
@@ -4486,6 +4500,12 @@
         shiftAmount: 0,
         sourceMidY: 0
       };
+      if (immediate || isHandle) {
+        dragState.active = true;
+        setDrag = dragState;
+        activateFloatingSetDrag(dragState);
+        return;
+      }
       dragState.timerId = window.setTimeout(() => {
         if (setDrag !== dragState) return;
         dragState.timerId = null;
@@ -4529,11 +4549,16 @@
       return null;
     }
 
-    // 모바일 터치 전용 드래그 제어 (touchmove passive: false로 스크롤 완전 차단)
+    // 모바일 터치 전용 드래그 제어 (손잡이 즉시 드래그 + 본문 350ms 롱프레스, touchmove passive: false로 스크롤 완전 차단)
     setList?.addEventListener("touchstart", (event) => {
       if (event.touches.length !== 1) {
         cancelSetDrag();
         return;
+      }
+      const isHandle = Boolean(event.target?.closest?.(".set-drag-handle"));
+      const editableWrap = event.target?.closest?.('.set-row-wrap[data-set-editable="true"]');
+      if (isHandle && editableWrap) {
+        event.preventDefault();
       }
       const touch = event.touches[0];
       startSetDragCandidate({
@@ -4541,9 +4566,10 @@
         touchId: touch.identifier,
         target: event.target,
         clientX: touch.clientX,
-        clientY: touch.clientY
+        clientY: touch.clientY,
+        immediate: isHandle
       });
-    }, { passive: true });
+    }, { passive: false });
 
     setList?.addEventListener("touchmove", (event) => {
       if (!setDrag || setDrag.mode !== "touch") {
@@ -4594,12 +4620,14 @@
       if (event.pointerType !== "mouse" || event.button !== 0) {
         return;
       }
+      const isHandle = Boolean(event.target?.closest?.(".set-drag-handle"));
       startSetDragCandidate({
         mode: "mouse",
         pointerId: event.pointerId,
         target: event.target,
         clientX: event.clientX,
-        clientY: event.clientY
+        clientY: event.clientY,
+        immediate: isHandle
       });
     });
 
