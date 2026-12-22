@@ -1446,6 +1446,36 @@ window.JYMLog.workout = (() => {
     return true;
   }
 
+  function reorderSessionSet(entryId, setId, targetIndex) {
+    assertEditableWorkout();
+    const entries = state.sessionPlan.entries;
+    const entry = entries.find((item) => item.entryId === entryId);
+    if (!entry || entry.status !== "active" || !Array.isArray(entry.sets)) {
+      return false;
+    }
+    const sourceIndex = entry.sets.findIndex((item) => item.setId === setId);
+    if (sourceIndex < 0) {
+      return false;
+    }
+    const numericTarget = Math.floor(Number(targetIndex));
+    if (!Number.isFinite(numericTarget)) {
+      return false;
+    }
+    const clampedTarget = Math.max(
+      0,
+      Math.min(entry.sets.length - 1, numericTarget)
+    );
+    if (clampedTarget === sourceIndex) {
+      return false;
+    }
+    const [moved] = entry.sets.splice(sourceIndex, 1);
+    entry.sets.splice(clampedTarget, 0, moved);
+    state.sessionPlan.modified = true;
+    syncLegacyStateFromSessionPlan();
+    saveState();
+    return true;
+  }
+
   function sanitizeExerciseForRoutinePlan(exercise, targetSets, orderIndex) {
     const clean = cloneData(exercise || {});
     const safeSets = Math.max(1, Math.floor(Number(targetSets) || 1));
@@ -2376,6 +2406,7 @@ window.JYMLog.workout = (() => {
     addSessionSet,
     removeSessionSet,
     moveSessionSet,
+    reorderSessionSet,
     buildRoutineUpdatePreview,
     computeRoutineFingerprint,
     getRoutineUpdatedAtMillis,

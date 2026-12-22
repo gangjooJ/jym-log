@@ -192,3 +192,32 @@ test("dev.5 휴식 타이머: endsAt 기준 정확한 백그라운드 복귀 및
   app.workout.startRestTimer(30, (r) => { lastRemaining = r; }, () => { finishCount += 1; });
   assert.equal(lastRemaining, 30);
 });
+
+test("dev.3 reorderSessionSet: 임의 인덱스 드래그 이동 및 partial-replaced 읽기 전용 거부", () => {
+  const { app } = createHarness();
+  app.workout.beginWorkout({ routineId: "main", routineName: "기본" });
+  const entry = app.workout.getSessionEntries()[0];
+  app.workout.addSessionSet(entry.entryId); // 총 3세트
+
+  const [s0, s1, s2] = entry.sets.map((s) => s.setId);
+  app.workout.updateSet(0, 0, "weight", 90);
+  app.workout.updateSet(0, 0, "reps", 3);
+  app.workout.updateSetDetail(0, 0, "rir", 0);
+  app.workout.toggleSetDone(0, 0);
+
+  // 0 -> 2 이동
+  assert.equal(app.workout.reorderSessionSet(entry.entryId, s0, 2), true);
+  assert.deepEqual(entry.sets.map((s) => s.setId), [s1, s2, s0]);
+  assert.equal(entry.sets[2].weight, 90);
+  assert.equal(entry.sets[2].reps, 3);
+  assert.equal(entry.sets[2].rir, 0);
+  assert.equal(entry.sets[2].done, true);
+
+  // 2 -> 0 이동
+  assert.equal(app.workout.reorderSessionSet(entry.entryId, s0, 0), true);
+  assert.deepEqual(entry.sets.map((s) => s.setId), [s0, s1, s2]);
+
+  // partial-replaced 상태에서는 드래그 이동 불가
+  entry.status = "partial-replaced";
+  assert.equal(app.workout.reorderSessionSet(entry.entryId, s0, 2), false);
+});

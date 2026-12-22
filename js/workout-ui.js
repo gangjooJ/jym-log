@@ -436,8 +436,6 @@
     const setIdAttr = set?.setId ? `data-set-id="${escapeRecommendationHtml(set.setId)}"` : "";
     const actionsHtml = canEditSets && set?.setId
       ? `<div class="set-detail-actions">
-          <button type="button" class="ghost-btn" data-set-action="up" ${setIdAttr} ${index === 0 ? "disabled" : ""} aria-label="${title}위로 이동">▲</button>
-          <button type="button" class="ghost-btn" data-set-action="down" ${setIdAttr} ${index === totalSets - 1 ? "disabled" : ""} aria-label="${title}아래로 이동">▼</button>
           <button type="button" class="ghost-btn routine-delete-btn set-delete-btn" data-set-action="remove" ${setIdAttr} ${totalSets <= 1 ? "disabled" : ""} aria-label="${title}삭제">삭제</button>
         </div>`
       : "";
@@ -676,10 +674,28 @@
           ) || 1
         );
 
+      const setIdValue = set?.setId ? escapeRecommendationHtml(set.setId) : "";
+      const rowEditable = canEditSets && Boolean(set?.setId);
+      const outerMoveUp = rowEditable
+        ? `<button type="button" class="ghost-btn set-move-btn set-move-up" data-set-action="up" data-set-id="${setIdValue}" ${setIndex === 0 ? "disabled" : ""} aria-label="${setIndex + 1}세트 위로 이동">▲</button>`
+        : "";
+      const outerMoveDown = rowEditable
+        ? `<button type="button" class="ghost-btn set-move-btn set-move-down" data-set-action="down" data-set-id="${setIdValue}" ${setIndex === setCount - 1 ? "disabled" : ""} aria-label="${setIndex + 1}세트 아래로 이동">▼</button>`
+        : "";
+
       rows.push(`
+        <div
+          class="set-row-wrap"
+          data-set="${setIndex}"
+          data-set-id="${setIdValue}"
+          data-set-editable="${rowEditable ? "true" : "false"}"
+        >
+        ${outerMoveUp}
         <div
           class="set-row ${set.done ? "done" : ""}"
           data-set="${setIndex}"
+          data-set-id="${setIdValue}"
+          data-set-editable="${rowEditable ? "true" : "false"}"
         >
           <div class="set-number">
             ${setIndex + 1}
@@ -756,6 +772,8 @@
             ${set.done ? "✓" : "완료"}
           </button>
           ${setOptions(set, setIndex, exercise, setCount, canEditSets)}
+        </div>
+        ${outerMoveDown}
         </div>
       `);
     }
@@ -4270,6 +4288,249 @@
         updatePendingSessionBanner();
       }
     );
+
+    window.addEventListener(
+      "jym-log:user-signed-out",
+      () => {
+        pendingRoutineUpdatePayload = null;
+        pendingSetDeleteTarget = null;
+        updatePendingRoutineUpdateBanner();
+        if (pendingSessionBanner) {
+          pendingSessionBanner.hidden = true;
+        }
+        setRestTimerVisible(false);
+        layerManager?.closeTop?.("sign-out");
+      }
+    );
+
+    window.addEventListener(
+      "online",
+      () => {
+        if (
+          pendingRoutineUpdatePayload &&
+          !String(pendingRoutineUpdatePayload.message || "").includes("다른 기기에서 원본 루틴이 변경")
+        ) {
+          void handleRetryRoutineUpdate();
+        }
+      }
+    );
+
+    // v0.4.1 RC: 세트 카드 롱프레스(350ms) 드래그 앤 드롭 순서 변경
+    let setDrag = null;
+    const LONG_PRESS_MS = 350;
+    const CANCEL_MOVE_PX = 8;
+
+    function clearSetDragVisuals() {
+      setList?.classList.remove("is-reordering-sets");
+      setList?.querySelectorAll(".set-drag-placeholder").forEach((el) => el.remove());
+      setList?.querySelectorAll(".set-row-wrap").forEach((el) => {
+        el.classList.remove("is-set-dragging");
+        el.style.transform = "";
+      });
+    }
+
+    function cancelSetDrag() {
+      if (!setDrag) return;
+      if (setDrag.timerId !== null) {
+        window.clearTimeout(setDrag.timerId);
+      }
+      try {
+        if (setDrag.active && setDrag.wrap?.hasPointerCapture?.(setDrag.pointerId)) {
+          setDrag.wrap.releasePointerCapture(setDrag.pointerId);
+        }
+      } catch {
+        // Pointer capture 미지원 환경 무시
+      }
+      clearSetDragVisuals();
+      setDrag = null;
+    }
+
+    function activateFloatingSetDrag(dragState) {
+      if (!setList) return;
+      const wraps = [...setList.querySelectorAll(".set-row-wrap")];
+      const rects = wraps.map((el) => el.getBoundingClientRect());
+      const offsetTops = wraps.map((el) => el.offsetTop);
+      const heights = rects.map((r) => r.height);
+      const sourceHeight = heights[dragState.sourceIndex] || 64;
+      const gap =
+        wraps.length >= 2
+          ? Math.max(0, offsetTops[1] - (offsetTops[0] + heights[0]))
+          : 10;
+
+      dragState.wraps = wraps;
+      dragState.initialMidYs = rects.map((r) => r.top + r.height / 2);
+      dragState.initialOffsetTops = offsetTops;
+      dragState.initialHeights = heights;
+      dragState.sourceHeight = sourceHeight;
+      dragState.shiftAmount = sourceHeight + gap;
+      dragState.sourceMidY = dragState.initialMidYs[dragState.sourceIndex];
+
+      const placeholder = document.createElement("div");
+      placeholder.className = "set-drag-placeholder";
+      placeholder.setAttribute("aria-hidden", "true");
+      placeholder.style.top = `${offsetTops[dragState.sourceIndex]}px`;
+      placeholder.style.height = `${sourceHeight}px`;
+      setList.appendChild(placeholder);
+      dragState.placeholder = placeholder;
+
+      setList.classList.add("is-reordering-sets");
+      dragState.wrap.classList.add("is-set-dragging");
+      dragState.wrap.style.transform = "translate3d(0, 0px, 0) scale(1.03)";
+
+      try {
+        navigator.vibrate?.(30);
+      } catch {
+        // 진동 미지원 환경 무시
+      }
+      try {
+        dragState.wrap.setPointerCapture?.(dragState.pointerId);
+      } catch {
+        // Pointer capture 미지원 환경 무시
+      }
+    }
+
+    function updateSetDropPosition(clientY) {
+      if (!setDrag || !setDrag.active || !setList) return;
+      const dy = clientY - setDrag.startY;
+      setDrag.wrap.style.transform = `translate3d(0, ${dy}px, 0) scale(1.03)`;
+
+      const currentMidY = setDrag.sourceMidY + dy;
+      const { wraps, initialMidYs, initialOffsetTops, initialHeights, sourceIndex, sourceHeight, shiftAmount } = setDrag;
+
+      let targetIndex = sourceIndex;
+      if (dy > 0) {
+        for (let i = sourceIndex + 1; i < initialMidYs.length; i += 1) {
+          if (currentMidY >= initialMidYs[i]) {
+            targetIndex = i;
+          }
+        }
+      } else if (dy < 0) {
+        for (let i = sourceIndex - 1; i >= 0; i -= 1) {
+          if (currentMidY <= initialMidYs[i]) {
+            targetIndex = i;
+          }
+        }
+      }
+      setDrag.targetIndex = targetIndex;
+
+      if (setDrag.placeholder) {
+        let placeholderTop = initialOffsetTops[sourceIndex];
+        if (targetIndex > sourceIndex) {
+          placeholderTop = initialOffsetTops[targetIndex] + initialHeights[targetIndex] - sourceHeight;
+        } else if (targetIndex < sourceIndex) {
+          placeholderTop = initialOffsetTops[targetIndex];
+        }
+        setDrag.placeholder.style.top = `${placeholderTop}px`;
+      }
+
+      wraps.forEach((el, i) => {
+        if (i === sourceIndex) return;
+        if (sourceIndex < targetIndex && i > sourceIndex && i <= targetIndex) {
+          el.style.transform = `translate3d(0, ${-shiftAmount}px, 0)`;
+        } else if (sourceIndex > targetIndex && i >= targetIndex && i < sourceIndex) {
+          el.style.transform = `translate3d(0, ${shiftAmount}px, 0)`;
+        } else {
+          el.style.transform = "translate3d(0, 0, 0)";
+        }
+      });
+    }
+
+    setList?.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) {
+        return;
+      }
+      const target = event.target;
+      if (
+        target.closest(
+          "input, select, button, label, .numeric-scrubber, .set-done-btn, [data-set-action], [data-detail]"
+        )
+      ) {
+        return;
+      }
+      const wrap = target.closest('.set-row-wrap[data-set-editable="true"]');
+      if (!wrap) {
+        return;
+      }
+      const setId = wrap.dataset.setId;
+      const sourceIndex = Number(wrap.dataset.set);
+      if (!setId || !Number.isInteger(sourceIndex) || sourceIndex < 0) {
+        return;
+      }
+      cancelSetDrag();
+      const dragState = {
+        pointerId: event.pointerId,
+        wrap,
+        setId,
+        sourceIndex,
+        targetIndex: sourceIndex,
+        startX: event.clientX,
+        startY: event.clientY,
+        active: false,
+        timerId: null,
+        placeholder: null,
+        wraps: [],
+        initialMidYs: [],
+        initialOffsetTops: [],
+        initialHeights: [],
+        sourceHeight: 0,
+        shiftAmount: 0,
+        sourceMidY: 0
+      };
+      dragState.timerId = window.setTimeout(() => {
+        if (setDrag !== dragState) return;
+        dragState.timerId = null;
+        dragState.active = true;
+        activateFloatingSetDrag(dragState);
+      }, LONG_PRESS_MS);
+      setDrag = dragState;
+    });
+
+    setList?.addEventListener("pointermove", (event) => {
+      if (!setDrag || event.pointerId !== setDrag.pointerId) {
+        return;
+      }
+      if (!setDrag.active) {
+        const dist = Math.hypot(
+          event.clientX - setDrag.startX,
+          event.clientY - setDrag.startY
+        );
+        if (dist > CANCEL_MOVE_PX) {
+          cancelSetDrag();
+        }
+        return;
+      }
+      event.preventDefault();
+      updateSetDropPosition(event.clientY);
+    }, { passive: false });
+
+    const finishSetDrag = (event, cancelled = false) => {
+      if (!setDrag || event.pointerId !== setDrag.pointerId) {
+        return;
+      }
+      const shouldCommit =
+        !cancelled &&
+        setDrag.active &&
+        setDrag.targetIndex !== setDrag.sourceIndex;
+      const { setId, targetIndex } = setDrag;
+      cancelSetDrag();
+      if (!shouldCommit) {
+        return;
+      }
+      const entry = workout.getActiveEntry?.();
+      if (!entry || entry.status !== "active") {
+        return;
+      }
+      try {
+        if (workout.reorderSessionSet?.(entry.entryId, setId, targetIndex)) {
+          renderWorkout();
+        }
+      } catch (error) {
+        showToast(error?.message || "세트 순서 변경에 실패했습니다.");
+      }
+    };
+
+    setList?.addEventListener("pointerup", (event) => finishSetDrag(event, false));
+    setList?.addEventListener("pointercancel", (event) => finishSetDrag(event, true));
 
     const resumeActiveTimersOnForeground = () => {
       syncState();
