@@ -650,6 +650,8 @@
         <button class="secondary-btn" id="nextExerciseBtn">다음 운동</button>
       </div>
       <button class="primary-btn full" style="margin-top:10px" id="finishWorkoutBtn">운동 완료하기</button>
+      <button type="button" class="secondary-btn full" style="margin-top:10px" id="manageWorkoutRoutines">운동 유지하고 루틴 관리</button>
+      <button type="button" class="ghost-btn full routine-delete-btn" style="margin-top:8px" id="cancelWorkoutBtn">이번 운동 취소</button>
 
       <div
         class="timer-card hidden"
@@ -1231,6 +1233,10 @@
         id="routineLibrary"
         style="margin-top:18px"
       >
+        <div id="workoutRoutineNotice" hidden>
+          <p class="routine-library-message" id="workoutRoutineStatus" role="status"></p>
+          <button class="secondary-btn full" type="button" id="resumeCurrentWorkout">운동 이어하기</button>
+        </div>
         <div class="routine-library-field">
           <label for="routineSelector">
             내 루틴

@@ -1,4 +1,4 @@
-const CACHE_NAME = "jym-log-v0.4.0-rc.2";
+const CACHE_NAME = "jym-log-v0.4.0-rc.2.1";
 
 const APP_SHELL = [
   "./",

@@ -2,8 +2,7 @@
   const workout =
     window.JYMLog.workout;
 
-  const exercises =
-    workout.exercises;
+  let exercises = workout.exercises;
 
 const homeRoutineName =
   document.getElementById(
@@ -417,7 +416,7 @@ function setRoutineLibraryBusy(
 function renderRoutineLibrary(
   routine =
     window.JYMLog.routines
-      ?.activeRoutine,
+      ?.editingRoutine,
 
   routines =
     window.JYMLog.routines
@@ -478,7 +477,7 @@ function renderRoutineLibrary(
     routineList.length > 0
   ) {
     setRoutineLibraryMessage(
-      `${routineList.length}개 루틴 중 "${routine?.name || "루틴"}"을 사용하고 있습니다.`
+      `${routineList.length}개 루틴 중 "${routine?.name || "루틴"}"을 선택했습니다.`
     );
   }
 }
@@ -495,7 +494,7 @@ async function changeActiveRoutine() {
     window.JYMLog.routines;
 
   const previousRoutineId =
-    routineApi?.activeRoutineId ||
+    routineApi?.editingRoutine?.id ||
     "";
 
   const nextRoutineId =
@@ -521,12 +520,12 @@ async function changeActiveRoutine() {
   try {
     const routine =
       await routineApi
-        .switchActiveRoutine(
+        .selectForEditing(
           nextRoutineId
         );
 
     finalMessage =
-      `"${routine.name}" 루틴으로 전환했습니다.`;
+      `"${routine.name}" 루틴을 선택했습니다.`;
 
     finalStatus = "success";
 
@@ -648,7 +647,7 @@ async function duplicateCurrentRoutine() {
     window.JYMLog.routines;
 
   const currentRoutine =
-    routineApi?.activeRoutine;
+    routineApi?.editingRoutine;
 
   if (!currentRoutine) {
     return;
@@ -726,7 +725,7 @@ async function deleteCurrentRoutine() {
     window.JYMLog.routines;
 
   const currentRoutine =
-    routineApi?.activeRoutine;
+    routineApi?.editingRoutine;
 
   if (!currentRoutine) {
     return;
@@ -779,7 +778,7 @@ async function deleteCurrentRoutine() {
         .deleteActiveRoutine();
 
     finalMessage =
-      `"${result.deletedRoutine.name}" 루틴을 삭제하고 "${result.activeRoutine.name}" 루틴으로 전환했습니다.`;
+      `"${result.deletedRoutine.name}" 루틴을 삭제하고 "${result.activeRoutine.name}" 루틴을 선택했습니다.`;
 
     finalStatus = "success";
 
@@ -851,14 +850,15 @@ function escapeHtml(value) {
 function renderRoutineMetadata(
   routine =
     window.JYMLog.routines
-      ?.activeRoutine
+      ?.editingRoutine
 ) {
   if (!routine) {
     return;
   }
 
+  const home = window.JYMLog.routines?.activeRoutine || routine;
   const totalSets =
-    exercises.reduce(
+    workout.exercises.reduce(
       (total, exercise) =>
         total +
         (
@@ -869,16 +869,15 @@ function renderRoutineMetadata(
     );
 
   const firstExercise =
-    exercises[0];
+    workout.exercises[0];
 
   if (homeRoutineName) {
-    homeRoutineName.textContent =
-      routine.name;
+    homeRoutineName.textContent = home.name;
   }
 
   if (homeRoutineDescription) {
     homeRoutineDescription.textContent =
-      `${routine.description} · 총 ${exercises.length}개 운동`;
+      `${home.description} · 총 ${workout.exercises.length}개 운동`;
   }
 
   if (homeRoutineSets) {
@@ -911,8 +910,7 @@ function renderRoutineMetadata(
   }
 
   if (summaryRoutineName) {
-    summaryRoutineName.textContent =
-      routine.name;
+    summaryRoutineName.textContent = home.name;
   }
 
   if (routineNameInput) {
@@ -1300,8 +1298,7 @@ function startRoutineDrag(
   }
 
   if (
-    workout.state.started &&
-    !workout.state.completed
+    window.JYMLog.routines?.editorLocked
   ) {
     toast(
       "운동 진행 중에는 순서를 변경할 수 없습니다."
@@ -1898,8 +1895,7 @@ function openExerciseEditor(
   exerciseIndex
 ) {
   if (
-    workout.state.started &&
-    !workout.state.completed
+    window.JYMLog.routines?.editorLocked
   ) {
     toast(
       "운동 진행 중에는 루틴을 수정할 수 없습니다."
@@ -2012,8 +2008,7 @@ function openExerciseEditor(
 
 function openExerciseCreator() {
   if (
-    workout.state.started &&
-    !workout.state.completed
+    window.JYMLog.routines?.editorLocked
   ) {
     toast(
       "운동 진행 중에는 운동을 추가할 수 없습니다."
@@ -2515,12 +2510,28 @@ function handleRoutinePointerDown(
 function refresh(
   routine =
     window.JYMLog.routines
-      ?.activeRoutine,
+      ?.editingRoutine,
 
   routines =
     window.JYMLog.routines
       ?.routines
 ) {
+  const api = window.JYMLog.routines;
+  const running = workout.state.started && !workout.state.completed;
+  const startButton = document.getElementById("startWorkoutBtn");
+  if (startButton) startButton.textContent = running ? "운동 이어하기" : "운동 시작하기";
+  const locked = !!api?.editorLocked;
+  routine = api?.editingRoutine || routine;
+  exercises = routine?.exercises || workout.exercises;
+  document.getElementById("workoutRoutineNotice").hidden = !running;
+  document.getElementById("workoutRoutineStatus").textContent = running
+    ? "진행 중 · " + workout.state.routineName + " — " + (locked
+      ? "수정하려면 복제하거나 다른 루틴을 선택하세요."
+      : "다른 루틴을 편집해도 현재 운동은 유지됩니다.")
+    : "";
+  for (const control of [routineNameInput, routineDescriptionInput, saveRoutineInfoBtn, addExerciseBtn]) {
+    if (control) control.disabled = locked;
+  }
   renderRoutineLibrary(
     routine,
     routines
@@ -2531,6 +2542,7 @@ function refresh(
   );
 
   renderRoutine();
+  if (locked) routineListElement?.querySelectorAll("button").forEach(button => button.disabled = true);
 }
 
 function initialize(options = {}) {

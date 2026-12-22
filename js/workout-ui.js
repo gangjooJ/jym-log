@@ -625,6 +625,7 @@
     workout.beginWorkout(
       workoutContext
     );
+    window.JYMLog.routineUI?.refresh();
 
     syncState();
 
@@ -2174,6 +2175,7 @@
 
       if (!state.completed) {
         workout.finishWorkout(document.getElementById("workoutStopReason")?.value);
+        window.JYMLog.routineUI?.refresh();
         syncState();
       }
 
@@ -2758,6 +2760,26 @@
       "change",
       handleSetChange
     );
+
+    document.getElementById("manageWorkoutRoutines")?.addEventListener("click", () => {
+      if (!finishInProgress) navigate("routine", {force: true});
+    });
+    document.getElementById("resumeCurrentWorkout")?.addEventListener("click", () => {
+      if (workout.state.started && !workout.state.completed) startWorkout();
+    });
+    document.getElementById("cancelWorkoutBtn")?.addEventListener("click", () => {
+      syncState();
+      if (finishInProgress || !state.started || state.completed) return;
+      const count = workout.getCompletedSetCount();
+      if (!window.confirm("‘" + state.routineName + "’ 운동을 취소할까요?\n완료한 " + count + "세트를 포함해 이번 운동의 입력 내용이 삭제됩니다. 루틴과 이전 기록은 유지됩니다.")) return;
+      workout.resetWorkout();
+      workout.saveState();
+      syncState();
+      setRestTimerVisible(false);
+      window.JYMLog.routineUI?.refresh();
+      navigate("home", {historyMode: "replace", force: true});
+      showToast("이번 운동을 취소했습니다.");
+    });
 
     finishWorkoutBtn
       ?.addEventListener(
