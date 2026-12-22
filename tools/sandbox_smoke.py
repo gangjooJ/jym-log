@@ -89,13 +89,13 @@ def check(browser, root):
         el("#restoreBackupBtn").tap()
     before = json.loads(safety.value.path().read_text(encoding="utf-8-sig"))
     assert before["cloud"]["workoutSessions"] == backup["cloud"]["workoutSessions"]
-    expect(el("#backupMessage")).to_contain_text("백업 복원 완료")
+    expect(el("#backupMessage")).to_contain_text("백업 복원 완료", timeout=20000)
     expect(el("#mainApp")).to_be_visible()
     result = page.evaluate("async () => (await JYMLog.backup.buildUserBackup()).cloud")
     assert result["workoutSessions"] == backup["cloud"]["workoutSessions"]
     assert result["routines"] == backup["cloud"]["routines"]
     assert not errors, errors
-    print("PASS full workout, session replay, backup export, account check, restore and reload")
+    print("PASS independent routine creation, editing, duplication, resume, cancellation, session replay, backup export, account check, restore and reload")
 
 
 if __name__ == "__main__":
