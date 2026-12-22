@@ -34,7 +34,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+}
+
+.exercise-analysis-head select {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field-bg, var(--surface-2));
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  text-overflow: ellipsis;
 }
 
 .exercise-analysis-head > div > span {
@@ -254,4 +269,29 @@ html[data-theme="dark"] .analysis-metric-btn.is-active {
   .exercise-analysis-chart-head select {
     width: 100%;
   }
+}
+
+.analysis-bench-card {
+  margin-top: 12px;
+}
+
+.analysis-empty-state {
+  padding: 26px 12px 14px;
+  text-align: center;
+}
+
+.analysis-empty-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  word-break: keep-all;
+}
+
+.analysis-empty-desc {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  word-break: keep-all;
 }

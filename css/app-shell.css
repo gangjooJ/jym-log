@@ -3293,3 +3293,93 @@ button:disabled {
 .theme-option:has(input:checked) .theme-option-icon {
   color: var(--accent);
 }
+
+/* v0.5.1: 설정 행·버튼 크기 통일 및 카드/문단 밀도 슬림화 */
+.setting-row,
+.theme-option {
+  box-sizing: border-box;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 68px;
+  padding: 13px 16px;
+}
+
+.setting-row > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.setting-row > :last-child {
+  flex: 0 0 auto;
+  min-width: 0;
+  justify-self: end;
+}
+
+.setting-row > button,
+.setting-row .ghost-btn,
+.setting-row .primary-btn,
+.setting-row .secondary-btn {
+  min-height: 40px;
+  min-width: 84px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.setting-row > strong {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.setting-row > div > span {
+  margin-top: 4px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+@media (max-width: 390px) {
+  .setting-row {
+    min-height: 64px;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .setting-row > button,
+  .setting-row .ghost-btn,
+  .setting-row .primary-btn,
+  .setting-row .secondary-btn {
+    min-width: 80px;
+    padding: 0 12px;
+  }
+}
+
+.theme-option {
+  min-height: 74px;
+  padding: 14px 16px;
+}
+
+.settings-list + .nickname-message {
+  margin-top: 10px;
+  padding: 0 4px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.nickname-message + .nickname-message {
+  margin-top: 4px;
+  padding: 0 4px;
+  line-height: 1.5;
+  word-break: keep-all;
+}

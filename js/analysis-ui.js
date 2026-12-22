@@ -74,6 +74,16 @@
       "analysisState"
     );
 
+  const emptyState =
+    document.getElementById(
+      "analysisEmptyState"
+    );
+
+  const benchBody =
+    document.getElementById(
+      "analysisBenchBody"
+    );
+
   function loadSelectedExercise() {
     try {
       return String(
@@ -565,6 +575,9 @@
     );
 
     if (!latest) {
+      if (emptyState) emptyState.hidden = false;
+      if (benchBody) benchBody.hidden = true;
+
       setText(
         "analysisTopWeightChange",
         "비교할 기록 없음"
@@ -600,6 +613,9 @@
 
       return;
     }
+
+    if (emptyState) emptyState.hidden = true;
+    if (benchBody) benchBody.hidden = false;
 
     setText(
       "analysisTopWeightChange",
@@ -922,6 +938,9 @@
 
     stateMessage.textContent =
       "운동 기록을 분석하고 있습니다.";
+
+    if (emptyState) emptyState.hidden = true;
+    if (benchBody) benchBody.hidden = false;
 
     syncMetricSelector();
     renderBars([]);

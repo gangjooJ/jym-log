@@ -4181,3 +4181,52 @@ button,
     transition: none !important;
   }
 }
+
+/* v0.5.1: 전 화면 카드/섹션 밀도 슬림화 및 보조 버튼 한 줄 고정 */
+.card {
+  padding: 16px;
+}
+
+.section-title {
+  margin: 20px 2px 10px;
+}
+
+.today-routine-override-row button,
+.sync-diagnostics-actions button,
+.app-health-actions button,
+.session-plan-actions button,
+.program-actions button,
+.nickname-save-btn,
+.analysis-metric-btn,
+.history-week-nav button,
+.ghost-btn:not(.full),
+.secondary-btn:not(.full),
+.primary-btn:not(.full) {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.nickname-save-btn {
+  min-height: 44px;
+  min-width: 68px;
+  padding: 0 14px;
+}
+
+.today-routine-override-row button {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.program-actions button,
+.sync-diagnostics-actions button,
+.app-health-actions button {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.analysis-state {
+  line-height: 1.5;
+  word-break: keep-all;
+}

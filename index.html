@@ -1145,36 +1145,22 @@
       </div>
 
       <div
-        class="card exercise-analysis-control"
-        id="exerciseAnalysisControl"
-      >
-        <label for="analysisExerciseSelector">
-          분석할 운동
-        </label>
-
-        <select
-          id="analysisExerciseSelector"
-          aria-describedby="analysisState"
-        >
-          <option value="">
-            운동 기록 불러오는 중
-          </option>
-        </select>
-      </div>
-
-      <div
         class="card analysis-bench-card"
         id="analysisBenchCard"
         aria-busy="true"
       >
         <div class="exercise-analysis-head">
-          <div>
-            <span>선택 운동</span>
+          <select
+            id="analysisExerciseSelector"
+            aria-label="분석할 운동"
+            aria-describedby="analysisState"
+          >
+            <option value="">
+              운동 기록 불러오는 중
+            </option>
+          </select>
 
-            <strong id="analysisExerciseName">
-              —
-            </strong>
-          </div>
+          <span class="sr-only" id="analysisExerciseName">—</span>
 
           <span
             class="analysis-pr-badge"
@@ -1185,124 +1171,138 @@
           </span>
         </div>
 
-        <div class="mini-grid exercise-analysis-metrics">
-          <div class="metric">
-            <div class="metric-label">
-              최근 최고 중량
-            </div>
-
-            <strong id="analysisTopWeight">
-              —
-            </strong>
-
-            <small id="analysisTopWeightChange">
-              직전 기록 확인 중
-            </small>
-          </div>
-
-          <div class="metric">
-            <div class="metric-label">
-              추정 1RM
-            </div>
-
-            <strong id="analysisEstimatedOneRm">
-              —
-            </strong>
-
-            <small id="analysisEstimatedOneRmChange">
-              직전 기록 확인 중
-            </small>
-          </div>
+        <div
+          class="analysis-empty-state"
+          id="analysisEmptyState"
+          hidden
+        >
+          <p class="analysis-empty-title">아직 완료된 운동 기록이 없습니다.</p>
+          <p class="analysis-empty-desc">운동을 완료하면 최고 중량, 추정 1RM, 볼륨 추이가 표시됩니다.</p>
         </div>
 
-        <div class="mini-grid exercise-analysis-metrics">
-          <div class="metric">
-            <div class="metric-label">
-              최근 세션 볼륨
+        <div
+          class="analysis-bench-body"
+          id="analysisBenchBody"
+        >
+          <div class="mini-grid exercise-analysis-metrics">
+            <div class="metric">
+              <div class="metric-label">
+                최근 최고 중량
+              </div>
+
+              <strong id="analysisTopWeight">
+                —
+              </strong>
+
+              <small id="analysisTopWeightChange">
+                직전 기록 확인 중
+              </small>
             </div>
 
-            <strong id="analysisExerciseVolume">
-              —
-            </strong>
+            <div class="metric">
+              <div class="metric-label">
+                추정 1RM
+              </div>
 
-            <small id="analysisExerciseVolumeChange">
-              직전 기록 확인 중
-            </small>
+              <strong id="analysisEstimatedOneRm">
+                —
+              </strong>
+
+              <small id="analysisEstimatedOneRmChange">
+                직전 기록 확인 중
+              </small>
+            </div>
           </div>
 
-          <div class="metric">
-            <div class="metric-label">
-              완료 세션
+          <div class="mini-grid exercise-analysis-metrics">
+            <div class="metric">
+              <div class="metric-label">
+                최근 세션 볼륨
+              </div>
+
+              <strong id="analysisExerciseVolume">
+                —
+              </strong>
+
+              <small id="analysisExerciseVolumeChange">
+                직전 기록 확인 중
+              </small>
             </div>
 
-            <strong id="analysisExerciseSessionCount">
-              —
-            </strong>
+            <div class="metric">
+              <div class="metric-label">
+                완료 세션
+              </div>
 
-            <small id="analysisExercisePeriod">
-              최근 기록 기준
-            </small>
+              <strong id="analysisExerciseSessionCount">
+                —
+              </strong>
+
+              <small id="analysisExercisePeriod">
+                최근 기록 기준
+              </small>
+            </div>
           </div>
-        </div>
 
-        <div class="exercise-analysis-chart-head">
-          <div>
-            <h3>성과 추이</h3>
+          <div class="exercise-analysis-chart-head">
+            <div>
+              <h3>성과 추이</h3>
 
-            <p>
-              최근 완료 세션 최대 8회
-            </p>
+              <p>
+                최근 완료 세션 최대 8회
+              </p>
+            </div>
+
+            <div
+              class="analysis-metric-segmented"
+              id="analysisMetricSelector"
+              role="tablist"
+              aria-label="성과 그래프 지표"
+            >
+              <button
+                class="analysis-metric-btn is-active"
+                type="button"
+                role="tab"
+                data-metric="estimatedOneRm"
+                aria-selected="true"
+              >
+                추정 1RM
+              </button>
+              <button
+                class="analysis-metric-btn"
+                type="button"
+                role="tab"
+                data-metric="topWeight"
+                aria-selected="false"
+              >
+                최고 중량
+              </button>
+              <button
+                class="analysis-metric-btn"
+                type="button"
+                role="tab"
+                data-metric="volume"
+                aria-selected="false"
+              >
+                볼륨
+              </button>
+            </div>
           </div>
 
           <div
-            class="analysis-metric-segmented"
-            id="analysisMetricSelector"
-            role="tablist"
-            aria-label="성과 그래프 지표"
+            class="analysis-bars exercise-analysis-bars"
+            id="analysisBars"
+            aria-label="선택 운동의 최근 성과 변화"
+          ></div>
+
+          <div
+            class="analysis-state"
+            id="analysisState"
+            role="status"
+            aria-live="polite"
           >
-            <button
-              class="analysis-metric-btn is-active"
-              type="button"
-              role="tab"
-              data-metric="estimatedOneRm"
-              aria-selected="true"
-            >
-              추정 1RM
-            </button>
-            <button
-              class="analysis-metric-btn"
-              type="button"
-              role="tab"
-              data-metric="topWeight"
-              aria-selected="false"
-            >
-              최고 중량
-            </button>
-            <button
-              class="analysis-metric-btn"
-              type="button"
-              role="tab"
-              data-metric="volume"
-              aria-selected="false"
-            >
-              볼륨
-            </button>
+            운동 기록을 분석하고 있습니다.
           </div>
-        </div>
-
-        <div
-          class="analysis-bars exercise-analysis-bars"
-          id="analysisBars"
-          aria-label="선택 운동의 최근 성과 변화"
-        ></div>
-
-        <div
-          class="analysis-state"
-          id="analysisState"
-          role="status"
-          aria-live="polite"
-        >
-          운동 기록을 분석하고 있습니다.
         </div>
       </div>
     </section>
@@ -1348,7 +1348,7 @@
             id="duplicateRoutineBtn"
             type="button"
           >
-            현재 루틴 복제
+            루틴 복제
           </button>
 
           <button
@@ -1357,7 +1357,7 @@
             type="button"
             disabled
           >
-            현재 루틴 삭제
+            루틴 삭제
           </button>
         </div>
 
