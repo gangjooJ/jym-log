@@ -9,8 +9,9 @@ from build_sandbox import build
 
 
 def check(browser, root):
-    page = browser.new_page(viewport={"width": 375, "height": 812}, has_touch=True,
+    context = browser.new_context(viewport={"width": 375, "height": 812}, has_touch=True,
                             is_mobile=True, service_workers="block", accept_downloads=True)
+    page = context.new_page()
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
 
@@ -24,8 +25,8 @@ def check(browser, root):
             return route.fulfill(path=path)
         return route.fulfill(status=404)
 
-    page.route("**/*", serve)
-    page.set_default_timeout(10000)
+    context.route("**/*", serve)
+    context.set_default_timeout(10000)
     el = page.locator
     page.goto("http://127.0.0.1:8777/")
     el("#googleLoginBtn").tap()
@@ -63,7 +64,12 @@ def check(browser, root):
     el("#cancelWorkoutBtn").tap()
     expect(el("#startWorkoutBtn")).to_be_visible()
     assert page.evaluate("!JYMLog.workout.state.started && !JYMLog.workout.hasActiveRestTimer()")
-    page.reload()
+    # Reopen in the same browser storage with a fresh navigation history.
+    page.close()
+    page = context.new_page()
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    el = page.locator
+    page.goto("http://127.0.0.1:8777/")
     expect(el("#startWorkoutBtn")).to_be_visible()
     assert page.evaluate("!JYMLog.workout.state.started && JYMLog.routines.routines.length === 3")
     el('.nav-btn[data-nav="settings"]').tap()
@@ -89,7 +95,8 @@ def check(browser, root):
         el("#restoreBackupBtn").tap()
     before = json.loads(safety.value.path().read_text(encoding="utf-8-sig"))
     assert before["cloud"]["workoutSessions"] == backup["cloud"]["workoutSessions"]
-    expect(el("#backupMessage")).to_contain_text("백업 복원 완료", timeout=20000)
+    page.wait_for_function("""() => document.getElementById('backupMessage')?.textContent
+                           .includes('백업 복원 완료 · 루틴 3개 · 운동 기록 1개')""", timeout=20000)
     expect(el("#mainApp")).to_be_visible()
     result = page.evaluate("async () => (await JYMLog.backup.buildUserBackup()).cloud")
     assert result["workoutSessions"] == backup["cloud"]["workoutSessions"]
