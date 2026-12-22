@@ -3606,9 +3606,22 @@ html[data-theme="dark"] .set-row.done .set-number {
     font-size: 13px;
   }
 }
+.set-row-wrap[data-set-editable="true"],
 .set-row[data-set-editable="true"] {
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.set-row input,
+.set-row select {
+  user-select: auto;
+  -webkit-user-select: auto;
+  -webkit-touch-callout: default;
+}
+html.is-set-reordering,
+body.is-set-reordering {
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 #setList.is-reordering-sets .set-row-wrap:not(.is-set-dragging) {
   transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);

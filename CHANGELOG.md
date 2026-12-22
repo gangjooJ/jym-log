@@ -1,6 +1,16 @@
 # Changelog
 
 JYM Log의 버전별 주요 변경 사항을 기록합니다.
+## [v0.4.2] - 2026-12-22
+
+### 실기기 모바일 터치 드래그 핫픽스
+- 실기기 스마트폰에서 세트 카드 롱프레스(350ms) 후 위아래 드래그 시 네이티브 페이지 스크롤이 개입하던 문제를 해결했습니다.
+- 터치 환경에서는 `touchstart` / `touchmove`(`{ passive: false }`) / `touchend` / `touchcancel` 기반으로 제어해 드래그 활성화 시 `touchmove`에서 즉시 `preventDefault()`를 호출하고, 데스크톱 마우스 드래그는 `pointerType === "mouse"`로 분리해 충돌을 제거했습니다.
+- 롱프레스 대기 중 8px 초과 이동 시 일반 스크롤 허용 및 `<input>`·`<select>`·`<button>`·숫자 스크러버 예외 규칙은 그대로 유지합니다.
+- 세트 카드에 `user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;`을 적용(입력창은 선택 가능 유지)하고 드래그 대기/진행 중 `contextmenu`를 차단했습니다.
+- 드래그 활성 중 `html.is-set-reordering` / `body.is-set-reordering`에 `overscroll-behavior: none`을 적용해 당겨서 새로고침 및 바운스 스크롤을 방지하고 드롭/취소 시 원복합니다.
+- 서비스 워커 캐시를 `jym-log-v0.4.2`로 갱신해 구버전 캐시를 안전하게 정리합니다.
+
 ## [v0.4.1] - 2026-12-22
 
 ### 운동 진행 중 편집 (`sessionPlan` 단일 기준)
