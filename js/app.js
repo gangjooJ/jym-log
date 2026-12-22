@@ -1141,8 +1141,7 @@ document.addEventListener(
 
       /*
       * 완료 화면의 ‘오늘 화면으로’는
-      * 새 홈 화면을 쌓지 않고
-      * 기존 홈으로 돌아갑니다.
+      * 직전에 루틴 관리를 열었어도 홈으로 이동합니다.
       */
       if (
         currentScreen ===
@@ -1150,7 +1149,7 @@ document.addEventListener(
         targetScreen ===
           "home"
       ) {
-        requestBack();
+        navigate(ROOT_SCREEN, {historyMode: "replace", scrollMode: "top"});
         return;
       }
 
@@ -1274,6 +1273,11 @@ stayWorkoutBtn?.addEventListener(
   }
 );
 
+document.getElementById("cancelFromLeaveBtn")?.addEventListener("click", () => {
+  closeLeaveWorkoutModal();
+  document.getElementById("cancelWorkoutBtn").click();
+});
+
 leaveWorkoutBtn?.addEventListener(
   "click",
   () => {
@@ -1386,6 +1390,13 @@ window.addEventListener(
 
     currentNavigationDepth =
       targetDepth;
+
+    // A trip to the routine editor can leave older workout entries in history.
+    if (targetScreen === "workout" && !isWorkoutInProgress()) {
+      window.history.replaceState(createNavigationState(ROOT_SCREEN, targetDepth), "", getScreenUrl(ROOT_SCREEN));
+      renderScreen(ROOT_SCREEN, {direction, scrollMode: "top"});
+      return;
+    }
 
     renderScreen(
       targetScreen,
@@ -1770,6 +1781,7 @@ if (syncConflictUI) {
     toast,
 
     onResolved() {
+      routineUI?.refresh();
       renderHome();
       workoutUI?.refreshAfterSync();
     }

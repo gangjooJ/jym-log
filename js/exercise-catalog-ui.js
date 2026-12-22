@@ -503,9 +503,15 @@
                 template.id
               );
 
+            const filter = equipmentFilter?.value;
+            const guide = window.JYMLog.exerciseGuides?.resolve({
+              templateId: template.id,
+              equipment: filter && filter !== "all" ? filter : selected ? equipmentInput?.value : null,
+              name: searchInput?.value
+            });
             return `
               <div
-                class="exercise-catalog-result-row"
+                class="exercise-catalog-result-row${guide ? " has-guide" : ""}"
               >
                 <button
                   class="exercise-catalog-result ${
@@ -544,6 +550,11 @@
                   </em>
                 </button>
 
+                ${guide ? `<button type="button" class="guide-button" data-guide-id="${guide.id}"
+                  aria-haspopup="dialog" aria-label="${escapeHtml(guide.name + " " + guide.label + " 3D 가이드")}">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/>
+                  </svg>3D</button>` : ""}
                 <button
                   class="exercise-catalog-favorite ${
                     favorite
@@ -699,9 +710,10 @@
         template
           .recommendedEquipment[0];
 
-      equipmentInput.value =
-        firstEquipment ||
-        "other";
+      // Match the variant previewed under an equipment filter.
+      const filtered = equipmentFilter?.value;
+      equipmentInput.value = template.recommendedEquipment.includes(filtered)
+        ? filtered : firstEquipment || "other";
     }
 
     const bodyPartLabel =
@@ -904,6 +916,8 @@
         "input",
         renderResults
       );
+
+    equipmentInput?.addEventListener("change", renderResults);
 
     bodyPartFilter
       ?.addEventListener(

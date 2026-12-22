@@ -14,22 +14,23 @@
   <link rel="icon" href="./assets/jym-app-icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
-  <script src="./js/theme.js?v=v0300"></script>
-  <script src="./js/viewport.js?v=v0300"></script>
+  <script src="./js/theme.js?v=v040"></script>
+  <script src="./js/viewport.js?v=v040"></script>
 
   <link rel="stylesheet" href="./css/style.css" />
   <link rel="stylesheet" href="./css/progression.css" />
   <link rel="stylesheet" href="./css/progression-history.css" />
   <link rel="stylesheet" href="./css/progression-editor.css" />
-  <link rel="stylesheet" href="./css/routine-schedule.css?v=v0300" />
-  <link rel="stylesheet" href="./css/sync-diagnostics.css?v=v0300" />
-  <link rel="stylesheet" href="./css/error-recovery.css?v=v0300" />
-  <link rel="stylesheet" href="./css/app-health.css?v=v0300" />
-  <link rel="stylesheet" href="./css/release-readiness.css?v=v0300" />
-  <link rel="stylesheet" href="./css/home-insights.css?v=v0300" />
-  <link rel="stylesheet" href="./css/exercise-analysis.css?v=v0300" />
-  <link rel="stylesheet" href="./css/exercise-catalog.css?v=v0300" />
-  <link rel="stylesheet" href="./css/numeric-scrubber.css?v=v0300" />
+  <link rel="stylesheet" href="./css/routine-schedule.css?v=v040" />
+  <link rel="stylesheet" href="./css/sync-diagnostics.css?v=v040" />
+  <link rel="stylesheet" href="./css/error-recovery.css?v=v040" />
+  <link rel="stylesheet" href="./css/app-health.css?v=v040" />
+  <link rel="stylesheet" href="./css/release-readiness.css?v=v040" />
+  <link rel="stylesheet" href="./css/home-insights.css?v=v040" />
+  <link rel="stylesheet" href="./css/exercise-analysis.css?v=v040" />
+  <link rel="stylesheet" href="./css/exercise-catalog.css?v=v040" />
+  <link rel="stylesheet" href="./css/numeric-scrubber.css?v=v040" />
+  <link rel="stylesheet" href="./css/exercise-guide.css" />
 </head>
 
 <body>
@@ -623,7 +624,10 @@
     <section class="screen" id="screen-workout">
       <div class="workout-head">
         <div><div class="eyebrow" id="workoutStep">운동 1 / 5</div><h1 id="workoutTitle">벤치프레스</h1></div>
-        <span class="pill" style="background:#fff;color:#374151" id="elapsed">00:00</span>
+        <div class="workout-guide-action">
+          <span class="pill" style="background:#fff;color:#374151" id="elapsed">00:00</span>
+          <button type="button" class="guide-button" id="workoutGuide" aria-haspopup="dialog" hidden>3D 가이드</button>
+        </div>
       </div>
       <div class="progress-wrap"><div class="progress-bar" id="workoutProgress"></div></div>
 
@@ -634,6 +638,11 @@
       <div class="previous"><span>직전 수행</span><strong id="previousText">80kg · 5 / 5 / 5 / 5 / 4</strong></div>
 
       <div class="section-title"><h2>세트 기록</h2><small>완료 시 타이머 자동 시작</small></div>
+      <div class="set-options-head">
+        <span id="workoutGoal"></span>
+        <button type="button" id="toggleSetOptions" aria-expanded="false" aria-controls="setList">세트 유형 · RIR</button>
+      </div>
+      <p id="setOptionsHelp" class="hidden">RIR은 세트를 마친 뒤 더 할 수 있었던 횟수예요. 입력은 선택 사항입니다.</p>
       <div class="sets" id="setList"></div>
 
       <div class="action-row">
@@ -641,6 +650,8 @@
         <button class="secondary-btn" id="nextExerciseBtn">다음 운동</button>
       </div>
       <button class="primary-btn full" style="margin-top:10px" id="finishWorkoutBtn">운동 완료하기</button>
+      <button type="button" class="secondary-btn full" style="margin-top:10px" id="manageWorkoutRoutines">운동 유지하고 루틴 관리</button>
+      <button type="button" class="ghost-btn full routine-delete-btn" style="margin-top:8px" id="cancelWorkoutBtn">이번 운동 취소</button>
 
       <div
         class="timer-card hidden"
@@ -1222,6 +1233,10 @@
         id="routineLibrary"
         style="margin-top:18px"
       >
+        <div id="workoutRoutineNotice" hidden>
+          <p class="routine-library-message" id="workoutRoutineStatus" role="status"></p>
+          <button class="secondary-btn full" type="button" id="resumeCurrentWorkout">운동 이어하기</button>
+        </div>
         <div class="routine-library-field">
           <label for="routineSelector">
             내 루틴
@@ -1895,7 +1910,7 @@
 
       <div class="section-title">
         <h2>릴리스 후보 준비</h2>
-        <small>v0.3.0 회귀 테스트</small>
+        <small>v0.4.0 회귀 테스트</small>
       </div>
 
       <details
@@ -1903,13 +1918,13 @@
         id="releaseReadinessDetails"
       >
         <summary>
-          v0.3.0 최종 점검
+          v0.4.0 최종 점검
 
           <span
             class="release-readiness-summary"
             id="releaseReadinessSummary"
           >
-            통과 0 · 실패 0 · 미확인 14
+            통과 0 · 실패 0 · 미확인 21
           </span>
         </summary>
 
@@ -1919,7 +1934,7 @@
               <div class="release-readiness-target">
                 목표 버전
                 <strong id="releaseTargetVersion">
-                  v0.3.0-rc.1
+                  v0.4.0
                 </strong>
               </div>
 
@@ -2144,6 +2159,21 @@
   </section>
 </div>
 
+<div class="navigation-modal" id="cancelWorkoutModal" data-layer="cancel-workout"
+     role="alertdialog" aria-modal="true" aria-hidden="true"
+     aria-labelledby="cancelWorkoutTitle" aria-describedby="cancelWorkoutDescription">
+  <div class="navigation-modal-backdrop" data-layer-backdrop></div>
+  <section class="navigation-sheet" style="max-height:90dvh;overflow:auto;overflow-wrap:anywhere">
+    <p class="eyebrow">운동 기록</p>
+    <h2 id="cancelWorkoutTitle">이번 운동을 취소할까요?</h2>
+    <p class="navigation-sheet-description" id="cancelWorkoutDescription"></p>
+    <div class="navigation-sheet-actions">
+      <button type="button" class="ghost-btn routine-delete-btn" id="confirmCancelWorkoutBtn">운동 취소 확정</button>
+      <button type="button" class="primary-btn" id="keepWorkoutBtn">계속 운동</button>
+    </div>
+  </section>
+</div>
+
 <div
   class="navigation-modal"
   id="leaveWorkoutModal"
@@ -2194,6 +2224,7 @@
         나가기
       </button>
     </div>
+    <button type="button" class="ghost-btn full routine-delete-btn" style="margin-top:10px" id="cancelFromLeaveBtn">이번 운동 취소</button>
   </section>
 </div>
 
@@ -2423,6 +2454,13 @@
       </div>
 
       <div class="exercise-editor-field full">
+        <label for="exerciseGoalInput">운동 목적</label>
+        <select id="exerciseGoalInput">
+          <option value="unspecified">미지정</option>
+          <option value="strength">근력 향상</option>
+          <option value="hypertrophy">근비대</option>
+          <option value="powerbuilding">파워빌딩</option>
+        </select>
         <label for="exerciseTypeInput">
           진행 방식
         </label>
@@ -2445,6 +2483,11 @@
           </option>
         </select>
 
+        <label for="exerciseRecommendationMode">다음 운동 추천</label>
+        <select id="exerciseRecommendationMode" aria-describedby="exerciseProgressionHelp">
+          <option value="legacy">기존 방식</option>
+          <option value="adaptive">자동 추천 · 본세트 기준</option>
+        </select>
         <small
           class="progression-editor-help"
           id="exerciseProgressionHelp"
@@ -2468,7 +2511,7 @@
             inputmode="decimal"
             data-numeric-scrubber
             data-scrubber-unit="kg"
-            data-scrubber-step-input="exerciseIncrementInput"
+            data-scrubber-step-input="exerciseTotalIncrement"
             required
           >
         </div>
@@ -2549,10 +2592,25 @@
           >
         </div>
 
-        <div class="exercise-editor-field">
-          <label for="exerciseIncrementInput">
-            중량 조절 간격(kg)
-          </label>
+        <div class="exercise-editor-field full">
+          <label for="exerciseIncrementKind">이 운동의 중량 조절 기준</label>
+          <select id="exerciseIncrementKind">
+            <option value="direct">직접 설정 · 총 증량</option>
+            <option value="plates">원판 · 양쪽에 한 장씩</option>
+            <option value="dumbbell">덤벨 · 한 손 기준</option>
+            <option value="cable">케이블 · 표시 중량</option>
+            <option value="machine">머신 · 표시 중량</option>
+            <option value="list">사용 가능한 중량 목록 · 불규칙 간격</option>
+          </select>
+          <div id="weightListFields" hidden>
+            <label for="exerciseWeightList">사용 가능한 중량(kg)</label>
+            <input type="text" id="exerciseWeightList" placeholder="10, 12.5, 15, 17.5, 20, 25"
+              maxlength="4000" autocomplete="off" aria-describedby="weightListHint exerciseIncrementPreview">
+            <small id="weightListHint">쉼표나 공백으로 구분하세요. 덤벨은 한 손, 바벨은 총중량, 케이블과 머신은 표시 중량을 입력하세요.</small>
+          </div>
+          <div id="fixedStepFields">
+          <label for="exerciseIncrementInput" id="exerciseIncrementLabel">총 증량(kg)</label>
+          <input id="exerciseTotalIncrement" type="hidden">
 
           <input
             id="exerciseIncrementInput"
@@ -2564,8 +2622,11 @@
             data-numeric-scrubber
             data-scrubber-unit="kg"
             data-scrubber-step="0.25"
+            aria-describedby="exerciseIncrementPreview"
             required
           >
+          </div>
+          <output id="exerciseIncrementPreview" for="exerciseWeightInput exerciseIncrementKind exerciseIncrementInput" aria-live="polite"></output>
         </div>
       </div>
 
@@ -2812,7 +2873,7 @@
         margin-top: 7px;
       "
     >
-      추천 강도 조정에 사용되는 최소 입력입니다.
+      1은 피로가 낮고 5는 매우 높은 상태예요. 최근 수행 기록과 함께 디로딩 검토에 사용합니다.
     </p>
 
     <div
@@ -2855,6 +2916,16 @@
       </button>
     </div>
 
+    <label class="stop-field">운동 중단 사유
+      <select id="workoutStopReason">
+        <option value="">없음</option>
+        <option value="pain">통증</option>
+        <option value="fatigue">피로</option>
+        <option value="time">시간 부족</option>
+        <option value="other">기타</option>
+      </select>
+      <small>사유를 선택하면 이번 운동 전체의 추천을 보류합니다.</small>
+    </label>
     <button
       class="primary-btn full"
       id="confirmFinishBtn"
@@ -2865,30 +2936,39 @@
   </div>
 </div>
 
-<script src="./js/config.js?v=v0300"></script>
-<script src="./js/layer-manager.js?v=v0300"></script>
-<script src="./js/error-recovery.js?v=v0300"></script>
+<dialog id="exerciseGuideDialog" aria-labelledby="exerciseGuideTitle">
+  <div class="guide-head">
+    <strong id="exerciseGuideTitle"></strong>
+    <button id="closeExerciseGuide" type="button" autofocus>닫기</button>
+  </div>
+  <p role="status" id="exerciseGuideStatus"></p>
+</dialog>
+<script src="./js/config.js?v=v040"></script>
+<script src="./js/layer-manager.js?v=v040"></script>
+<script src="./js/error-recovery.js?v=v040"></script>
 <script
   type="module"
   src="./js/firebase-client.js"
 ></script>
 <script src="./js/storage.js"></script>
-<script src="./js/exercise-catalog.js?v=v0300"></script>
-<script src="./js/exercise-library-preferences.js?v=v0300"></script>
-<script src="./js/exercise-catalog-ui.js?v=v0300"></script>
-<script src="./js/numeric-scrubber.js?v=v0300"></script>
+<script src="./js/exercise-catalog.js?v=v040"></script>
+<script src="./js/exercise-library-preferences.js?v=v040"></script>
+<script src="./js/exercise-guides.js"></script>
+<script src="./js/exercise-guide-ui.js"></script>
+<script src="./js/exercise-catalog-ui.js?v=v040"></script>
+<script src="./js/numeric-scrubber.js?v=v040"></script>
 <script src="./js/progression-policy.js"></script>
-<script src="./js/workout.js?v=v0300"></script>
+<script src="./js/workout.js?v=v040"></script>
 <script src="./js/progression-engine.js"></script>
-<script src="./js/workout-ui.js?v=v0300"></script>
-<script src="./js/routine-ui.js?v=v0300"></script>
+<script src="./js/workout-ui.js?v=v040"></script>
+<script src="./js/routine-ui.js?v=v040"></script>
 <script src="./js/progression-history.js"></script>
 <script src="./js/history-ui.js"></script>
-<script src="./js/analysis-ui.js?v=v0300"></script>
-<script src="./js/sync-conflict-ui.js?v=v0300"></script>
-<script src="./js/app.js?v=v0300"></script>
-<script src="./js/pwa-update.js?v=v0300"></script>
-<script src="./js/accessibility.js?v=v0300"></script>
+<script src="./js/analysis-ui.js?v=v040"></script>
+<script src="./js/sync-conflict-ui.js?v=v040"></script>
+<script src="./js/app.js?v=v040"></script>
+<script src="./js/pwa-update.js?v=v040"></script>
+<script src="./js/accessibility.js?v=v040"></script>
 <script
   type="module"
   src="./js/routine-schedule.js"
@@ -2901,37 +2981,37 @@
 
 <script
   type="module"
-  src="./js/auth.js?v=v0300"
+  src="./js/auth.js?v=v040"
 ></script>
 
 <script
   type="module"
-  src="./js/home-insights.js?v=v0300"
+  src="./js/home-insights.js?v=v040"
 ></script>
 
 <script
   type="module"
-  src="./js/backup.js?v=v0300"
+  src="./js/backup.js?v=v040"
 ></script>
 
 <script
   type="module"
-  src="./js/restore.js?v=v0300"
+  src="./js/restore.js?v=v040"
 ></script>
 
 <script
   type="module"
-  src="./js/sync-diagnostics.js?v=v0300"
+  src="./js/sync-diagnostics.js?v=v040"
 ></script>
 
 <script
   type="module"
-  src="./js/app-health.js?v=v0300"
+  src="./js/app-health.js?v=v040"
 ></script>
 
 <script
   type="module"
-  src="./js/release-readiness.js?v=v0300"
+  src="./js/release-readiness.js?v=v040"
 ></script>
 
 </body>

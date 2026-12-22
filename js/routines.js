@@ -43,6 +43,48 @@ let activeRoutine = null;
 
 let availableRoutines = [];
 
+// The workout, schedule and recommendations always use activeRoutine.
+let editorSelection = null;
+
+function inWorkout() {
+  return workout.state.started && !workout.state.completed;
+}
+
+function editingRoutine() {
+  if (inWorkout() && editorSelection && editorSelection.session === workout.state.startedAt &&
+      editorSelection.userId === activeRoutine?.userId) {
+    return availableRoutines.find(item => item.id === editorSelection.id) || activeRoutine;
+  }
+  return activeRoutine;
+}
+
+function editorLocked() {
+  return inWorkout() && (!workout.state.routineId ||
+    editingRoutine()?.id === workout.state.routineId ||
+    editingRoutine()?.id === activeRoutine?.id);
+}
+
+function selectForEditing(id) {
+  if (!inWorkout()) return switchActiveRoutine(id);
+  const target = availableRoutines.find(item => item.id === id);
+  if (!target) throw new Error("선택한 루틴을 찾을 수 없습니다.");
+  editorSelection = {id, session: workout.state.startedAt, userId: activeRoutine.userId};
+  window.JYMLog.routineUI?.refresh();
+  return target;
+}
+
+function publishEdit(updated) {
+  if (updated.userId !== activeRoutine?.userId) return;
+  replaceRoutineInCache(updated);
+  if (updated.id !== activeRoutine.id || inWorkout()) {
+    window.JYMLog.routineUI?.refresh();
+    return;
+  }
+  activeRoutine = updated;
+  applyActiveRoutineToWorkout();
+}
+
+
 function cloneData(value) {
   return JSON.parse(
     JSON.stringify(value)
@@ -242,6 +284,8 @@ function buildProgressionSignature(
   return JSON.stringify({
     weight: Number(exercise.weight),
     strategy: policy.strategy,
+    recommendationMode: policy.recommendationMode,
+    min: Number(exercise.min),
     enabled: policy.enabled,
     requiredSuccesses:
       policy.requiredSuccesses,
@@ -458,6 +502,14 @@ function validateExerciseInput(
     }];
   }
 
+  if (input.recommendationMode === "adaptive" && ["load", "rep-range"].includes(strategy)) {
+    if (weight <= 0 || Math.round(weight * 100) / 100 !== weight)
+      throw new Error("자동 추천은 0kg보다 큰 중량을 소수 두 자리까지 지원합니다.");
+    if (strategy === "rep-range" && minReps === maxReps)
+      throw new Error("반복 범위형은 최대 반복을 최소 반복보다 크게 설정해 주세요.");
+    if (strategy === "load" && minReps === 100)
+      throw new Error("초과 반복을 기록할 수 있도록 목표를 99회 이하로 설정해 주세요.");
+  }
   const rest = Number(input.rest);
 
   if (
@@ -470,13 +522,16 @@ function validateExerciseInput(
     );
   }
 
-  const increment =
-    Number(input.increment);
+  const incrementKind = input.incrementKind ?? "direct";
+  const options = incrementKind === "list" ? progressionPolicy.weightOptions(input.availableWeights, weight) : null;
+  if (options?.error) throw new Error(options.error);
+  const increment = options ? options.step : input.incrementKind == null
+    ? Number(input.increment)
+    : progressionPolicy.equipmentStep(incrementKind, Number(input.incrementUnit));
 
   if (
     !Number.isFinite(increment) ||
-    increment <= 0 ||
-    increment > 100
+    (!options && (increment <= 0 || increment > 100))
   ) {
     throw new Error(
       "증량 단위는 0보다 크고 100kg 이하여야 합니다."
@@ -503,7 +558,7 @@ function validateExerciseInput(
   }
 
   const routineId =
-    activeRoutine?.id ||
+    editingRoutine()?.id ||
     currentExercise?.routineId ||
     DEFAULT_ROUTINE_ID;
 
@@ -528,9 +583,13 @@ function validateExerciseInput(
     max: maxReps,
     rest,
     increment,
+    incrementKind,
+    availableWeights: options?.values ?? null,
+    goal: progressionPolicy.normalizeGoal(input.goal ?? currentExercise.goal),
     progressionPolicy: {
       schemaVersion: 1,
       strategy,
+      recommendationMode: input.recommendationMode ?? currentExercise.progressionPolicy?.recommendationMode,
       enabled:
         strategy !== "manual",
       requiredSuccesses,
@@ -566,6 +625,8 @@ function validateExerciseInput(
     routineId,
     {
       ...baseExercise,
+      plannedReps: keepState && proposedPolicy.recommendationMode === "adaptive"
+        ? currentExercise.plannedReps ?? null : null,
       progressionPolicy:
         proposedPolicy,
       progressionState:
@@ -1222,11 +1283,40 @@ async function switchActiveRoutine(
   return activeRoutine;
 }
 
+async function selectCreatedRoutine(routine, session) {
+  if (routine.userId !== activeRoutine?.userId) return routine;
+  replaceRoutineInCache(
+    routine
+  );
+
+  if (session || inWorkout()) {
+    if (session === workout.state.startedAt && inWorkout()) selectForEditing(routine.id);
+    else window.JYMLog.routineUI?.refresh();
+    return routine;
+  }
+
+  activeRoutine =
+    routine;
+
+  await savePreferredRoutineId(
+    routine.userId,
+    routine.id
+  );
+
+  applyActiveRoutineToWorkout(
+    true
+  );
+
+  return routine;
+}
+
 async function createRoutine(
   nameValue,
   descriptionValue = ""
 ) {
-  assertRoutineCanChange();
+  const source = editingRoutine();
+  const session = inWorkout() ? workout.state.startedAt : null;
+  if (!source?.userId) throw new Error("사용자 루틴을 찾을 수 없습니다.");
 
   if (
     availableRoutines.length >=
@@ -1257,7 +1347,7 @@ async function createRoutine(
   const routine = {
     id: routineId,
     userId:
-      activeRoutine.userId,
+      source.userId,
     schemaVersion:
       ROUTINE_SCHEMA_VERSION,
     name,
@@ -1285,29 +1375,15 @@ async function createRoutine(
     }
   );
 
-  replaceRoutineInCache(
-    routine
-  );
-
-  activeRoutine =
-    routine;
-
-  await savePreferredRoutineId(
-    routine.userId,
-    routine.id
-  );
-
-  applyActiveRoutineToWorkout(
-    true
-  );
-
-  return routine;
+  return selectCreatedRoutine(routine, session);
 }
 
 async function duplicateActiveRoutine(
   nameValue
 ) {
-  assertRoutineCanChange();
+  const source = editingRoutine();
+  const session = inWorkout() ? workout.state.startedAt : null;
+  if (!source?.userId) throw new Error("사용자 루틴을 찾을 수 없습니다.");
 
   if (
     availableRoutines.length >=
@@ -1331,7 +1407,7 @@ async function duplicateActiveRoutine(
     createRoutineId();
 
   const copiedExercises =
-    activeRoutine.exercises.map(
+    source.exercises.map(
       (exercise, index) =>
         normalizeRoutineExercise(
           routineId,
@@ -1364,13 +1440,13 @@ async function duplicateActiveRoutine(
   const routine = {
     id: routineId,
     userId:
-      activeRoutine.userId,
+      source.userId,
     schemaVersion:
       ROUTINE_SCHEMA_VERSION,
     name,
     code: routineId,
     description:
-      activeRoutine.description,
+      source.description,
     isActive: true,
     exercises:
       copiedExercises
@@ -1390,23 +1466,7 @@ async function duplicateActiveRoutine(
     }
   );
 
-  replaceRoutineInCache(
-    routine
-  );
-
-  activeRoutine =
-    routine;
-
-  await savePreferredRoutineId(
-    routine.userId,
-    routine.id
-  );
-
-  applyActiveRoutineToWorkout(
-    true
-  );
-
-  return routine;
+  return selectCreatedRoutine(routine, session);
 }
 
 async function deleteActiveRoutine() {
@@ -1501,7 +1561,8 @@ async function updateActiveRoutineMetadata(
   nameValue,
   descriptionValue
 ) {
-  if (!activeRoutine?.userId) {
+  const target = assertEditorWritable();
+  if (!target?.userId) {
     throw new Error(
       "수정할 사용자 루틴을 찾을 수 없습니다."
     );
@@ -1512,7 +1573,7 @@ async function updateActiveRoutineMetadata(
 
     assertUniqueRoutineName(
       name,
-      activeRoutine.id
+      target.id
     );
 
   const description =
@@ -1524,16 +1585,16 @@ async function updateActiveRoutineMetadata(
     doc(
       db,
       "users",
-      activeRoutine.userId,
+      target.userId,
       "routines",
-      activeRoutine.id
+      target.id
     );
 
   await setDoc(
     routineDocument,
     {
       userId:
-        activeRoutine.userId,
+        target.userId,
       schemaVersion:
         ROUTINE_SCHEMA_VERSION,
       name,
@@ -1546,19 +1607,23 @@ async function updateActiveRoutineMetadata(
     }
   );
 
-  activeRoutine = {
-    ...activeRoutine,
-    name,
-    description
-  };
+  const updated = { ...target, name, description };
+  if (target.userId !== activeRoutine?.userId) return updated;
+  replaceRoutineInCache(updated);
+  if (target.id === activeRoutine.id) {
+    activeRoutine = updated;
+    emitRoutineReady();
+  } else {
+    window.JYMLog.routineUI?.refresh();
+  }
+  return updated;
+}
 
-  replaceRoutineInCache(
-    activeRoutine
-  );
-
-  emitRoutineReady();
-
-  return activeRoutine;
+function assertEditorWritable() {
+  if (editorLocked()) throw new Error("진행 중인 루틴을 복제하거나 다른 루틴을 선택해 주세요.");
+  const target = editingRoutine();
+  if (!target?.userId) throw new Error("수정할 루틴을 찾을 수 없습니다.");
+  return target;
 }
 
 function assertRoutineCanChange() {
@@ -1598,13 +1663,13 @@ function createExerciseId() {
 
 async function saveActiveRoutineExercises(
   nextExercises,
-  logMessage
+  target
 ) {
   const orderedExercises =
     nextExercises.map(
       (exercise, index) =>
         normalizeRoutineExercise(
-          activeRoutine.id,
+          target.id,
           {
             ...exercise,
             order: index
@@ -1617,16 +1682,16 @@ async function saveActiveRoutineExercises(
     doc(
       db,
       "users",
-      activeRoutine.userId,
+      target.userId,
       "routines",
-      activeRoutine.id
+      target.id
     );
 
   await setDoc(
     routineDocument,
     {
       userId:
-        activeRoutine.userId,
+        target.userId,
       schemaVersion:
         ROUTINE_SCHEMA_VERSION,
       exercises:
@@ -1639,26 +1704,7 @@ async function saveActiveRoutineExercises(
     }
   );
 
-  activeRoutine = {
-    ...activeRoutine,
-    exercises:
-      orderedExercises
-  };
-
-  replaceRoutineInCache(
-    activeRoutine
-  );
-
-  workout.replaceExercises(
-    orderedExercises,
-    false
-  );
-
-  workout.resetWorkout();
-  workout.saveState();
-
-  emitRoutineReady();
-
+  publishEdit({ ...target, exercises: orderedExercises });
   return orderedExercises;
 }
 
@@ -1666,10 +1712,10 @@ async function updateActiveRoutineExercise(
   exerciseIndex,
   exerciseInput
 ) {
-  assertRoutineCanChange();
+  const targetRoutine = assertEditorWritable();
 
   const currentExercise =
-    activeRoutine.exercises[
+    targetRoutine.exercises[
       exerciseIndex
     ];
 
@@ -1687,17 +1733,14 @@ async function updateActiveRoutineExercise(
     );
 
   const nextExercises =
-    activeRoutine.exercises.map(
+    targetRoutine.exercises.map(
       (exercise, index) =>
         index === exerciseIndex
           ? updatedExercise
           : exercise
     );
 
-  await saveActiveRoutineExercises(
-    nextExercises,
-    "운동 설정 저장 완료"
-  );
+  await saveActiveRoutineExercises(nextExercises, targetRoutine);
 
   return updatedExercise;
 }
@@ -1707,9 +1750,10 @@ async function applyActiveRoutineProgressionTransition(
   transitionInput = {}
 ) {
   assertRoutineCanChange();
+  const targetRoutine = activeRoutine;
 
   const currentExercise =
-    activeRoutine.exercises[
+    targetRoutine.exercises[
       exerciseIndex
     ];
 
@@ -1772,11 +1816,28 @@ async function applyActiveRoutineProgressionTransition(
     );
   }
 
+  const adaptive = policy.recommendationMode === "adaptive";
+  if ((adaptive || transitionInput.recommendationKey) &&
+      (!adaptive || transitionInput.recommendationKey !== progressionPolicy.recommendationKey(currentExercise) ||
+       !transitionInput.sessionId || currentExercise.lastRecommendationSession === transitionInput.sessionId)) {
+    throw new Error("이미 반영했거나 설정이 바뀐 추천입니다. 현재 목표를 확인해 주세요.");
+  }
+  let plannedReps = null;
   let nextWeight =
     Number(currentExercise.weight);
   let nextState;
 
-  if (
+  if (transitionInput.action === "add-rep") {
+    const reps = transitionInput.nextSetTargets;
+    if (!adaptive || policy.strategy !== "rep-range" || !Array.isArray(reps) ||
+        reps.length !== target.setCount ||
+        !reps.every((n,i) => Number.isInteger(n) && n >= target.inputSetTargets[i] && n <= target.maxReps) ||
+        !reps.some((n,i) => n > target.inputSetTargets[i])) {
+      throw new Error("현재 반복 범위와 추천 횟수가 일치하지 않습니다.");
+    }
+    plannedReps = [...reps];
+    nextState = {...state, successStreak: 0, failureStreak: 0};
+  } else if (
     transitionInput.action ===
     "advance-stage"
   ) {
@@ -1813,6 +1874,10 @@ async function applyActiveRoutineProgressionTransition(
       );
     }
 
+    if (currentExercise.incrementKind === "list" &&
+        !progressionPolicy.weightOptions(currentExercise.availableWeights, currentExercise.weight).next) {
+      throw new Error("등록된 다음 중량이 없습니다. 중량 목록을 확인해 주세요.");
+    }
     nextWeight = Math.round(
       (
         Number(currentExercise.weight) +
@@ -1820,6 +1885,10 @@ async function applyActiveRoutineProgressionTransition(
       ) * 100
     ) / 100;
 
+    if (adaptive && (nextWeight > 1000 ||
+        Math.round(currentExercise.increment * 100) * 10 > Math.round(currentExercise.weight * 100))) {
+      throw new Error("자동 증량 범위를 벗어났습니다.");
+    }
     nextState = {
       currentStageIndex:
         policy.resetStageIndex,
@@ -1863,10 +1932,12 @@ async function applyActiveRoutineProgressionTransition(
 
   const updatedExercise =
     normalizeRoutineExercise(
-      activeRoutine.id,
+      targetRoutine.id,
       {
         ...currentExercise,
         weight: nextWeight,
+        plannedReps,
+        lastRecommendationSession: adaptive ? transitionInput.sessionId : null,
         progressionState:
           nextState
       },
@@ -1874,20 +1945,14 @@ async function applyActiveRoutineProgressionTransition(
     );
 
   const nextExercises =
-    activeRoutine.exercises.map(
+    targetRoutine.exercises.map(
       (exercise, index) =>
         index === exerciseIndex
           ? updatedExercise
           : exercise
     );
 
-  await saveActiveRoutineExercises(
-    nextExercises,
-    transitionInput.action ===
-      "advance-stage"
-      ? "반복 단계 적용 완료"
-      : "추천 중량 적용 완료"
-  );
+  await saveActiveRoutineExercises(nextExercises, targetRoutine);
 
   return updatedExercise;
 }
@@ -1895,10 +1960,10 @@ async function applyActiveRoutineProgressionTransition(
 async function addActiveRoutineExercise(
   exerciseInput
 ) {
-  assertRoutineCanChange();
+  const targetRoutine = assertEditorWritable();
 
   if (
-    activeRoutine.exercises.length >= 30
+    targetRoutine.exercises.length >= 30
   ) {
     throw new Error(
       "하나의 루틴에는 운동을 최대 30개까지 추가할 수 있습니다."
@@ -1906,7 +1971,7 @@ async function addActiveRoutineExercise(
   }
 
   const exerciseIndex =
-    activeRoutine.exercises.length;
+    targetRoutine.exercises.length;
 
   const exerciseDraft = {
     id: createExerciseId(),
@@ -1936,14 +2001,11 @@ async function addActiveRoutineExercise(
     );
 
   const nextExercises = [
-    ...activeRoutine.exercises,
+    ...targetRoutine.exercises,
     newExercise
   ];
 
-  await saveActiveRoutineExercises(
-    nextExercises,
-    "새 운동 추가 완료"
-  );
+  await saveActiveRoutineExercises(nextExercises, targetRoutine);
 
   return newExercise;
 }
@@ -1951,10 +2013,10 @@ async function addActiveRoutineExercise(
 async function deleteActiveRoutineExercise(
   exerciseIndex
 ) {
-  assertRoutineCanChange();
+  const targetRoutine = assertEditorWritable();
 
   if (
-    activeRoutine.exercises.length <= 1
+    targetRoutine.exercises.length <= 1
   ) {
     throw new Error(
       "루틴에는 최소 1개의 운동이 필요합니다."
@@ -1962,7 +2024,7 @@ async function deleteActiveRoutineExercise(
   }
 
   const deletedExercise =
-    activeRoutine.exercises[
+    targetRoutine.exercises[
       exerciseIndex
     ];
 
@@ -1973,15 +2035,12 @@ async function deleteActiveRoutineExercise(
   }
 
   const nextExercises =
-    activeRoutine.exercises.filter(
+    targetRoutine.exercises.filter(
       (_, index) =>
         index !== exerciseIndex
     );
 
-  await saveActiveRoutineExercises(
-    nextExercises,
-    "운동 삭제 완료"
-  );
+  await saveActiveRoutineExercises(nextExercises, targetRoutine);
 
   return deletedExercise;
 }
@@ -1990,10 +2049,10 @@ async function reorderActiveRoutineExercises(
   sourceIndex,
   targetIndex
 ) {
-  assertRoutineCanChange();
+  const targetRoutine = assertEditorWritable();
 
   const exerciseCount =
-    activeRoutine.exercises.length;
+    targetRoutine.exercises.length;
 
   if (
     !Number.isInteger(sourceIndex) ||
@@ -2009,11 +2068,11 @@ async function reorderActiveRoutineExercises(
   }
 
   if (sourceIndex === targetIndex) {
-    return activeRoutine.exercises;
+    return targetRoutine.exercises;
   }
 
   const nextExercises = [
-    ...activeRoutine.exercises
+    ...targetRoutine.exercises
   ];
 
   const [movedExercise] =
@@ -2028,10 +2087,7 @@ async function reorderActiveRoutineExercises(
     movedExercise
   );
 
-  await saveActiveRoutineExercises(
-    nextExercises,
-    "운동 순서 저장 완료"
-  );
+  await saveActiveRoutineExercises(nextExercises, targetRoutine);
 
   return nextExercises;
 }
@@ -2040,7 +2096,7 @@ async function moveActiveRoutineExercise(
   exerciseIndex,
   direction
 ) {
-  assertRoutineCanChange();
+  const targetRoutine = assertEditorWritable();
 
   const movement =
     direction === "up"
@@ -2061,9 +2117,9 @@ async function moveActiveRoutineExercise(
   if (
     targetIndex < 0 ||
     targetIndex >=
-      activeRoutine.exercises.length
+      targetRoutine.exercises.length
   ) {
-    return activeRoutine.exercises;
+    return targetRoutine.exercises;
   }
 
   return reorderActiveRoutineExercises(
@@ -2090,6 +2146,9 @@ window.JYMLog.routines =
     reorderActiveRoutineExercises,
     moveActiveRoutineExercise,
 
+    selectForEditing,
+    get editingRoutine() { return editingRoutine(); },
+    get editorLocked() { return editorLocked(); },
     get activeRoutine() {
       return activeRoutine;
     },
@@ -2109,7 +2168,7 @@ window.JYMLog.routines =
 
     get canDeleteActiveRoutine() {
       return Boolean(
-        activeRoutine &&
+        !inWorkout() && activeRoutine &&
         activeRoutine.id !==
           DEFAULT_ROUTINE_ID &&
         availableRoutines.length > 1

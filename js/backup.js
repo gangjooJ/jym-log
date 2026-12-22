@@ -763,6 +763,7 @@ async function buildUserBackup() {
       )
     ]);
 
+  if (auth.currentUser?.uid !== userId) throw new Error("계정이 변경되어 백업을 중단했습니다.");
   const exportedAt =
     new Date();
 

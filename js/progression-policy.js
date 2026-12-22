@@ -2,6 +2,18 @@
   window.JYMLog = window.JYMLog || {};
 
   const POLICY_SCHEMA_VERSION = 1;
+  const goals = Object.freeze({
+    unspecified: "미지정", strength: "근력 향상", hypertrophy: "근비대", powerbuilding: "파워빌딩"
+  });
+  const setKinds = Object.freeze({
+    work: "본세트", warmup: "워밍업", top: "탑세트", backoff: "백오프"
+  });
+  function normalizeGoal(value) {
+    return Object.hasOwn(goals, value) ? value : "unspecified";
+  }
+  function isRir(value) {
+    return Number.isInteger(value) && value >= 0 && value <= 4;
+  }
 
   const STRATEGIES = Object.freeze({
     LOAD: "load",
@@ -13,6 +25,31 @@
   const VALID_STRATEGIES = new Set(
     Object.values(STRATEGIES)
   );
+
+  // Store the effective step in increment so existing workouts keep using kg.
+  function equipmentStep(kind, unit) {
+    if (!["direct", "plates", "dumbbell", "cable", "machine"].includes(kind)) return null;
+    const hundredths = Math.round(unit * 100);
+    if (!Number.isFinite(unit) || unit <= 0 || hundredths / 100 !== unit) return null;
+    const total = hundredths * (kind === "plates" ? 2 : 1);
+    return total <= 10000 ? total / 100 : null;
+  }
+
+  // Keep list parsing identical in the editor, routine writes and restored snapshots.
+  function weightOptions(input, weight) {
+    const entries = typeof input === "string" ? input.trim().split(/[,，\s]+/) : input;
+    const invalid = {values: [], step: null, error: "0.01~1000kg 범위에서 소수 둘째 자리까지 입력해 주세요."};
+    if (entries?.length > 500) return {...invalid, error:"중량은 최대 500개까지 입력할 수 있습니다."};
+    if (!Array.isArray(entries) ||
+        entries.some(v => !(typeof v === "number" || typeof v === "string" && /^\d+(\.\d{1,2})?$/.test(v)) ||
+          !(Number(v) > 0 && Number(v) <= 1000 && Math.round(v*100)/100 === Number(v)))) return invalid;
+    const values = [...new Set(entries.map(Number))].sort((a,b) => a-b);
+    if (values.length < 2) return {...invalid, error: "서로 다른 중량을 2개 이상 입력해 주세요."};
+    const index = values.indexOf(weight);
+    if (index < 0) return {values, step:null, error:"목표 중량을 목록에 넣거나 목록에서 목표를 골라 주세요."};
+    const next = values[index+1];
+    return {values, next, step:next == null ? 0 : Math.round((next-weight)*100)/100};
+  }
 
   function cloneValue(value) {
     return JSON.parse(JSON.stringify(value));
@@ -153,6 +190,8 @@
 
     return {
       schemaVersion: POLICY_SCHEMA_VERSION,
+      recommendationMode: source.recommendationMode === "adaptive" &&
+        [STRATEGIES.LOAD, STRATEGIES.REP_RANGE].includes(strategy) ? "adaptive" : "legacy",
       strategy,
       enabled:
         strategy !== STRATEGIES.MANUAL &&
@@ -234,7 +273,11 @@
       buildRepeatedTargets(setCount, maxReps)
     );
 
-    const inputSetTargets =
+    const customReps = policy.recommendationMode === "adaptive" &&
+      policy.strategy === STRATEGIES.REP_RANGE && Array.isArray(exercise?.plannedReps) &&
+      exercise.plannedReps.length === setCount &&
+      exercise.plannedReps.every(n => Number.isInteger(n) && n >= minReps && n <= maxReps);
+    const inputSetTargets = customReps ? [...exercise.plannedReps] :
       policy.strategy === STRATEGIES.REP_RANGE ||
       policy.strategy === STRATEGIES.MANUAL
         ? buildRepeatedTargets(setCount, minReps)
@@ -250,7 +293,7 @@
       setCount,
       inputSetTargets,
       successSetTargets,
-      minReps: Math.min(...inputSetTargets, ...successSetTargets),
+      minReps: customReps ? minReps : Math.min(...inputSetTargets, ...successSetTargets),
       maxReps: Math.max(...inputSetTargets, ...successSetTargets)
     };
   }
@@ -347,6 +390,7 @@
       primaryBodyPart,
       source,
       order: index,
+      goal: normalizeGoal(exercise?.goal),
       name,
       icon: String(exercise?.icon || name.charAt(0) || "E").slice(0, 2),
       type: String(
@@ -365,6 +409,13 @@
           : 2.5
     };
 
+    if (baseExercise.incrementKind === "list") {
+      const options = weightOptions(baseExercise.availableWeights, baseExercise.weight);
+      baseExercise.availableWeights = options.values;
+      baseExercise.increment = options.step ?? 0;
+    } else {
+      delete baseExercise.availableWeights;
+    }
     const progressionPolicy = normalizePolicy(
       baseExercise,
       exercise?.progressionPolicy
@@ -393,6 +444,8 @@
 
   function evaluateSets(sets, target, minimumWeight = target?.weight) {
     const normalizedSets = Array.isArray(sets) ? sets : [];
+    // Legacy records have no role. Explicit non-work sets cannot satisfy uniform targets.
+    const mixedKinds = normalizedSets.some(set => set?.kind != null && set.kind !== "work");
     const successTargets = normalizeSetTargets(
       target?.successSetTargets,
       [toPositiveInteger(target?.maxReps, 1)]
@@ -430,8 +483,9 @@
     }
 
     return {
+      mixedKinds,
       success:
-        missingSets === 0 &&
+        !mixedKinds && missingSets === 0 &&
         incompleteSets === 0 &&
         belowWeightSets === 0 &&
         belowRepSets === 0,
@@ -515,6 +569,10 @@
       };
     }
 
+    if (normalizedExercise.incrementKind === "list" && !normalizedExercise.increment) {
+      return {action:"at-limit", currentTarget, nextTarget:currentTarget,
+        nextWeight:normalizedExercise.weight, nextState:state};
+    }
     const nextWeight = Math.round(
       (normalizedExercise.weight + normalizedExercise.increment) * 100
     ) / 100;
@@ -550,16 +608,29 @@
       routineId: normalizedExercise.routineId,
       routineExerciseId: normalizedExercise.routineExerciseId,
       exerciseId: normalizedExercise.id,
+      goal: normalizedExercise.goal,
       increment: normalizedExercise.increment,
+      ...(normalizedExercise.incrementKind === "list" ? {availableWeights:normalizedExercise.availableWeights} : {}),
+      incrementKind: normalizedExercise.incrementKind || "direct",
       policy: cloneValue(normalizedExercise.progressionPolicy),
       state: cloneValue(normalizedExercise.progressionState),
       target: cloneValue(target)
     };
   }
 
+  function recommendationKey(exercise) {
+    const snapshot = createSnapshot(exercise);
+    return JSON.stringify([snapshot.routineId, snapshot.routineExerciseId, snapshot.exerciseId,
+      snapshot.goal, exercise.equipment, snapshot.incrementKind, snapshot.increment,
+      snapshot.policy, snapshot.target, ...(snapshot.availableWeights ? [snapshot.availableWeights] : [])]);
+  }
+
   window.JYMLog.progressionPolicy = Object.freeze({
+    recommendationKey,
     schemaVersion: POLICY_SCHEMA_VERSION,
     strategies: STRATEGIES,
+    goals, setKinds, normalizeGoal, isRir,
+    equipmentStep, weightOptions,
     buildRepeatedTargets,
     normalizeSetTargets,
     normalizePolicy,

@@ -1,63 +1,80 @@
-const CACHE_NAME = "jym-log-v0.3.0";
+const CACHE_NAME = "jym-log-v0.4.0";
 
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./mobile-test.html",
+  "./js/mobile-sample.js",
 
   "./css/style.css",
-  "./css/app-shell.css?v=v0300",
+  "./css/app-shell.css?v=v040",
   "./css/progression.css",
   "./css/progression-history.css",
   "./css/progression-editor.css",
-  "./css/routine-schedule.css?v=v0300",
-  "./css/sync-diagnostics.css?v=v0300",
-  "./css/error-recovery.css?v=v0300",
-  "./css/app-health.css?v=v0300",
-  "./css/release-readiness.css?v=v0300",
-  "./css/home-insights.css?v=v0300",
-  "./css/exercise-analysis.css?v=v0300",
-  "./css/exercise-catalog.css?v=v0300",
-  "./css/numeric-scrubber.css?v=v0300",
+  "./css/routine-schedule.css?v=v040",
+  "./css/sync-diagnostics.css?v=v040",
+  "./css/error-recovery.css?v=v040",
+  "./css/app-health.css?v=v040",
+  "./css/release-readiness.css?v=v040",
+  "./css/home-insights.css?v=v040",
+  "./css/exercise-analysis.css?v=v040",
+  "./css/exercise-catalog.css?v=v040",
+  "./css/numeric-scrubber.css?v=v040",
 
-  "./js/config.js?v=v0300",
-  "./js/layer-manager.js?v=v0300",
-  "./js/error-recovery.js?v=v0300",
-  "./js/theme.js?v=v0300",
-  "./js/viewport.js?v=v0300",
+  "./js/config.js?v=v040",
+  "./js/layer-manager.js?v=v040",
+  "./js/error-recovery.js?v=v040",
+  "./js/theme.js?v=v040",
+  "./js/viewport.js?v=v040",
   "./js/firebase-client.js",
   "./js/profile.js",
-  "./js/routines.js?v=v0300",
-  "./js/sync.js?v=v0300",
+  "./js/routines.js?v=v040",
+  "./js/sync.js?v=v040",
   "./js/progression-history.js",
   "./js/history-ui.js",
-  "./js/analysis-ui.js?v=v0300",
-  "./js/sync-conflict-ui.js?v=v0300",
+  "./js/analysis-ui.js?v=v040",
+  "./js/sync-conflict-ui.js?v=v040",
   "./js/sessions.js",
   "./js/history.js",
-  "./js/analysis.js?v=v0300",
-  "./js/auth.js?v=v0300",
-  "./js/home-insights.js?v=v0300",
-  "./js/backup.js?v=v0300",
-  "./js/restore.js?v=v0300",
-  "./js/sync-diagnostics.js?v=v0300",
-  "./js/app-health.js?v=v0300",
-  "./js/release-readiness.js?v=v0300",
+  "./js/analysis.js?v=v040",
+  "./js/auth.js?v=v040",
+  "./js/home-insights.js?v=v040",
+  "./js/backup.js?v=v040",
+  "./js/restore.js?v=v040",
+  "./js/sync-diagnostics.js?v=v040",
+  "./js/app-health.js?v=v040",
+  "./js/release-readiness.js?v=v040",
   "./js/storage.js",
-  "./js/exercise-catalog.js?v=v0300",
-  "./js/exercise-library-preferences.js?v=v0300",
-  "./js/exercise-catalog-ui.js?v=v0300",
-  "./js/numeric-scrubber.js?v=v0300",
+  "./js/exercise-catalog.js?v=v040",
+  "./js/exercise-library-preferences.js?v=v040",
+  "./js/exercise-catalog-ui.js?v=v040",
+  "./js/numeric-scrubber.js?v=v040",
   "./js/progression-policy.js",
-  "./js/workout.js?v=v0300",
+  "./js/workout.js?v=v040",
   "./js/progression-engine.js",
-  "./js/workout-ui.js?v=v0300",
-  "./js/routine-ui.js?v=v0300",
+  "./js/progression-comparison.js",
+  "./js/performance.js",
+  "./js/progression-replay.js",
+  "./js/progression-preview.js",
+  "./js/workout-ui.js?v=v040",
+  "./js/routine-ui.js?v=v040",
   "./js/routine-schedule.js",
   "./js/routine-override.js",
-  "./js/app.js?v=v0300",
-  "./js/pwa-update.js?v=v0300",
-  "./js/accessibility.js?v=v0300",
+  "./js/app.js?v=v040",
+  "./js/pwa-update.js?v=v040",
+  "./js/accessibility.js?v=v040",
 
+  "./css/exercise-guide.css",
+  "./js/exercise-guides.js",
+  "./js/exercise-guide-ui.js",
+  "./js/exercise-catalog.js",
+  "./labs/anatomy/index.html",
+  "./labs/anatomy/three.min.js",
+  "./labs/anatomy/joint.js",
+  "./labs/anatomy/grip.js",
+  "./labs/anatomy/surface.js",
+  "./labs/anatomy/athlete.js",
+  "./labs/anatomy/viewer.js",
   "./manifest.webmanifest",
 
   "./assets/jym-mark.svg",
@@ -83,9 +100,7 @@ self.addEventListener(
         .open(CACHE_NAME)
         .then(
           (cache) =>
-            cache.addAll(
-              APP_SHELL
-            )
+            cache.addAll(APP_SHELL.map(path => new Request(path, {cache:"reload"})))
         )
     );
   }
@@ -123,7 +138,7 @@ self.addEventListener("activate", (event) => {
       .then((cacheNames) => {
         return Promise.all(
           cacheNames
-            .filter((cacheName) => cacheName !== CACHE_NAME)
+            .filter((cacheName) => /^jym-log-v\d+\./.test(cacheName) && cacheName !== CACHE_NAME)
             .map((cacheName) => caches.delete(cacheName))
         );
       })
@@ -148,7 +163,7 @@ self.addEventListener("fetch", (event) => {
   const requestUrl = new URL(request.url);
 
   // JYM Log와 같은 출처의 파일만 캐시합니다.
-  if (requestUrl.origin !== self.location.origin) {
+  if (requestUrl.origin !== self.location.origin || !requestUrl.href.startsWith(self.registration.scope)) {
     return;
   }
 
@@ -174,7 +189,8 @@ self.addEventListener("fetch", (event) => {
         return networkResponse;
       })
       .catch(async () => {
-        const cachedResponse = await caches.match(request);
+        const cache = await caches.open(CACHE_NAME);
+        const cachedResponse = await cache.match(request);
 
         if (cachedResponse) {
           return cachedResponse;
@@ -182,8 +198,8 @@ self.addEventListener("fetch", (event) => {
 
         // 오프라인 상태에서 화면 주소를 열었을 때
         // 캐시된 기본 화면을 대신 반환합니다.
-        if (request.mode === "navigate") {
-          return caches.match("./index.html");
+        if (request.mode === "navigate" && request.destination !== "iframe") {
+          return (await cache.match("./index.html")) || Response.error();
         }
 
         return Response.error();

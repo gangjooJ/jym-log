@@ -3226,3 +3226,54 @@ html[data-theme="dark"] .set-row.done .set-number {
     height: 34px;
   }
 }
+
+/* Optional set details stay collapsed while logging ordinary work sets. */
+.set-options-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 8px;
+}
+#toggleSetOptions {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  color: var(--text);
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 700;
+}
+#toggleSetOptions::after { content: " ＋"; }
+#toggleSetOptions[aria-expanded="true"] { background: var(--accent); color: white; }
+#toggleSetOptions[aria-expanded="true"]::after { content: " −"; }
+#setOptionsHelp, .set-detail-summary, .history-set-detail {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+#setOptionsHelp { margin: 6px 0; }
+.set-detail-fields, .set-detail-summary { grid-column: 1 / -1; }
+.set-detail-fields, .set-detail-summary:empty, .show-set-details .set-detail-summary { display: none; }
+.set-detail-summary { text-align: center; }
+.history-set-detail:not(:empty) { display: block; }
+.show-set-details .set-detail-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.set-detail-fields select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}

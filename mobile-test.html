@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JYM-LOG · 모바일 테스트</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: #f3f6fc;
+        color: #132344;
+        margin: 0;
+        font:
+          15px/1.55 system-ui,
+          sans-serif;
+        word-break: keep-all;
+      }
+      main {
+        max-width: 540px;
+        margin: auto;
+        padding: 20px 16px 60px;
+      }
+      header,
+      section,
+      .row,
+      .controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      header {
+        margin: 0 2px 22px;
+      }
+      b {
+        letter-spacing: -0.6px;
+      }
+      header b {
+        font-size: 20px;
+        font-weight: 900;
+        font-style: italic;
+      }
+      header b span,
+      a {
+        color: #2955e5;
+      }
+      a {
+        text-decoration: none;
+        font-weight: 750;
+        padding: 10px 0;
+      }
+      small,
+      label {
+        color: #536788;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 26px;
+        letter-spacing: -1px;
+      }
+      h2 {
+        font-size: 17px;
+      }
+      p {
+        font-size: 14px;
+        line-height: 1.6;
+        margin-top: 6px;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+        border: 1px solid #dae3f4;
+        border-radius: 12px;
+        background: white;
+        min-width: 0;
+        min-height: 44px;
+        padding: 8px 10px;
+      }
+      button {
+        font-weight: 700;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      button:disabled {
+        opacity: 0.45;
+      }
+      nav {
+        display: flex;
+        gap: 4px;
+        background: #e5ebf7;
+        padding: 4px;
+        border-radius: 14px;
+        margin: 18px 0 12px;
+      }
+      nav button {
+        flex: 1;
+        padding: 0 2px;
+        border: 0;
+        background: none;
+        font-size: 14px;
+      }
+      nav [aria-pressed="true"] {
+        color: #154de1;
+        background: white;
+        box-shadow: 0 2px 6px #13234414;
+      }
+      article,
+      details {
+        background: white;
+        border-radius: 20px;
+        border: 1px solid #e0e7f3;
+        padding: 17px;
+        margin-bottom: 12px;
+      }
+      section {
+        margin-bottom: 16px;
+      }
+      select,
+      input {
+        font-size: 16px;
+        padding: 8px;
+        width: 100%;
+      }
+      section select {
+        width: 106px;
+      }
+      label {
+        display: block;
+        margin: 10px 0 5px;
+      }
+      .controls {
+        margin-top: 6px;
+      }
+      .controls button {
+        width: 46px;
+        background: #eff4ff;
+        color: #2955e5;
+        font-size: 21px;
+      }
+      .controls strong {
+        font-size: 23px;
+      }
+      .row > div {
+        flex: 1;
+        min-width: 0;
+      }
+      .row input {
+        text-align: center;
+      }
+      #result {
+        background: #153fc7;
+        color: white;
+        border: 0;
+      }
+      #result small {
+        color: #dce7ff;
+      }
+      #target {
+        font-size: 27px;
+        font-weight: 800;
+        letter-spacing: -0.6px;
+        margin: 4px 0;
+      }
+      #apply {
+        margin-top: 14px;
+        width: 100%;
+        color: #193fbc;
+        border: 0;
+      }
+      summary {
+        font-weight: 700;
+        cursor: pointer;
+      }
+      #report {
+        white-space: pre-line;
+        color: #33486b;
+      }
+      #hint {
+        display: block;
+        margin-top: 8px;
+      }
+      #reset {
+        background: none;
+        border: 0;
+        font-size: 13px;
+        color: #536788;
+      }
+      footer {
+        text-align: center;
+      }
+      #notice {
+        color: #9c4702;
+        display: block;
+        margin: 8px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <b>JYM<span>–LOG</span></b
+        ><a href="./labs/anatomy/index.html#bench-press">3D 운동 가이드 ↗</a>
+      </header>
+      <small>v0.4.0 · DEV.9</small>
+      <h1>다음 운동 목표</h1>
+      <p>샘플 기록으로 추천을 확인하세요. 실제 루틴에는 저장되지 않아요.</p>
+      <nav aria-label="테스트 상황">
+        <button data-case="pass">증량</button><button data-case="plateau">정체·피로</button
+        ><button data-case="stop">중단</button>
+      </nav>
+      <article>
+        <section>
+          <h2>벤치프레스</h2>
+          <select id="gear" aria-label="장비">
+            <option value="barbell">바벨</option>
+            <option value="dumbbell">덤벨</option>
+            <option value="cable">케이블</option>
+          </select>
+        </section>
+        <label for="weights">사용 가능한 중량(kg)</label><input id="weights" autocomplete="off" />
+        <div class="controls">
+          <button id="down" aria-label="중량 감소">−</button><strong id="weight"></strong
+          ><button id="up" aria-label="중량 증가">+</button>
+        </div>
+        <span id="notice" role="alert"></span>
+        <small id="hint"></small>
+        <div class="row">
+          <div>
+            <label for="first">1세트(회)</label
+            ><input type="number" id="first" min="1" max="99" inputmode="numeric" />
+          </div>
+          <div>
+            <label for="last">2세트(회)</label
+            ><input type="number" id="last" min="1" max="99" inputmode="numeric" />
+          </div>
+          <div>
+            <label for="fatigue">피로도</label
+            ><select id="fatigue">
+              <option>1</option>
+              <option>2</option>
+              <option>3</option>
+              <option>4</option>
+              <option>5</option>
+            </select>
+          </div>
+        </div>
+      </article>
+      <article id="result" aria-live="polite">
+        <small id="label"></small>
+        <div id="target"></div>
+        <p id="why"></p>
+        <p id="review"></p>
+        <button id="apply">샘플에 적용</button>
+      </article>
+      <details>
+        <summary>과거 기록으로 추천 비교</summary>
+        <p id="report"></p>
+      </details>
+      <footer><button id="reset">샘플 초기화 ↻</button></footer>
+    </main>
+    <script src="./js/exercise-catalog.js"></script>
+    <script src="./js/progression-policy.js"></script>
+    <script src="./js/progression-engine.js"></script>
+    <script type="module" src="./js/mobile-sample.js"></script>
+  </body>
+</html>

@@ -206,6 +206,7 @@ function normalizeWorkoutSession(
       : [];
 
   const normalizedSession = {
+    stopReason:data.stopReason || null,
     id:
       documentSnapshot.id,
 
@@ -273,9 +274,7 @@ function normalizeWorkoutSession(
   };
 }
 
-async function loadRecentWorkoutSessions(
-  maxResults = 20
-) {
+async function recentDocuments(maxResults) {
   const user =
     auth.currentUser;
 
@@ -306,9 +305,59 @@ async function loadRecentWorkoutSessions(
   const snapshot =
     await getDocs(sessionQuery);
 
-  return snapshot.docs.map(
-    normalizeWorkoutSession
-  );
+  if (auth.currentUser?.uid !== user.uid) throw new Error("로그인 계정이 변경되었습니다.");
+  return snapshot.docs;
+}
+
+async function loadRecentWorkoutSessions(maxResults = 20) {
+  return (await recentDocuments(maxResults)).map(normalizeWorkoutSession);
+}
+
+function recommendationSession(doc) {
+  const data = doc.data();
+  return { ...normalizeWorkoutSession(doc), userId: data.userId, routineId: data.routineId,
+    stopReason: data.stopReason };
+}
+
+// Load once per summary, even when several exercises use adaptive progression.
+async function loadRecommendationHistory(maxResults) {
+  const userId = auth.currentUser?.uid;
+  const {adaptiveRecommendation} = await import("./progression-comparison.js");
+  const docs = await recentDocuments(maxResults);
+  if (!userId || auth.currentUser?.uid !== userId) throw new Error("계정 변경");
+  const sessions = docs.map(recommendationSession);
+  const recommend = (exercise, exerciseIndex, sessionId) => adaptiveRecommendation({
+    app: window.JYMLog, userId, sessions, exercise, exerciseIndex, sessionId
+  });
+  return {sessions, recommend};
+}
+
+// Opt-in diagnostic only. Do not write recommendations to routines or sessions.
+async function replayReport() {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw Error("로그인이 필요합니다.");
+  const {replayProgression,reportText} = await import("./progression-replay.js");
+  const sessions = (await recentDocuments(50)).map(recommendationSession);
+  if (uid !== auth.currentUser?.uid) throw Error("계정 변경");
+  return reportText(replayProgression({app:window.JYMLog, userId:uid, sessions}));
+}
+
+async function compareProgression(sessionId, exercise) {
+  const userId = auth.currentUser?.uid;
+  const unavailable = reason => ({ legacy: null, candidate: { action: "skip", reason }, truncated: true });
+  if (!userId) return unavailable("missing-identity");
+  const { compareSession } = await import("./progression-comparison.js");
+  let docs;
+  try {
+    docs = await recentDocuments(51);
+  } catch {
+    return unavailable("history-unavailable");
+  }
+  if (auth.currentUser?.uid !== userId) return unavailable("account-mismatch");
+  const sessions = docs.slice(0, 50).map(recommendationSession);
+  return compareSession({ userId, sessionId, exercise, sessions,
+    app: window.JYMLog, truncated: docs.length > 50 });
+
 }
 
 /**
@@ -344,6 +393,7 @@ async function loadWorkoutSessionById(
 
   const snapshot =
     await getDoc(sessionDocument);
+  if (auth.currentUser?.uid !== user.uid) throw new Error("로그인 계정이 변경되었습니다.");
 
   if (!snapshot.exists()) {
     return null;
@@ -356,6 +406,8 @@ async function loadWorkoutSessionById(
 
 window.JYMLog.history =
   Object.freeze({
+    compareProgression, replayReport,
+    loadRecommendationHistory,
     loadRecentWorkoutSessions,
     loadWorkoutSessionById,
     getWorkoutSessionIntegrity,

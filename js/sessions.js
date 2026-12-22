@@ -78,6 +78,10 @@ function getExerciseSets(
           ] ??
           exercise.min
         ) || 0,
+      kind: Object.hasOwn(progressionPolicy.setKinds, savedSet?.kind) ? savedSet.kind : null,
+      rir: progressionPolicy.isRir(savedSet?.rir) ? savedSet.rir : null,
+      ...(savedSet?.maxEffort === true && savedSet.done && savedSet.kind === "work" &&
+          savedSet.rir === 0 && setIndex === target.setCount - 1 ? {maxEffort:true} : {}),
       done: Boolean(savedSet?.done)
     });
   }
@@ -124,11 +128,8 @@ function buildExerciseResults(
         routineExerciseId:
           normalizedExercise
             .routineExerciseId,
-        exerciseId:
-          normalizedExercise.id,
-
-                exerciseId:
-          normalizedExercise.id,
+        exerciseId: normalizedExercise.id,
+        goal: normalizedExercise.goal,
 
         templateId:
           normalizedExercise
@@ -413,6 +414,7 @@ async function persistCompletedWorkoutSession(
         getCompletedSetCount(state),
       totalVolume:
         getTotalVolume(state),
+      stopReason: state.stopReason || null,
       fatigue:
         Number(state.fatigue) || 3,
       benchPressSuccess:
@@ -433,6 +435,8 @@ async function persistCompletedWorkoutSession(
     }
   );
 
+  // The write belongs to the original account even if it finished after sign-out.
+  if (auth.currentUser?.uid !== user.uid) throw new Error("로그인 계정이 변경되었습니다.");
   window.dispatchEvent(
     new CustomEvent(
       "jym-log:workout-session-saved",
@@ -467,9 +471,12 @@ function saveCompletedWorkoutSession(
     );
   }
 
+  const uid = auth.currentUser?.uid;
+  if (!uid) return persistCompletedWorkoutSession(state);
+  const pendingKey = JSON.stringify([uid,sessionId]);
   const existingSave =
     pendingSessionSaves.get(
-      sessionId
+      pendingKey
     );
 
   /*
@@ -488,18 +495,18 @@ function saveCompletedWorkoutSession(
       () => {
         if (
           pendingSessionSaves.get(
-            sessionId
+            pendingKey
           ) === savePromise
         ) {
           pendingSessionSaves.delete(
-            sessionId
+            pendingKey
           );
         }
       }
     );
 
   pendingSessionSaves.set(
-    sessionId,
+    pendingKey,
     savePromise
   );
 

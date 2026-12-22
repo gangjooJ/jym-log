@@ -18,6 +18,9 @@ routinesSource = routinesSource
   .replace(/export\s*\{[\s\S]*?\};\s*$/g, "");
 
 const savedDocuments = [];
+const storage = new Map();
+const routinePath = "users/user-1/routines/main";
+const preferencePath = "users/user-1/appData/routinePreferences";
 const workoutExercises = [];
 const workout = {
   exercises: workoutExercises,
@@ -110,10 +113,24 @@ const context = {
   console,
   CustomEvent,
   db: {},
-  doc(...segments) {
+  localStorage: {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, String(value))
+  },
+  collection(database, ...segments) {
     return segments.join("/");
   },
-  async getDoc() {
+  async getDocs(collectionRef) {
+    return { docs: [await context.getDoc(collectionRef + "/main")] };
+  },
+  doc(database, ...segments) {
+    return segments.join("/");
+  },
+  async getDoc(documentRef) {
+    if (documentRef === preferencePath) {
+      return { exists: () => false };
+    }
+    assert.equal(documentRef, routinePath);
     return {
       exists() {
         return true;
@@ -137,6 +154,10 @@ const context = {
 };
 
 vm.createContext(context);
+vm.runInContext(
+  fs.readFileSync(path.join(__dirname, "..", "js", "exercise-catalog.js"), "utf8"),
+  context
+);
 vm.runInContext(policySource, context);
 vm.runInContext(routinesSource, context);
 
@@ -144,6 +165,9 @@ vm.runInContext(routinesSource, context);
   const routines = context.window.JYMLog.routines;
 
   await routines.ensureActiveRoutine("user-1");
+  assert.equal(savedDocuments.length, 1);
+  assert.equal(savedDocuments[0].documentRef, preferencePath);
+  assert.equal(savedDocuments[0].payload.activeRoutineId, "main");
 
   await assert.rejects(
     routines.applyActiveRoutineProgressionTransition(
@@ -205,7 +229,10 @@ vm.runInContext(routinesSource, context);
     Array.from(increased.successSetTargets),
     [5, 5, 5]
   );
-  assert.equal(savedDocuments.length, 2);
+  assert.deepEqual(
+    savedDocuments.slice(1).map(entry => entry.documentRef),
+    [routinePath, routinePath]
+  );
 
   const configured =
     await routines.updateActiveRoutineExercise(
@@ -225,7 +252,9 @@ vm.runInContext(routinesSource, context);
         min: 5,
         max: 10,
         rest: 180,
-        increment: 5
+        goal: "powerbuilding",
+        incrementKind: "plates",
+        incrementUnit: 2.5
       }
     );
 
@@ -244,6 +273,12 @@ vm.runInContext(routinesSource, context);
     ),
     [10, 9, 7]
   );
+  assert.equal(configured.goal, "powerbuilding");
+  assert.equal(savedDocuments.at(-1).payload.exercises[0].goal, "powerbuilding");
+  assert.equal(configured.incrementKind, "plates");
+  assert.equal(configured.increment, 5);
+  assert.equal(savedDocuments.at(-1).payload.exercises[0].increment, 5);
+  assert.equal(savedDocuments.at(-1).payload.exercises[0].incrementKind, "plates");
   assert.equal(configured.sets, 3);
   assert.equal(configured.min, 5);
   assert.equal(configured.max, 5);
@@ -281,6 +316,43 @@ vm.runInContext(routinesSource, context);
   assert.equal(manual.min, 8);
   assert.equal(manual.max, 12);
 
+  const policy = context.window.JYMLog.progressionPolicy;
+  const draft = {name:"벤치프레스", weight:80, sets:3, min:8, max:12,
+    progressionStrategy:"rep-range", recommendationMode:"adaptive", requiredSuccesses:2,
+    rest:120, increment:5};
+  const adaptive = await routines.updateActiveRoutineExercise(0, draft);
+  assert.equal(adaptive.progressionPolicy.recommendationMode, "adaptive");
+  const rep = {action:"add-rep", currentWeight:80, nextWeight:80, sessionId:"s1",
+    routineExerciseId:adaptive.routineExerciseId, nextSetTargets:[12,12,10],
+    recommendationKey:policy.recommendationKey(adaptive)};
+  await assert.rejects(routines.applyActiveRoutineProgressionTransition(0, {...rep, nextSetTargets:[13,12,10]}));
+  const raised = await routines.applyActiveRoutineProgressionTransition(0,rep);
+  assert.deepEqual([...raised.setTargets],[12,12,10]);
+  assert.equal(raised.min,8);
+  await assert.rejects(routines.applyActiveRoutineProgressionTransition(0,rep));
+  const increase = {...rep, action:"increase", nextWeight:85,
+    recommendationKey:policy.recommendationKey(raised)};
+  await assert.rejects(routines.applyActiveRoutineProgressionTransition(0,increase));
+  const reset = await routines.applyActiveRoutineProgressionTransition(0,{...increase,sessionId:"s2"});
+  assert.equal(reset.weight,85);
+  assert.deepEqual([...reset.setTargets],[8,8,8]);
+  const changed = await routines.updateActiveRoutineExercise(0,{...draft,increment:2.5});
+  await assert.rejects(routines.applyActiveRoutineProgressionTransition(0,{...rep,sessionId:"s3"}));
+  assert.equal(changed.increment,2.5);
+  const listed = {...draft,incrementKind:"list",availableWeights:"87.5 80 82.5 80"};
+  await assert.rejects(routines.updateActiveRoutineExercise(0,{...listed,weight:81}));
+  const first=await routines.updateActiveRoutineExercise(0,listed);
+  assert.deepEqual([...savedDocuments.at(-1).payload.exercises[0].availableWeights],[80,82.5,87.5]);
+  const apply=(ex,nextWeight,sessionId)=>routines.applyActiveRoutineProgressionTransition(0,{
+    ...increase,sessionId,currentWeight:ex.weight,nextWeight,recommendationKey:policy.recommendationKey(ex)});
+  await assert.rejects(apply(first,87.5,"s4"));
+  const second=await apply(first,82.5,"s4");
+  assert.equal(second.increment,5);
+  const cap=await apply(second,87.5,"s5");
+  assert.equal(cap.increment,0);
+  await assert.rejects(apply(cap,90,"s6"));
+  const fixed=await routines.updateActiveRoutineExercise(0,draft);
+  assert.equal(fixed.availableWeights,undefined);
   console.log(
     "progression-routine-transition tests passed"
   );

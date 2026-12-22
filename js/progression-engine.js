@@ -151,6 +151,9 @@
 
       const exercise = {
         ...fallbackModel.exercise,
+        incrementKind: snapshot.incrementKind || "direct",
+        availableWeights: snapshot.availableWeights,
+        equipment: exerciseResult?.equipment || fallbackModel.exercise.equipment,
         id:
           snapshot.exerciseId ||
           exerciseResult?.exerciseId ||
@@ -298,12 +301,15 @@
     }
 
     return (
+      JSON.stringify(first.exercise.availableWeights) === JSON.stringify(second.exercise.availableWeights) &&
+      (!first.exercise.availableWeights || first.exercise.equipment === second.exercise.equipment) &&
       Number(first.target.weight) ===
         Number(second.target.weight) &&
       first.target.strategy ===
         second.target.strategy &&
       Number(first.target.stageIndex) ===
         Number(second.target.stageIndex) &&
+      (first.policy.recommendationMode ?? "legacy") === (second.policy.recommendationMode ?? "legacy") &&
       first.policy.requiredSuccesses ===
         second.policy.requiredSuccesses &&
       arraysEqual(
@@ -441,6 +447,7 @@
         continue;
       }
 
+      if (session.stopReason || result.stopReason) break;
       const sessionModel =
         buildSessionModel(
           result,
@@ -609,6 +616,27 @@
     const incrementText =
       `${formatNumber(model.increment)}kg`;
 
+    if (evaluation.mixedKinds && transition.action !== "manual") {
+      return createBaseResult({
+        model, exerciseIndex, currentSessionSaved, successStreak: 0,
+        action: "maintain", success: false, nextWeight: model.target.weight,
+        nextTarget: model.target, nextState: model.progressionState,
+        text: currentTargetText + " 유지",
+        reason: "워밍업·탑세트·백오프가 포함되어 일괄 증량 판정을 건너뛰었습니다.",
+        incrementReason: "세트별 기록은 그대로 저장됩니다."
+      });
+    }
+
+    if (transition.action === "at-limit") {
+      return createBaseResult({
+        model, exerciseIndex, currentSessionSaved, successStreak,
+        action:"maintain", success:true, nextWeight:model.target.weight,
+        nextTarget:model.target, nextState:model.progressionState,
+        text:currentTargetText + " 유지", reason:"등록된 다음 중량이 없습니다.",
+        incrementReason:"장비의 중량 목록을 확인해 주세요."
+      });
+    }
+
     if (transition.action === "increase") {
       return createBaseResult({
         model,
@@ -699,7 +727,7 @@
             ? `${currentTargetText} 목표를 ${successStreak}회 달성했습니다. ${model.policy.requiredSuccesses}회 연속 성공 시 다음 단계로 진행합니다.`
             : "이번 목표 달성은 확인했지만 이전 기록을 불러오지 못해 현재 목표 1회 추가 수행을 추천합니다.",
         incrementReason:
-          `다음 증량 단위는 ${incrementText}입니다.`
+          !model.increment ? "등록된 다음 중량이 없습니다." : `다음 증량 단위는 ${incrementText}입니다.`
       });
     }
 
@@ -721,7 +749,7 @@
       reason:
         getFailureReason(evaluation),
       incrementReason:
-        `다음 증량 단위는 ${incrementText}입니다.`
+        !model.increment ? "등록된 다음 중량이 없습니다." : `다음 증량 단위는 ${incrementText}입니다.`
     });
   }
 
@@ -745,12 +773,31 @@
     ) || null;
   }
 
+  // Only simultaneous declines in distinct exercises count. Duplicate
+  // instances of the same movement do not constitute a routine-wide signal.
+  function recoveryReview(recommendations) {
+    if (recommendations.some(r=>r.reasonCode==="stopped")) return null;
+    const groups = new Map();
+    for (const rec of recommendations) {
+      const p = rec.performance;
+      if (!p?.plateau || !p.highFatigue || !p.window || !rec.exerciseId ||
+          !rec.currentSessionSaved || !["review","hold"].includes(rec.action)) continue;
+      if (!groups.has(p.window)) groups.set(p.window,new Map());
+      groups.get(p.window).set(rec.templateId || rec.exerciseId,rec);
+    }
+    const count = Math.max(0,...[...groups.values()].map(group => group.size));
+    if (count < 2) return null;
+    const items = [...[...groups.values()].find(g=>g.size===count).values()];
+    return {count,names:items.map(r=>r.exerciseName),fatigue:items[0].performance.fatigue};
+  }
+
   function buildRecommendations({
     exercises = [],
     state,
     sessions = [],
     historyAvailable = true,
-    currentSession = null
+    currentSession = null,
+    recommend = null
   }) {
     return (
       Array.isArray(exercises)
@@ -758,6 +805,22 @@
         : []
     ).map(
       (exercise, exerciseIndex) => {
+        if (state?.stopReason || currentSession?.stopReason) {
+          return {action:"skip",reasonCode:"stopped",exerciseIndex,exerciseName:exercise.name,
+            currentSessionSaved:false,text:"현재 목표 유지",reason:"운동 중단 사유가 기록되어 추천을 보류합니다.",
+            incrementReason:"이번 회차는 연속 성공과 정체 판정에서 제외합니다."};
+        }
+        if (exercise.progressionPolicy?.recommendationMode === "adaptive") {
+          if (recommend && currentSession && state?.completed) {
+            return recommend(exercise, exerciseIndex, currentSession.id);
+          }
+          return {
+            action: "skip", exerciseIndex, exerciseName: exercise.name, currentSessionSaved: false,
+            text: formatTarget(buildExerciseModel(exercise, exerciseIndex).target),
+            reason: "완료 기록이 확인되면 다시 계산합니다.",
+            incrementReason: "자동 추천 · 저장 기록 확인 필요"
+          };
+        }
         const currentExerciseResult =
           currentSession
             ? findSessionExercise(
@@ -800,17 +863,17 @@
     }
 
     try {
-      const sessions =
-        await historyApi
-          .loadRecentWorkoutSessions(
-            maxSessions
-          );
+      const adaptive = exercises.some(ex => ex.progressionPolicy?.recommendationMode === "adaptive");
+      const {sessions, recommend} = adaptive
+        ? await historyApi.loadRecommendationHistory(maxSessions)
+        : {sessions: await historyApi.loadRecentWorkoutSessions(maxSessions)};
 
       return buildRecommendations({
         exercises,
         state,
         sessions,
         historyAvailable: true,
+        recommend,
         currentSession:
           findCurrentSession(
             sessions,
@@ -855,6 +918,7 @@
         LEGACY_REQUIRED_SUCCESSES,
       buildRecommendation,
       buildRecommendations,
+      recoveryReview,
       loadRecommendation,
       loadRecommendations
     });

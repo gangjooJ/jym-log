@@ -2,8 +2,7 @@
   const workout =
     window.JYMLog.workout;
 
-  const exercises =
-    workout.exercises;
+  let exercises = workout.exercises;
 
 const homeRoutineName =
   document.getElementById(
@@ -120,6 +119,8 @@ const exerciseNameInput =
     "exerciseNameInput"
   );
 
+const recommendationMode = document.getElementById("exerciseRecommendationMode");
+const exerciseGoalInput = document.getElementById("exerciseGoalInput");
 const exerciseTypeInput =
   document.getElementById(
     "exerciseTypeInput"
@@ -251,6 +252,77 @@ function setExerciseEditorBusy(
     );
 }
 
+const incrementKind = document.getElementById("exerciseIncrementKind");
+const totalIncrement = document.getElementById("exerciseTotalIncrement");
+const incrementPreview = document.getElementById("exerciseIncrementPreview");
+const weightList = document.getElementById("exerciseWeightList");
+const incrementLabels = {
+  list: "사용 가능한 중량(kg)",
+  direct: "총 증량(kg)",
+  plates: "한쪽 최소 원판 한 장(kg)",
+  dumbbell: "덤벨 한 개의 다음 무게까지 간격(kg)",
+  cable: "케이블 추 한 칸의 표시 중량 차이(kg)",
+  machine: "머신 추 한 칸의 표시 중량 차이(kg)"
+};
+
+function updateIncrementPreview() {
+  const kind = incrementKind.value;
+  document.getElementById("exerciseIncrementLabel").textContent = incrementLabels[kind];
+  const listed = kind === "list";
+  document.getElementById("weightListFields").hidden = !listed;
+  document.getElementById("fixedStepFields").hidden = listed;
+  exerciseIncrementInput.required = !listed;
+  weightList.disabled = !listed;
+  weightList.setCustomValidity("");
+  if (listed) {
+    exerciseIncrementInput.setCustomValidity("");
+    const current = Number(exerciseWeightInput.value);
+    const options = window.JYMLog.progressionPolicy.weightOptions(weightList.value, current);
+    weightList.setCustomValidity(options.error || "");
+    totalIncrement.value = options.step ?? "";
+    const weights = options.values.join(",");
+    if (exerciseWeightInput.dataset.weights !== weights) {
+      exerciseWeightInput.dataset.weights = weights;
+      window.JYMLog.numericScrubber?.syncAll?.(exerciseWeightInput.closest(".exercise-editor-field"));
+    }
+    incrementPreview.textContent = options.error || options.values.length + "단계 · " +
+      (options.next ? current + " → " + options.next + "kg (+" + options.step + "kg)" :
+        current + "kg · 최고 중량 도달");
+    return;
+  }
+  if (exerciseWeightInput.dataset?.weights != null) {
+    delete exerciseWeightInput.dataset.weights;
+    totalIncrement.value = "";
+  }
+  const step = window.JYMLog.progressionPolicy.equipmentStep(
+    kind, Number(exerciseIncrementInput.value)
+  );
+  const previousStep = totalIncrement.value;
+  totalIncrement.value = step ?? "";
+  if (step && previousStep !== totalIncrement.value) {
+    window.JYMLog.numericScrubber?.syncAll?.(exerciseWeightInput.closest(".exercise-editor-field"));
+  }
+  const error = step == null
+    ? "소수 두 자리 이내로 입력해 주세요. 총 조절 간격은 0.01~100kg입니다."
+    : "";
+  exerciseIncrementInput.setCustomValidity(error);
+  const weight = Number(exerciseWeightInput.value);
+  const unit = kind === "dumbbell" ? "한 손" : kind === "plates" ? "양쪽 합계" : "한 단계";
+  const next = Math.round((weight + step) * 100) / 100;
+  incrementPreview.textContent = error || [unit + " +" + step + "kg",
+    exerciseWeightInput.value && weight >= 0 ? weight + " → " + next + "kg" : ""
+  ].filter(Boolean).join(" · ");
+}
+
+function loadIncrement(exercise) {
+  const kind = exercise?.incrementKind;
+  incrementKind.value = Object.hasOwn(incrementLabels, kind) ? kind : "direct";
+  weightList.value = exercise?.availableWeights?.join(", ") || "";
+  exerciseIncrementInput.value = (kind === "list" ? 2.5 : exercise?.increment ?? 2.5) /
+    (incrementKind.value === "plates" ? 2 : 1);
+  updateIncrementPreview();
+}
+
 function syncNumericScrubbers() {
   window.JYMLog
     .numericScrubber
@@ -344,7 +416,7 @@ function setRoutineLibraryBusy(
 function renderRoutineLibrary(
   routine =
     window.JYMLog.routines
-      ?.activeRoutine,
+      ?.editingRoutine,
 
   routines =
     window.JYMLog.routines
@@ -405,7 +477,7 @@ function renderRoutineLibrary(
     routineList.length > 0
   ) {
     setRoutineLibraryMessage(
-      `${routineList.length}개 루틴 중 "${routine?.name || "루틴"}"을 사용하고 있습니다.`
+      `${routineList.length}개 루틴 중 "${routine?.name || "루틴"}"을 선택했습니다.`
     );
   }
 }
@@ -422,7 +494,7 @@ async function changeActiveRoutine() {
     window.JYMLog.routines;
 
   const previousRoutineId =
-    routineApi?.activeRoutineId ||
+    routineApi?.editingRoutine?.id ||
     "";
 
   const nextRoutineId =
@@ -448,12 +520,12 @@ async function changeActiveRoutine() {
   try {
     const routine =
       await routineApi
-        .switchActiveRoutine(
+        .selectForEditing(
           nextRoutineId
         );
 
     finalMessage =
-      `"${routine.name}" 루틴으로 전환했습니다.`;
+      `"${routine.name}" 루틴을 선택했습니다.`;
 
     finalStatus = "success";
 
@@ -575,7 +647,7 @@ async function duplicateCurrentRoutine() {
     window.JYMLog.routines;
 
   const currentRoutine =
-    routineApi?.activeRoutine;
+    routineApi?.editingRoutine;
 
   if (!currentRoutine) {
     return;
@@ -653,7 +725,7 @@ async function deleteCurrentRoutine() {
     window.JYMLog.routines;
 
   const currentRoutine =
-    routineApi?.activeRoutine;
+    routineApi?.editingRoutine;
 
   if (!currentRoutine) {
     return;
@@ -706,7 +778,7 @@ async function deleteCurrentRoutine() {
         .deleteActiveRoutine();
 
     finalMessage =
-      `"${result.deletedRoutine.name}" 루틴을 삭제하고 "${result.activeRoutine.name}" 루틴으로 전환했습니다.`;
+      `"${result.deletedRoutine.name}" 루틴을 삭제하고 "${result.activeRoutine.name}" 루틴을 선택했습니다.`;
 
     finalStatus = "success";
 
@@ -778,14 +850,15 @@ function escapeHtml(value) {
 function renderRoutineMetadata(
   routine =
     window.JYMLog.routines
-      ?.activeRoutine
+      ?.editingRoutine
 ) {
   if (!routine) {
     return;
   }
 
+  const home = window.JYMLog.routines?.activeRoutine || routine;
   const totalSets =
-    exercises.reduce(
+    workout.exercises.reduce(
       (total, exercise) =>
         total +
         (
@@ -796,16 +869,15 @@ function renderRoutineMetadata(
     );
 
   const firstExercise =
-    exercises[0];
+    workout.exercises[0];
 
   if (homeRoutineName) {
-    homeRoutineName.textContent =
-      routine.name;
+    homeRoutineName.textContent = home.name;
   }
 
   if (homeRoutineDescription) {
     homeRoutineDescription.textContent =
-      `${routine.description} · 총 ${exercises.length}개 운동`;
+      `${home.description} · 총 ${workout.exercises.length}개 운동`;
   }
 
   if (homeRoutineSets) {
@@ -838,8 +910,7 @@ function renderRoutineMetadata(
   }
 
   if (summaryRoutineName) {
-    summaryRoutineName.textContent =
-      routine.name;
+    summaryRoutineName.textContent = home.name;
   }
 
   if (routineNameInput) {
@@ -1012,7 +1083,8 @@ function renderRoutine() {
                       ? exercise.min
                       : `${exercise.min}–${exercise.max}`
                   }회
-                  · 조절 ${increment}kg
+                  ${exercise.progressionPolicy?.recommendationMode === "adaptive" ? "· 자동 추천" : ""}
+                  · ${exercise.incrementKind === "list" ? "중량 목록 " + exercise.availableWeights.length + "단계" : "조절 " + increment + "kg"}
                   · 휴식 ${exercise.rest}초
                 </p>
               </div>
@@ -1226,8 +1298,7 @@ function startRoutineDrag(
   }
 
   if (
-    workout.state.started &&
-    !workout.state.completed
+    window.JYMLog.routines?.editorLocked
   ) {
     toast(
       "운동 진행 중에는 순서를 변경할 수 없습니다."
@@ -1670,6 +1741,8 @@ function syncExerciseTypeFields() {
   const isLoad = strategy === "load";
   const isStage = strategy === "stage";
   const isManual = strategy === "manual";
+  recommendationMode.disabled = isStage || isManual;
+  if (recommendationMode.disabled) recommendationMode.value = "legacy";
 
   exerciseStageEditor?.classList.toggle(
     "hidden",
@@ -1763,7 +1836,12 @@ function syncExerciseTypeFields() {
     };
 
     exerciseProgressionHelp.textContent =
-      help[strategy] || help.load;
+      recommendationMode.value === "adaptive"
+        ? (isLoad
+          ? "모든 본세트 목표를 채우고 마지막 세트에서 1회 이상 더 수행한 회차를 셉니다."
+          : "범위 안에서 반복을 먼저 늘리고 전 세트가 상한에 도달한 회차를 셉니다.") +
+          " 마지막 RIR 0은 유지, 10% 초과 증량은 검토로 표시합니다. 적용 전에는 목표가 바뀌지 않습니다."
+        : help[strategy] || help.load;
   }
 
   syncNumericScrubbers();
@@ -1817,8 +1895,7 @@ function openExerciseEditor(
   exerciseIndex
 ) {
   if (
-    workout.state.started &&
-    !workout.state.completed
+    window.JYMLog.routines?.editorLocked
   ) {
     toast(
       "운동 진행 중에는 루틴을 수정할 수 없습니다."
@@ -1853,6 +1930,8 @@ function openExerciseEditor(
   const exerciseStrategy =
     getExerciseStrategy(exercise);
 
+  recommendationMode.value = exercise.progressionPolicy?.recommendationMode || "legacy";
+  exerciseGoalInput.value = window.JYMLog.progressionPolicy.normalizeGoal(exercise.goal);
   exerciseTypeInput.value =
     exerciseStrategy;
 
@@ -1901,8 +1980,7 @@ function openExerciseEditor(
   exerciseRestInput.value =
     exercise.rest;
 
-  exerciseIncrementInput.value =
-    exercise.increment;
+  loadIncrement(exercise);
 
   window.JYMLog
     .exerciseCatalogUI
@@ -1930,8 +2008,7 @@ function openExerciseEditor(
 
 function openExerciseCreator() {
   if (
-    workout.state.started &&
-    !workout.state.completed
+    window.JYMLog.routines?.editorLocked
   ) {
     toast(
       "운동 진행 중에는 운동을 추가할 수 없습니다."
@@ -1952,6 +2029,8 @@ function openExerciseCreator() {
   exerciseNameInput.value =
     "";
 
+  recommendationMode.value = "legacy";
+  exerciseGoalInput.value = "unspecified";
   exerciseTypeInput.value =
     "rep-range";
 
@@ -1979,8 +2058,7 @@ function openExerciseCreator() {
   exerciseRestInput.value =
     90;
 
-  exerciseIncrementInput.value =
-    2.5;
+  loadIncrement();
 
   window.JYMLog
     .exerciseCatalogUI
@@ -2115,6 +2193,8 @@ async function saveExerciseEditor(
       };
 
   const exerciseInput = {
+    goal: exerciseGoalInput.value,
+    recommendationMode: recommendationMode.value,
     templateId:
       catalogDraft
         .templateId,
@@ -2171,8 +2251,10 @@ async function saveExerciseEditor(
         exerciseRestInput.value
       ),
 
-    increment:
-      exerciseIncrementInput.value
+    incrementKind: incrementKind.value,
+    availableWeights: weightList.value,
+    incrementUnit: exerciseIncrementInput.value,
+    increment: totalIncrement.value
   };
 
   saveExerciseEditorBtn.disabled =
@@ -2428,12 +2510,28 @@ function handleRoutinePointerDown(
 function refresh(
   routine =
     window.JYMLog.routines
-      ?.activeRoutine,
+      ?.editingRoutine,
 
   routines =
     window.JYMLog.routines
       ?.routines
 ) {
+  const api = window.JYMLog.routines;
+  const running = workout.state.started && !workout.state.completed;
+  const startButton = document.getElementById("startWorkoutBtn");
+  if (startButton) startButton.textContent = running ? "운동 이어하기" : "운동 시작하기";
+  const locked = !!api?.editorLocked;
+  routine = api?.editingRoutine || routine;
+  exercises = routine?.exercises || workout.exercises;
+  document.getElementById("workoutRoutineNotice").hidden = !running;
+  document.getElementById("workoutRoutineStatus").textContent = running
+    ? "진행 중 · " + workout.state.routineName + " — " + (locked
+      ? "수정하려면 복제하거나 다른 루틴을 선택하세요."
+      : "다른 루틴을 편집해도 현재 운동은 유지됩니다.")
+    : "";
+  for (const control of [routineNameInput, routineDescriptionInput, saveRoutineInfoBtn, addExerciseBtn]) {
+    if (control) control.disabled = locked;
+  }
   renderRoutineLibrary(
     routine,
     routines
@@ -2444,6 +2542,7 @@ function refresh(
   );
 
   renderRoutine();
+  if (locked) routineListElement?.querySelectorAll("button").forEach(button => button.disabled = true);
 }
 
 function initialize(options = {}) {
@@ -2534,12 +2633,21 @@ function initialize(options = {}) {
   }
 
   if (exerciseEditorForm) {
+    for (const field of [incrementKind, weightList, exerciseIncrementInput, exerciseWeightInput]) {
+      field.addEventListener("input", updateIncrementPreview);
+      field.addEventListener("change", updateIncrementPreview);
+      field.addEventListener("blur", updateIncrementPreview);
+      field.addEventListener("keydown", event => {
+        if (event.key === "Escape") updateIncrementPreview();
+      });
+    }
     exerciseEditorForm.addEventListener(
       "submit",
       saveExerciseEditor
     );
   }
 
+  recommendationMode.addEventListener("change", syncExerciseTypeFields);
   if (exerciseTypeInput) {
     exerciseTypeInput.addEventListener(
       "change",

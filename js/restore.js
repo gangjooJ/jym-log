@@ -17,12 +17,12 @@ import {
   buildUserBackup,
   getSelectedBackup,
   validateBackupData
-} from "./backup.js?v=v0300";
+} from "./backup.js?v=v040";
 
 import {
   initializeWorkoutSync,
   stopWorkoutSync
-} from "./sync.js?v=v0300";
+} from "./sync.js?v=v040";
 
 window.JYMLog =
   window.JYMLog || {};
@@ -415,6 +415,11 @@ async function restoreSelectedBackup() {
   const safetyBackup =
     await buildUserBackup();
 
+  const checkAccount = () => {
+    if (auth.currentUser?.uid !== user.uid || window.JYMLog.storage.activeUserId !== user.uid)
+      throw new Error("계정이 변경되었습니다. 원래 계정에서 복원 상태를 확인해 주세요.");
+  };
+  checkAccount();
   downloadJson(
     safetyBackup,
     createSafetyBackupFilename()
@@ -538,6 +543,7 @@ async function restoreSelectedBackup() {
      * 기존 로컬 상태가 복원 중 다시 업로드되는 것을
      * 막기 위해 동기화를 먼저 중지합니다.
      */
+    checkAccount();
     stopWorkoutSync();
 
     syncStopped =
@@ -729,7 +735,9 @@ async function restoreSelectedBackup() {
      * 단일 batch이므로 성공 시 전체 적용,
      * 실패 시 전체 취소됩니다.
      */
+    checkAccount();
     await batch.commit();
+    checkAccount();
 
     const storage =
       window.JYMLog.storage;
@@ -818,7 +826,7 @@ async function restoreSelectedBackup() {
      * batch 저장이 실패했다면 기존 동기화를
      * 다시 시작해 앱을 정상 상태로 복구합니다.
      */
-    if (syncStopped) {
+    if (syncStopped && auth.currentUser?.uid === userId) {
       try {
         await initializeWorkoutSync(
           userId
