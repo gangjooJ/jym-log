@@ -1586,11 +1586,14 @@
       )
         ? session.exercises.filter(
             (exercise) =>
-              Array.isArray(
-                exercise.sets
-              ) &&
-              exercise.sets.some(
-                (set) => set.done
+              exercise?.status === "skipped" ||
+              (
+                Array.isArray(
+                  exercise.sets
+                ) &&
+                exercise.sets.some(
+                  (set) => set.done
+                )
               )
           )
         : [];
@@ -1631,6 +1634,18 @@
                 (set) => set.done
               ).length;
 
+            const statusBadges = [];
+            if (exercise.status === "skipped") {
+              statusBadges.push(`<span class="session-badge is-skipped">건너뜀</span>`);
+            } else if (exercise.status === "partial-replaced") {
+              statusBadges.push(`<span class="session-badge is-replaced">부분 교체</span>`);
+            }
+            if (exercise.origin === "replaced") {
+              statusBadges.push(`<span class="session-badge is-replaced">대체</span>`);
+            } else if (exercise.origin === "added") {
+              statusBadges.push(`<span class="session-badge is-added">추가</span>`);
+            }
+
             return `
               <div class="card session-exercise-card">
                 <div class="session-exercise-head">
@@ -1641,6 +1656,8 @@
                         "운동"
                       )}
                     </h3>
+
+                    ${statusBadges.length > 0 ? `<div class="session-plan-badges" style="margin:4px 0">${statusBadges.join("")}</div>` : ""}
 
                     <p>
                       ${escapeHtml(
@@ -1653,7 +1670,7 @@
                   </div>
 
                   <span class="session-exercise-count">
-                    ${completedCount} / ${sets.length}세트
+                    ${exercise.status === "skipped" ? "건너뜀" : `${completedCount} / ${sets.length}세트`}
                   </span>
                 </div>
 

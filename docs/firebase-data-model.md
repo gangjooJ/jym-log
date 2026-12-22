@@ -559,10 +559,25 @@ workoutSessions/{sessionId}
   ```
 - **수명주기**: `saveCompletedWorkoutSession()` 직전 upsert → Firestore 저장 성공 및 계정 일치 확인 후 해당 `sessionId` 삭제(마지막 항목이면 키 삭제). 앱 재실행(`user-state-ready`), `online`, `visibilitychange`(복귀) 시 자동 재전송하며 실패 시 상단 재시도 배너로 수동 재시도를 제공한다.
 
-### `v0.4.1 dev.2~3 → v0.5.0` 확장 경계 (예정)
+### `v0.4.1 dev.2` — `sessionPlan` (오늘 운동 단일 기준 스냅샷)
 
-- **`v0.4.1 dev.2~3`**: `currentWorkout.state`에 `sessionPlan` (종목별 `entryId`, 세트별 `setId` 기반 스냅샷)을 추가해 원본 루틴과 오늘 수행 계획을 분리한다. 기존 `v1`의 `{exerciseIndex}-{setIndex}` 키는 자동 정규화해 하위 호환성을 유지한다.
-- **`v0.5.0`**: 세트 객체에 세트별 목표(`target: { weight, minReps, maxReps, rir }`)와 증량 연동 속성(`progression: { role, linkedTo, rule }`), 루틴·세션에 프로그램 메타데이터 슬롯(`programContext: { programId, weekIndex, dayIndex, blockType, deload }`)을 확장한다.
+- **최상위 호환**: `firestore.rules` 및 기존 백업/복원 호환을 위해 `currentWorkout`과 `workoutSessions`의 최상위 `schemaVersion`은 `1`을 유지한다.
+- **`currentWorkout.state.sessionPlan`** (`schemaVersion: 1`, 옵셔널):
+  - `sourceRoutineId`, `baseRoutineUpdatedAtMillis`, `baseRoutineFingerprint` (다른 기기 원본 수정 감지용)
+  - `modified` (오늘 변경 여부 — 종료 시 저장 정책 UI 표시 기준)
+  - `programContext` (`null`, 향후 `v0.5.0` 프로그램·주차·디로드 확장 슬롯)
+  - `entries[]`:
+    - `entryId`, `order`, `origin`(`planned` | `replaced` | `added`), `status`(`active` | `skipped` | `partial-replaced`), `originExerciseId`, `replacedFromEntryId`, `plannedTotalSets`
+    - `exercise`: 원본 루틴과 분리된 정규화 운동 스냅샷
+    - `sets[]`: `{ setId, order, weight, reps, kind, rir, done, target: { weight, minReps, maxReps, rir }, progression: null }`
+- **`workoutSessions/{sessionId}.exercises[]`** 확장 필드 (옵셔널): `entryId`, `origin`, `status`, `originExerciseId`, `replacedFromEntryId`, `sets[].setId`. `status === "skipped"` 항목은 `completedSets`·`totalVolume` 집계에서 제외한다.
+- **하위 호환**: `sessionPlan`이 없는 기존 `v0.4.0` / `dev.1` 데이터는 `ensureSessionPlan()`이 `workout.exercises`와 `state.sets["{exIdx}-{setIdx}"]`로부터 자동 정규화해 완료 세트를 보존한다. 변경 시마다 `state.sets`·`state.activeExercise`가 파생 동기화된다.
+- **원본 루틴 반영 규칙**: 기본값은 `오늘 운동에만 반영`. `기존 루틴에도 반영` 선택 시 `partial-replaced` 부모와 대체 자식을 1개 대체 종목(`plannedTotalSets` 복원, 완료 표시/당일 수행값 미복사)으로 정리하며, `skipped` 항목은 자동 삭제하지 않고 유지한다. 원본 수정 시각/핑거프린트가 다르면 `routine/conflict`로 덮어쓰기를 차단한다.
+
+### `v0.4.1 dev.3 → v0.5.0` 확장 경계 (예정)
+
+- **`v0.4.1 dev.3`**: `entry.sets[]`(`setId` 기반)에서 세트 추가·삭제·순서 변경을 구현한다.
+- **`v0.5.0`**: 세트 객체의 `target`·`progression`과 `sessionPlan.programContext` 슬롯을 채워 세트별 독립 증량·메인/백오프 연동·다주간 프로그램을 지원한다.
 
 ---
 

@@ -161,6 +161,152 @@
       "retrySaveSessionBtn"
     );
 
+  const pendingRoutineUpdateBanner =
+    document.getElementById(
+      "pendingRoutineUpdateBanner"
+    );
+
+  const pendingRoutineUpdateMessage =
+    document.getElementById(
+      "pendingRoutineUpdateMessage"
+    );
+
+  const retryRoutineUpdateBtn =
+    document.getElementById(
+      "retryRoutineUpdateBtn"
+    );
+
+  const dismissRoutineUpdateBtn =
+    document.getElementById(
+      "dismissRoutineUpdateBtn"
+    );
+
+  const openSessionPlanBtn =
+    document.getElementById(
+      "openSessionPlanBtn"
+    );
+
+  const openSessionPlanFromEmptyBtn =
+    document.getElementById(
+      "openSessionPlanFromEmptyBtn"
+    );
+
+  const workoutPlanStatus =
+    document.getElementById(
+      "workoutPlanStatus"
+    );
+
+  const workoutAllSkippedEmpty =
+    document.getElementById(
+      "workoutAllSkippedEmpty"
+    );
+
+  const workoutTargetBox =
+    document.getElementById(
+      "workoutTargetBox"
+    );
+
+  const workoutPreviousBox =
+    document.getElementById(
+      "workoutPreviousBox"
+    );
+
+  const workoutSetSectionTitle =
+    document.getElementById(
+      "workoutSetSectionTitle"
+    );
+
+  const workoutSetOptionsHead =
+    document.getElementById(
+      "workoutSetOptionsHead"
+    );
+
+  const routineApplyPolicyBox =
+    document.getElementById(
+      "routineApplyPolicyBox"
+    );
+
+  const routineUpdatePreviewArea =
+    document.getElementById(
+      "routineUpdatePreviewArea"
+    );
+
+  const routineUpdatePreviewList =
+    document.getElementById(
+      "routineUpdatePreviewList"
+    );
+
+  const sessionPlanModal =
+    document.getElementById(
+      "sessionPlanModal"
+    );
+
+  const sessionPlanList =
+    document.getElementById(
+      "sessionPlanList"
+    );
+
+  const sessionExercisePickerModal =
+    document.getElementById(
+      "sessionExercisePickerModal"
+    );
+
+  const sessionExercisePickerTitle =
+    document.getElementById(
+      "sessionExercisePickerTitle"
+    );
+
+  const sessionPickerSearchInput =
+    document.getElementById(
+      "sessionPickerSearchInput"
+    );
+
+  const sessionPickerEquipmentFilter =
+    document.getElementById(
+      "sessionPickerEquipmentFilter"
+    );
+
+  const sessionPickerResults =
+    document.getElementById(
+      "sessionPickerResults"
+    );
+
+  const sessionPickerNameInput =
+    document.getElementById(
+      "sessionPickerNameInput"
+    );
+
+  const sessionPickerEquipmentSelect =
+    document.getElementById(
+      "sessionPickerEquipmentSelect"
+    );
+
+  const sessionPickerHistoryNotice =
+    document.getElementById(
+      "sessionPickerHistoryNotice"
+    );
+
+  const sessionPickerWeightInput =
+    document.getElementById(
+      "sessionPickerWeightInput"
+    );
+
+  const sessionPickerSetsInput =
+    document.getElementById(
+      "sessionPickerSetsInput"
+    );
+
+  const sessionPickerRepsInput =
+    document.getElementById(
+      "sessionPickerRepsInput"
+    );
+
+  let pendingRoutineUpdatePayload = null;
+  let pickerContext = null;
+  let pickerSelectedTemplate = null;
+  let pickerHistoryLookupSeq = 0;
+  let pickerResolvedDefaults = null;
+
   const progressionRecommendation =
     document.getElementById(
       "progressionRecommendation"
@@ -313,6 +459,30 @@
     }
   }
 
+  function setWorkoutContentVisible(visible) {
+    if (workoutAllSkippedEmpty) {
+      workoutAllSkippedEmpty.hidden = visible;
+    }
+    if (workoutTargetBox) {
+      workoutTargetBox.hidden = !visible;
+    }
+    if (workoutPreviousBox) {
+      workoutPreviousBox.hidden = !visible;
+    }
+    if (workoutSetSectionTitle) {
+      workoutSetSectionTitle.hidden = !visible;
+    }
+    if (workoutSetOptionsHead) {
+      workoutSetOptionsHead.hidden = !visible;
+    }
+    if (setList) {
+      setList.hidden = !visible;
+    }
+    if (!visible) {
+      document.getElementById("setOptionsHelp")?.classList.add("hidden");
+    }
+  }
+
   function renderWorkout() {
     syncState();
 
@@ -320,11 +490,47 @@
       return;
     }
 
-    const exerciseIndex =
-      Number(state.activeExercise) || 0;
+    const planEntries = workout.getSessionEntries?.() || [];
+    const usingPlan = planEntries.length > 0;
+    const activeEntries = usingPlan
+      ? planEntries.filter((entry) => entry.status === "active")
+      : [];
 
-    const exercise =
-      exercises[exerciseIndex];
+    if (workoutPlanStatus) {
+      const skippedCount = planEntries.filter((e) => e.status === "skipped").length;
+      const modified = Boolean(workout.getSessionPlan?.()?.modified);
+      workoutPlanStatus.textContent = modified
+        ? `오늘 변경됨${skippedCount > 0 ? ` · 건너뜀 ${skippedCount}개` : ""}`
+        : "오늘 운동 구성";
+    }
+
+    if (usingPlan && activeEntries.length === 0) {
+      setWorkoutContentVisible(false);
+      workoutStep.textContent = `운동 0 / ${planEntries.length}`;
+      workoutTitle.textContent = "모든 운동 건너뜀";
+      workoutProgress.style.width = "0%";
+      prevExerciseBtn.disabled = true;
+      nextExerciseBtn.disabled = true;
+      nextExerciseBtn.textContent = "다음 운동";
+      const guideButton = document.getElementById("workoutGuide");
+      if (guideButton) guideButton.hidden = true;
+      setList.innerHTML = "";
+      return;
+    }
+
+    setWorkoutContentVisible(true);
+    nextExerciseBtn.disabled = false;
+
+    const activeEntry = usingPlan ? workout.getActiveEntry?.() : null;
+    const exerciseIndex = usingPlan
+      ? (activeEntry
+          ? planEntries.findIndex((e) => e.entryId === activeEntry.entryId)
+          : Math.max(0, planEntries.findIndex((e) => e.status === "active")))
+      : (Number(state.activeExercise) || 0);
+
+    const exercise = usingPlan
+      ? planEntries[exerciseIndex]?.exercise
+      : exercises[exerciseIndex];
 
     if (!exercise) {
       console.warn(
@@ -333,8 +539,14 @@
       return;
     }
 
+    const totalCount = usingPlan ? activeEntries.length : exercises.length;
+    const activePos = usingPlan
+      ? activeEntries.findIndex((e) => e.entryId === planEntries[exerciseIndex]?.entryId)
+      : exerciseIndex;
+    const displayPos = activePos >= 0 ? activePos : 0;
+
     workoutStep.textContent =
-      `운동 ${exerciseIndex + 1} / ${exercises.length}`;
+      `운동 ${displayPos + 1} / ${totalCount}`;
 
     const goal = policy.normalizeGoal(exercise.goal);
     document.getElementById("workoutGoal").textContent =
@@ -357,10 +569,14 @@
     }
 
     workoutProgress.style.width =
-      `${((exerciseIndex + 1) / exercises.length) * 100}%`;
+      `${((displayPos + 1) / Math.max(1, totalCount)) * 100}%`;
+
+    const setCount = usingPlan
+      ? (planEntries[exerciseIndex]?.sets?.length || exercise.sets)
+      : exercise.sets;
 
     targetText.textContent =
-      `${exercise.weight}kg · ${exercise.sets} × ${
+      `${exercise.weight}kg · ${setCount} × ${
         exercise.min === exercise.max
           ? exercise.min
           : `${exercise.min}–${exercise.max}`
@@ -373,14 +589,13 @@
       targetText.textContent = exercise.weight + "kg · " + exercise.setTargets.join(" / ") + "회";
     }
     previousText.textContent =
-      exercise.previous;
+      exercise.previous || "이전 기록 없음";
 
     prevExerciseBtn.disabled =
-      exerciseIndex === 0;
+      displayPos === 0;
 
     nextExerciseBtn.textContent =
-      exerciseIndex ===
-        exercises.length - 1
+      displayPos === totalCount - 1
         ? "처음으로"
         : "다음 운동";
 
@@ -388,7 +603,7 @@
 
     for (
       let setIndex = 0;
-      setIndex < exercise.sets;
+      setIndex < setCount;
       setIndex += 1
     ) {
       const set =
@@ -2054,11 +2269,14 @@
     }
 
     try {
+      const recommendationExercises =
+        typeof workout.getActiveWorkoutExercises === "function"
+          ? workout.getActiveWorkoutExercises()
+          : [...exercises];
       const recommendations =
         await engine
           .loadRecommendations({
-            exercises:
-              [...exercises],
+            exercises: recommendationExercises,
             state
           });
 
@@ -2252,6 +2470,62 @@
     }
   }
 
+  function updatePendingRoutineUpdateBanner() {
+    if (!pendingRoutineUpdateBanner) {
+      return;
+    }
+    if (!pendingRoutineUpdatePayload) {
+      pendingRoutineUpdateBanner.hidden = true;
+      return;
+    }
+    pendingRoutineUpdateBanner.hidden = false;
+    if (pendingRoutineUpdateMessage) {
+      pendingRoutineUpdateMessage.textContent =
+        pendingRoutineUpdatePayload.message ||
+        "기존 루틴 반영을 완료하지 못했습니다. 완료 기록은 안전하게 저장되었습니다.";
+    }
+  }
+
+  async function tryApplyRoutineUpdate(payload) {
+    const routinesApi = window.JYMLog.routines;
+    if (!routinesApi?.applySessionPlanToRoutine) {
+      throw new Error("루틴 반영 기능을 불러오지 못했습니다.");
+    }
+    await routinesApi.applySessionPlanToRoutine(payload);
+    pendingRoutineUpdatePayload = null;
+    updatePendingRoutineUpdateBanner();
+  }
+
+  async function handleRetryRoutineUpdate() {
+    if (!pendingRoutineUpdatePayload) {
+      return;
+    }
+    if (retryRoutineUpdateBtn) {
+      retryRoutineUpdateBtn.disabled = true;
+      retryRoutineUpdateBtn.textContent = "반영 중...";
+    }
+    try {
+      await tryApplyRoutineUpdate(pendingRoutineUpdatePayload);
+      showToast("기존 루틴에도 변경 사항을 반영했습니다.");
+    } catch (error) {
+      const message =
+        error?.code === "routine/conflict"
+          ? "다른 기기에서 원본 루틴이 변경되어 자동 덮어쓰기를 중단했습니다. 루틴 관리에서 확인해 주세요."
+          : (error?.message || "기존 루틴 반영에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+      pendingRoutineUpdatePayload = {
+        ...pendingRoutineUpdatePayload,
+        message
+      };
+      updatePendingRoutineUpdateBanner();
+      showToast(message);
+    } finally {
+      if (retryRoutineUpdateBtn) {
+        retryRoutineUpdateBtn.disabled = false;
+        retryRoutineUpdateBtn.textContent = "루틴 반영 다시 시도";
+      }
+    }
+  }
+
   async function confirmWorkoutFinish() {
     if (finishInProgress) {
       return;
@@ -2272,11 +2546,28 @@
       return;
     }
 
+    const selectedPolicy =
+      document.querySelector('input[name="routineApplyPolicy"]:checked')?.value ||
+      "today-only";
+    const plan = workout.getSessionPlan?.();
+    const shouldUpdateRoutine =
+      selectedPolicy === "update-routine" &&
+      Boolean(plan?.modified);
+    const routineUpdatePreview = shouldUpdateRoutine
+      ? workout.buildRoutineUpdatePreview?.(
+          window.JYMLog.routines?.routines?.find(
+            (item) => item.id === (plan?.sourceRoutineId || state.routineId)
+          ) || window.JYMLog.routines?.activeRoutine
+        )
+      : null;
+
     setFinishBusy(true);
 
     closeFatigueModal({
       restoreFocus: false
     });
+
+    let sessionSaved = false;
 
     try {
       syncState();
@@ -2318,6 +2609,7 @@
           state
         );
 
+      sessionSaved = true;
       updatePendingSessionBanner();
 
       /*
@@ -2325,10 +2617,6 @@
        * 추천 적용 버튼을 안전하게 활성화할 수 있습니다.
        */
       await renderProgressionRecommendations();
-
-      showToast(
-        "완료한 운동 기록이 저장되었습니다."
-      );
     } catch (error) {
       console.error(
         "[JYM Log] 완료 운동 세션 저장 실패",
@@ -2342,6 +2630,35 @@
       );
     } finally {
       setFinishBusy(false);
+    }
+
+    if (shouldUpdateRoutine && routineUpdatePreview?.nextExercises?.length > 0) {
+      const routinePayload = {
+        routineId: plan.sourceRoutineId || state.routineId,
+        baseUpdatedAtMillis: plan.baseRoutineUpdatedAtMillis || 0,
+        baseFingerprint: plan.baseRoutineFingerprint || null,
+        nextExercises: routineUpdatePreview.nextExercises,
+        message: ""
+      };
+      try {
+        await tryApplyRoutineUpdate(routinePayload);
+        if (sessionSaved) {
+          showToast("완료 기록과 기존 루틴을 모두 저장했습니다.");
+        }
+      } catch (error) {
+        const message =
+          error?.code === "routine/conflict"
+            ? "다른 기기에서 원본 루틴이 변경되어 자동 덮어쓰기를 중단했습니다. 완료 기록은 유지됩니다."
+            : (error?.message || "기존 루틴 반영에 실패했습니다. 완료 기록은 유지되며 루틴만 다시 시도할 수 있습니다.");
+        pendingRoutineUpdatePayload = {
+          ...routinePayload,
+          message
+        };
+        updatePendingRoutineUpdateBanner();
+        showToast(message);
+      }
+    } else if (sessionSaved) {
+      showToast("완료한 운동 기록이 저장되었습니다.");
     }
   }
 
@@ -2389,8 +2706,11 @@
         actionButton.dataset.set
       );
 
+    const planEntries = workout.getSessionEntries?.() || [];
     const exercise =
-      exercises[exerciseIndex];
+      planEntries.length > 0
+        ? planEntries[exerciseIndex]?.exercise
+        : exercises[exerciseIndex];
 
     if (
       !exercise ||
@@ -2596,6 +2916,31 @@
   function moveExercise(direction) {
     syncState();
 
+    const planEntries = workout.getSessionEntries?.() || [];
+    if (planEntries.length > 0) {
+      const activeEntries = planEntries.filter((entry) => entry.status === "active");
+      if (activeEntries.length === 0) {
+        renderWorkout();
+        return;
+      }
+      const currentEntry = workout.getActiveEntry?.();
+      const currentPos = currentEntry
+        ? activeEntries.findIndex((entry) => entry.entryId === currentEntry.entryId)
+        : 0;
+      let nextPos = currentPos + direction;
+      if (direction > 0) {
+        nextPos = nextPos % activeEntries.length;
+      }
+      if (nextPos < 0 || nextPos >= activeEntries.length) {
+        return;
+      }
+      workout.setActiveEntryById(activeEntries[nextPos].entryId);
+      syncState();
+      renderWorkout();
+      window.scrollTo(0, 0);
+      return;
+    }
+
     if (
       exercises.length === 0
     ) {
@@ -2790,10 +3135,65 @@
     return openFatigueModal();
   }
 
+  function renderRoutineUpdatePreview() {
+    if (!routineUpdatePreviewArea || !routineUpdatePreviewList) {
+      return;
+    }
+    const selected =
+      document.querySelector('input[name="routineApplyPolicy"]:checked')?.value ||
+      "today-only";
+    if (selected !== "update-routine") {
+      routineUpdatePreviewArea.hidden = true;
+      routineUpdatePreviewList.innerHTML = "";
+      return;
+    }
+
+    const plan = workout.getSessionPlan?.();
+    const originalRoutine =
+      window.JYMLog.routines?.routines?.find(
+        (item) => item.id === (plan?.sourceRoutineId || state.routineId)
+      ) || window.JYMLog.routines?.activeRoutine;
+    const preview = workout.buildRoutineUpdatePreview?.(originalRoutine);
+    routineUpdatePreviewArea.hidden = false;
+
+    if (!preview || preview.changes.length === 0) {
+      routineUpdatePreviewList.innerHTML = "<li>순서 또는 구성 변경 사항을 원본 루틴에 반영합니다.</li>";
+      return;
+    }
+
+    routineUpdatePreviewList.innerHTML = preview.changes
+      .map((change) => {
+        if (change.type === "partial-replace" || change.type === "replace") {
+          return `<li>${escapeRecommendationHtml(change.before)} → <strong>${escapeRecommendationHtml(change.after)}</strong></li>`;
+        }
+        if (change.type === "add") {
+          return `<li><strong>${escapeRecommendationHtml(change.after)}</strong></li>`;
+        }
+        if (change.type === "skipped-kept") {
+          return `<li>${escapeRecommendationHtml(change.before)}: ${escapeRecommendationHtml(change.after)}</li>`;
+        }
+        return `<li>순서 변경: ${escapeRecommendationHtml(change.after)}</li>`;
+      })
+      .join("");
+  }
+
   function openFatigueModal() {
     const reason = document.getElementById("workoutStopReason");
     if (reason) reason.value = state.stopReason || "";
     syncFatigueButtons(state.fatigue);
+
+    const plan = workout.getSessionPlan?.();
+    if (routineApplyPolicyBox) {
+      const showPolicy = Boolean(plan?.modified);
+      routineApplyPolicyBox.hidden = !showPolicy;
+      const defaultRadio = document.querySelector(
+        'input[name="routineApplyPolicy"][value="today-only"]'
+      );
+      if (defaultRadio) {
+        defaultRadio.checked = true;
+      }
+      renderRoutineUpdatePreview();
+    }
 
     if (fatigueCompletionSummary) {
       const completed =
@@ -3215,6 +3615,496 @@
         void handleRetryPendingSessions();
       }
     );
+
+    retryRoutineUpdateBtn?.addEventListener(
+      "click",
+      () => {
+        void handleRetryRoutineUpdate();
+      }
+    );
+
+    dismissRoutineUpdateBtn?.addEventListener(
+      "click",
+      () => {
+        pendingRoutineUpdatePayload = null;
+        updatePendingRoutineUpdateBanner();
+      }
+    );
+
+    document
+      .querySelectorAll('input[name="routineApplyPolicy"]')
+      .forEach((radio) => {
+        radio.addEventListener("change", renderRoutineUpdatePreview);
+      });
+
+    function getEquipmentLabel(id) {
+      const catalog = window.JYMLog.exerciseCatalog;
+      const found = catalog?.equipmentOptions?.find((item) => item.id === id);
+      return found?.label || id || "기타";
+    }
+
+    function populatePickerEquipmentSelects() {
+      const catalog = window.JYMLog.exerciseCatalog;
+      const equipmentList = catalog?.equipmentOptions || [
+        { id: "barbell", label: "바벨" },
+        { id: "dumbbell", label: "덤벨" },
+        { id: "cable", label: "케이블" },
+        { id: "machine", label: "머신" },
+        { id: "bodyweight", label: "맨몸" },
+        { id: "other", label: "기타" }
+      ];
+
+      if (sessionPickerEquipmentFilter && sessionPickerEquipmentFilter.options.length === 0) {
+        sessionPickerEquipmentFilter.innerHTML = [
+          `<option value="all">전체 장비</option>`,
+          ...equipmentList.map(
+            (eq) => `<option value="${escapeRecommendationHtml(eq.id)}">${escapeRecommendationHtml(eq.label)}</option>`
+          )
+        ].join("");
+      }
+
+      if (sessionPickerEquipmentSelect && sessionPickerEquipmentSelect.options.length === 0) {
+        sessionPickerEquipmentSelect.innerHTML = equipmentList
+          .map(
+            (eq) => `<option value="${escapeRecommendationHtml(eq.id)}">${escapeRecommendationHtml(eq.label)}</option>`
+          )
+          .join("");
+      }
+    }
+
+    function renderSessionPlanList() {
+      if (!sessionPlanList) {
+        return;
+      }
+      workout.ensureSessionPlan?.();
+      const entries = workout.getSessionEntries?.() || [];
+      const activeId = workout.state.activeEntryId;
+
+      sessionPlanList.innerHTML = entries
+        .map((entry, idx) => {
+          const ex = entry.exercise || {};
+          const doneCount = (entry.sets || []).filter((s) => Boolean(s?.done)).length;
+          const badges = [];
+          if (entry.origin === "replaced") {
+            badges.push(`<span class="session-badge is-replaced">대체</span>`);
+          } else if (entry.origin === "added") {
+            badges.push(`<span class="session-badge is-added">추가</span>`);
+          }
+          if (entry.status === "skipped") {
+            badges.push(`<span class="session-badge is-skipped">건너뜀</span>`);
+          } else if (entry.status === "partial-replaced") {
+            badges.push(`<span class="session-badge is-replaced">부분 교체(보존)</span>`);
+          }
+          if (entry.entryId === activeId && entry.status === "active") {
+            badges.push(`<span class="session-badge">현재</span>`);
+          }
+
+          const isPartial = entry.status === "partial-replaced";
+          const isSkipped = entry.status === "skipped";
+          const isAdded = entry.origin === "added";
+
+          return `
+            <div class="session-plan-item ${entry.entryId === activeId ? "is-active" : ""} ${isSkipped ? "is-skipped" : ""}" data-entry-id="${escapeRecommendationHtml(entry.entryId)}">
+              <div class="session-plan-item-head">
+                <div>
+                  <p class="session-plan-item-title">${escapeRecommendationHtml(ex.name || "운동")}</p>
+                  <p class="session-plan-item-meta">${escapeRecommendationHtml(getEquipmentLabel(ex.equipment))} · ${ex.weight ?? 0}kg · ${doneCount}/${(entry.sets || []).length}세트</p>
+                </div>
+                <div class="session-plan-badges">${badges.join("")}</div>
+              </div>
+              <div class="session-plan-actions">
+                <button type="button" class="ghost-btn" data-plan-action="up" data-entry-id="${escapeRecommendationHtml(entry.entryId)}" ${idx === 0 ? "disabled" : ""} aria-label="위로 이동">▲</button>
+                <button type="button" class="ghost-btn" data-plan-action="down" data-entry-id="${escapeRecommendationHtml(entry.entryId)}" ${idx === entries.length - 1 ? "disabled" : ""} aria-label="아래로 이동">▼</button>
+                ${!isPartial && !isSkipped ? `<button type="button" class="secondary-btn" data-plan-action="focus" data-entry-id="${escapeRecommendationHtml(entry.entryId)}">이동</button>` : ""}
+                ${!isPartial ? `<button type="button" class="secondary-btn" data-plan-action="replace" data-entry-id="${escapeRecommendationHtml(entry.entryId)}">교체</button>` : ""}
+                ${!isPartial ? `<button type="button" class="ghost-btn" data-plan-action="skip" data-entry-id="${escapeRecommendationHtml(entry.entryId)}">${isSkipped ? "복원" : "건너뛰기"}</button>` : ""}
+                ${isAdded ? `<button type="button" class="ghost-btn routine-delete-btn" data-plan-action="remove" data-entry-id="${escapeRecommendationHtml(entry.entryId)}">삭제</button>` : ""}
+              </div>
+            </div>`;
+        })
+        .join("");
+    }
+
+    function openSessionPlanModal() {
+      syncState();
+      if (!state.started || state.completed) {
+        return showToast("진행 중인 운동이 없습니다.");
+      }
+      workout.ensureSessionPlan?.();
+      renderSessionPlanList();
+      layerManager?.open("session-plan");
+    }
+
+    async function lookupExerciseEquipmentDefaults({ templateId, name, equipment }) {
+      const normalizedTargetName = normalizeExerciseName(name);
+      const targetEquip = String(equipment || "other");
+      const matchesTarget = (ex) => {
+        if (!ex) return false;
+        const equip = String(ex.equipment || "other");
+        if (equip !== targetEquip) return false;
+        if (templateId && ex.templateId && String(ex.templateId) === String(templateId)) {
+          return true;
+        }
+        return normalizeExerciseName(ex.name) === normalizedTargetName;
+      };
+
+      // 1) 사용자의 다른 루틴에서 동일 종목+장비 증량 설정 탐색
+      let routineMatch = null;
+      const allRoutines = window.JYMLog.routines?.routines || [];
+      for (const r of allRoutines) {
+        const hit = (r.exercises || []).find(matchesTarget);
+        if (hit) {
+          routineMatch = hit;
+          break;
+        }
+      }
+
+      // 2) 최근 완료 세션에서 동일 종목+장비 수행 기록 탐색
+      let sessionMatch = null;
+      try {
+        const recent = await window.JYMLog.history?.loadRecentWorkoutSessions?.(30);
+        if (Array.isArray(recent)) {
+          for (const s of recent) {
+            const hit = (s.exercises || []).find(
+              (ex) =>
+                ex.status !== "skipped" &&
+                matchesTarget(ex) &&
+                Array.isArray(ex.sets) &&
+                ex.sets.some((st) => st.done)
+            );
+            if (hit) {
+              sessionMatch = hit;
+              break;
+            }
+          }
+        }
+      } catch {
+        // 오프라인/미연결 환경에서는 루틴 정보만 사용
+      }
+
+      if (!routineMatch && !sessionMatch) {
+        return { found: false };
+      }
+
+      const doneSets = sessionMatch
+        ? sessionMatch.sets.filter((st) => st.done)
+        : [];
+      const lastWeight =
+        doneSets.length > 0
+          ? Number(doneSets[0].weight) || 0
+          : Number(routineMatch?.weight) || 0;
+      const lastRepsText =
+        doneSets.length > 0
+          ? `${lastWeight}kg · ${doneSets.map((st) => st.reps).join(" / ")}`
+          : (routineMatch?.previous || `${lastWeight}kg`);
+
+      return {
+        found: true,
+        weight: lastWeight,
+        sets: Number(routineMatch?.sets ?? (doneSets.length || 3)) || 3,
+        min: Number(routineMatch?.min ?? sessionMatch?.target?.minReps ?? 8) || 8,
+        max: Number(routineMatch?.max ?? sessionMatch?.target?.maxReps ?? 12) || 12,
+        rest: Number(routineMatch?.rest ?? 90) || 90,
+        increment: Number(routineMatch?.increment ?? sessionMatch?.progressionSnapshot?.increment ?? 2.5) || 2.5,
+        incrementKind: routineMatch?.incrementKind ?? sessionMatch?.progressionSnapshot?.incrementKind ?? "direct",
+        availableWeights: routineMatch?.availableWeights ?? sessionMatch?.progressionSnapshot?.availableWeights ?? null,
+        goal: routineMatch?.goal ?? sessionMatch?.goal ?? "unspecified",
+        type: routineMatch?.type ?? sessionMatch?.type ?? "반복 범위형",
+        previous: lastRepsText,
+        progressionPolicy: routineMatch?.progressionPolicy ?? null,
+        progressionState: routineMatch?.progressionState ?? null,
+        sourceLabel: sessionMatch ? "최근 완료 기록" : "기존 루틴 설정"
+      };
+    }
+
+    async function refreshPickerHistoryNotice() {
+      const seq = ++pickerHistoryLookupSeq;
+      if (!sessionPickerHistoryNotice) {
+        return;
+      }
+      const name = String(sessionPickerNameInput?.value || "").trim();
+      const equipment = String(sessionPickerEquipmentSelect?.value || "other");
+      if (!name) {
+        sessionPickerHistoryNotice.hidden = true;
+        pickerResolvedDefaults = null;
+        return;
+      }
+      sessionPickerHistoryNotice.hidden = false;
+      sessionPickerHistoryNotice.classList.remove("is-warning");
+      sessionPickerHistoryNotice.textContent = "선택한 장비의 이전 기록과 증량 설정을 확인하는 중...";
+
+      const defaults = await lookupExerciseEquipmentDefaults({
+        templateId: pickerSelectedTemplate?.id || "",
+        name,
+        equipment
+      });
+      if (seq !== pickerHistoryLookupSeq) {
+        return;
+      }
+
+      pickerResolvedDefaults = defaults;
+      if (defaults.found) {
+        sessionPickerHistoryNotice.classList.remove("is-warning");
+        sessionPickerHistoryNotice.textContent =
+          `${defaults.sourceLabel}을 불러왔습니다: ${defaults.previous} (증량 단위 ${defaults.increment}kg)`;
+        if (sessionPickerWeightInput) sessionPickerWeightInput.value = String(defaults.weight);
+        if (sessionPickerSetsInput) sessionPickerSetsInput.value = String(
+          pickerContext?.defaultSets ?? defaults.sets
+        );
+        if (sessionPickerRepsInput) sessionPickerRepsInput.value = String(defaults.min);
+      } else {
+        sessionPickerHistoryNotice.classList.add("is-warning");
+        sessionPickerHistoryNotice.textContent =
+          "이 장비의 이전 기록이 없습니다. 사용할 중량을 직접 입력해 주세요.";
+        if (sessionPickerWeightInput) sessionPickerWeightInput.value = "0";
+      }
+    }
+
+    function renderSessionPickerResults() {
+      if (!sessionPickerResults) {
+        return;
+      }
+      const catalog = window.JYMLog.exerciseCatalog;
+      const query = String(sessionPickerSearchInput?.value || "").trim();
+      const eqFilter = String(sessionPickerEquipmentFilter?.value || "all");
+      const items = catalog?.searchTemplates
+        ? catalog.searchTemplates({
+            query,
+            equipment: eqFilter === "all" ? "" : eqFilter,
+            limit: 20
+          })
+        : [];
+
+      if (items.length === 0) {
+        sessionPickerResults.innerHTML =
+          `<p style="font-size:12px;color:var(--muted);margin:4px 0">검색 결과가 없습니다. 아래 입력창에서 직접 입력할 수 있습니다.</p>`;
+        return;
+      }
+
+      sessionPickerResults.innerHTML = items
+        .map(
+          (item) => `
+            <button type="button" class="session-picker-result-btn ${pickerSelectedTemplate?.id === item.id ? "is-selected" : ""}" data-picker-template-id="${escapeRecommendationHtml(item.id)}">
+              <span>${escapeRecommendationHtml(item.name)}</span>
+              <small style="color:var(--muted)">${escapeRecommendationHtml(getEquipmentLabel(item.equipment))}</small>
+            </button>`
+        )
+        .join("");
+    }
+
+    function openSessionExercisePicker(context) {
+      populatePickerEquipmentSelects();
+      pickerContext = context;
+      pickerSelectedTemplate = null;
+      pickerResolvedDefaults = null;
+      if (sessionExercisePickerTitle) {
+        sessionExercisePickerTitle.textContent =
+          context.mode === "replace" ? "종목 교체" : "오늘 운동 추가";
+      }
+      if (sessionPickerSearchInput) sessionPickerSearchInput.value = "";
+      if (sessionPickerEquipmentFilter) sessionPickerEquipmentFilter.value = "all";
+      if (sessionPickerNameInput) sessionPickerNameInput.value = "";
+      if (sessionPickerEquipmentSelect) {
+        sessionPickerEquipmentSelect.value =
+          context.mode === "replace" ? "dumbbell" : "barbell";
+      }
+      if (sessionPickerWeightInput) sessionPickerWeightInput.value = "0";
+      if (sessionPickerSetsInput) {
+        sessionPickerSetsInput.value = String(context.defaultSets ?? 3);
+      }
+      if (sessionPickerRepsInput) sessionPickerRepsInput.value = "10";
+      if (sessionPickerHistoryNotice) {
+        sessionPickerHistoryNotice.hidden = true;
+      }
+      renderSessionPickerResults();
+      if (layerManager?.isOpen("session-plan")) {
+        layerManager.close("session-plan", { restoreFocus: false });
+      }
+      layerManager?.open("session-exercise-picker");
+    }
+
+    function returnToSessionPlanModal() {
+      layerManager?.close("session-exercise-picker", { restoreFocus: false });
+      renderSessionPlanList();
+      layerManager?.open("session-plan");
+    }
+
+    layerManager?.register({
+      id: "session-plan",
+      element: sessionPlanModal,
+      showClass: "show",
+      initialFocus: "#closeSessionPlanBtn",
+      closeOnBackdrop: true,
+      onRequestClose: () => layerManager?.close("session-plan")
+    });
+
+    layerManager?.register({
+      id: "session-exercise-picker",
+      element: sessionExercisePickerModal,
+      showClass: "show",
+      initialFocus: "#sessionPickerSearchInput",
+      closeOnBackdrop: true,
+      onRequestClose: returnToSessionPlanModal
+    });
+
+    openSessionPlanBtn?.addEventListener("click", openSessionPlanModal);
+    openSessionPlanFromEmptyBtn?.addEventListener("click", openSessionPlanModal);
+    document.getElementById("closeSessionPlanBtn")?.addEventListener("click", () => {
+      layerManager?.close("session-plan");
+    });
+    document.getElementById("addSessionExerciseBtn")?.addEventListener("click", () => {
+      openSessionExercisePicker({ mode: "add", entryId: null, defaultSets: 3 });
+    });
+    document.getElementById("cancelSessionPickerBtn")?.addEventListener("click", returnToSessionPlanModal);
+
+    sessionPlanList?.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-plan-action]");
+      if (!btn) return;
+      const action = btn.dataset.planAction;
+      const entryId = btn.dataset.entryId;
+      if (!entryId) return;
+
+      try {
+        if (action === "up") {
+          workout.moveSessionEntry(entryId, -1);
+          renderSessionPlanList();
+          renderWorkout();
+        } else if (action === "down") {
+          workout.moveSessionEntry(entryId, 1);
+          renderSessionPlanList();
+          renderWorkout();
+        } else if (action === "focus") {
+          workout.setActiveEntryById(entryId);
+          layerManager?.close("session-plan");
+          renderWorkout();
+        } else if (action === "skip") {
+          let result = workout.toggleSkipSessionEntry(entryId);
+          if (result.needsConfirm) {
+            if (!window.confirm(`완료한 ${result.completedCount}세트가 있습니다. 이 종목을 건너뛸까요? (완료 세트는 집계에서 제외됩니다.)`)) {
+              return;
+            }
+            result = workout.toggleSkipSessionEntry(entryId, { force: true });
+          }
+          renderSessionPlanList();
+          renderWorkout();
+          showToast(result.status === "skipped" ? "종목을 건너뛰었습니다." : "종목을 복원했습니다.");
+        } else if (action === "remove") {
+          let result = workout.removeSessionEntry(entryId);
+          if (result.needsConfirm) {
+            if (!window.confirm(`완료한 ${result.completedCount}세트가 있는 추가 종목을 삭제할까요?`)) {
+              return;
+            }
+            result = workout.removeSessionEntry(entryId, { force: true });
+          }
+          renderSessionPlanList();
+          renderWorkout();
+          showToast("추가한 운동을 삭제했습니다.");
+        } else if (action === "replace") {
+          const entry = (workout.getSessionEntries?.() || []).find((item) => item.entryId === entryId);
+          const doneCount = (entry?.sets || []).filter((s) => Boolean(s?.done)).length;
+          const remainingSets = Math.max(
+            1,
+            Number(entry?.plannedTotalSets || entry?.exercise?.sets || 3) - doneCount
+          );
+          openSessionExercisePicker({
+            mode: "replace",
+            entryId,
+            defaultSets: remainingSets
+          });
+        }
+      } catch (error) {
+        showToast(error?.message || "구성 변경 중 오류가 발생했습니다.");
+      }
+    });
+
+    sessionPickerSearchInput?.addEventListener("input", renderSessionPickerResults);
+    sessionPickerEquipmentFilter?.addEventListener("change", renderSessionPickerResults);
+    sessionPickerResults?.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-picker-template-id]");
+      if (!btn) return;
+      const templateId = btn.dataset.pickerTemplateId;
+      const template = window.JYMLog.exerciseCatalog?.getTemplateById?.(templateId);
+      if (!template) return;
+      pickerSelectedTemplate = template;
+      if (sessionPickerNameInput) sessionPickerNameInput.value = template.name;
+      if (sessionPickerEquipmentSelect) sessionPickerEquipmentSelect.value = template.equipment || "other";
+      renderSessionPickerResults();
+      void refreshPickerHistoryNotice();
+    });
+    sessionPickerEquipmentSelect?.addEventListener("change", () => {
+      void refreshPickerHistoryNotice();
+    });
+    sessionPickerNameInput?.addEventListener("change", () => {
+      if (pickerSelectedTemplate && pickerSelectedTemplate.name !== sessionPickerNameInput.value.trim()) {
+        pickerSelectedTemplate = null;
+      }
+      void refreshPickerHistoryNotice();
+    });
+
+    document.getElementById("confirmSessionPickerBtn")?.addEventListener("click", () => {
+      const name = String(sessionPickerNameInput?.value || "").trim();
+      if (name.length < 2) {
+        return showToast("운동 이름을 2자 이상 입력해 주세요.");
+      }
+      const weight = Number(sessionPickerWeightInput?.value);
+      const sets = Number(sessionPickerSetsInput?.value);
+      const reps = Number(sessionPickerRepsInput?.value);
+      if (!Number.isFinite(weight) || weight < 0 || weight > 1000) {
+        return showToast("중량은 0~1000kg 사이로 입력해 주세요.");
+      }
+      if (!Number.isInteger(sets) || sets < 1 || sets > 20) {
+        return showToast("세트 수는 1~20 사이의 정수로 입력해 주세요.");
+      }
+      if (!Number.isInteger(reps) || reps < 1 || reps > 100) {
+        return showToast("반복 수는 1~100 사이의 정수로 입력해 주세요.");
+      }
+
+      const equipment = String(sessionPickerEquipmentSelect?.value || "other");
+      const defaults = pickerResolvedDefaults?.found ? pickerResolvedDefaults : null;
+      const idBase = pickerSelectedTemplate?.id || `custom-${Date.now()}`;
+      const nextExercise = {
+        id: idBase,
+        templateId: pickerSelectedTemplate?.id || "",
+        equipment,
+        primaryBodyPart: pickerSelectedTemplate?.primaryBodyPart || "other",
+        source: pickerSelectedTemplate ? "builtin" : "custom",
+        name,
+        icon: name.charAt(0),
+        type: defaults?.type || "반복 범위형",
+        weight,
+        sets,
+        min: reps,
+        max: defaults?.max ? Math.max(reps, defaults.max) : reps,
+        rest: defaults?.rest ?? 90,
+        increment: defaults?.increment ?? (equipment === "dumbbell" ? 2 : 2.5),
+        incrementKind: defaults?.incrementKind ?? (equipment === "dumbbell" ? "dumbbell" : "direct"),
+        availableWeights: defaults?.availableWeights ?? null,
+        goal: defaults?.goal ?? "unspecified",
+        previous: defaults?.previous || "이전 기록 없음",
+        ...(defaults?.progressionPolicy ? { progressionPolicy: defaults.progressionPolicy } : {}),
+        ...(defaults?.progressionState ? { progressionState: defaults.progressionState } : {})
+      };
+
+      try {
+        if (pickerContext?.mode === "replace" && pickerContext.entryId) {
+          const result = workout.replaceSessionEntry(pickerContext.entryId, nextExercise);
+          showToast(
+            result.mode === "partial-replaced"
+              ? "완료 세트를 보존하고 남은 세트를 대체 종목으로 추가했습니다."
+              : "오늘 종목을 교체했습니다."
+          );
+        } else {
+          workout.addSessionEntry(nextExercise, {
+            insertAfterEntryId: workout.state.activeEntryId
+          });
+          showToast("오늘 운동에 새 종목을 추가했습니다.");
+        }
+        returnToSessionPlanModal();
+        renderWorkout();
+      } catch (error) {
+        showToast(error?.message || "종목 변경에 실패했습니다.");
+      }
+    });
 
     window.addEventListener(
       "jym-log:workout-session-saved",

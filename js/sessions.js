@@ -35,6 +35,10 @@ function summarizeExerciseResults(
 
   (exerciseResults || []).forEach(
     (exercise) => {
+      if (exercise?.status === "skipped") {
+        return;
+      }
+
       (exercise?.sets || []).forEach(
         (set) => {
           if (!set?.done) {
@@ -502,10 +506,114 @@ function getExerciseSets(
   return sets;
 }
 
+function buildSetsFromSessionEntry(entry, normalizedExercise, target) {
+  const planSets = Array.isArray(entry?.sets) ? entry.sets : [];
+  const totalCount = entry?.status === "partial-replaced"
+    ? planSets.length
+    : Math.max(planSets.length, target.setCount);
+  const sets = [];
+
+  for (let setIndex = 0; setIndex < totalCount; setIndex += 1) {
+    const savedSet = planSets[setIndex];
+    sets.push({
+      ...(savedSet?.setId ? { setId: savedSet.setId } : {}),
+      setNumber: setIndex + 1,
+      weight:
+        Number(
+          savedSet?.weight ??
+          normalizedExercise.weight
+        ) || 0,
+      reps:
+        Number(
+          savedSet?.reps ??
+          target.inputSetTargets[setIndex] ??
+          normalizedExercise.min
+        ) || 0,
+      kind: Object.hasOwn(progressionPolicy.setKinds, savedSet?.kind) ? savedSet.kind : null,
+      rir: progressionPolicy.isRir(savedSet?.rir) ? savedSet.rir : null,
+      ...(savedSet?.maxEffort === true && savedSet.done && savedSet.kind === "work" &&
+          savedSet.rir === 0 && setIndex === totalCount - 1 ? { maxEffort: true } : {}),
+      done: Boolean(savedSet?.done)
+    });
+  }
+
+  return sets;
+}
+
 function buildExerciseResults(
   state,
   routineId
 ) {
+  const planEntries =
+    state?.sessionPlan &&
+    Array.isArray(state.sessionPlan.entries) &&
+    state.sessionPlan.entries.length > 0
+      ? state.sessionPlan.entries
+      : null;
+
+  if (planEntries) {
+    return planEntries.map(
+      (entry, exerciseIndex) => {
+        const normalizedExercise =
+          progressionPolicy.normalizeRoutineExercise(
+            entry.exercise || {},
+            {
+              routineId,
+              index: exerciseIndex
+            }
+          );
+
+        const progressionSnapshot =
+          progressionPolicy.createSnapshot(
+            normalizedExercise,
+            {
+              routineId,
+              index: exerciseIndex
+            }
+          );
+
+        const target = progressionSnapshot.target;
+        const sets = buildSetsFromSessionEntry(
+          entry,
+          normalizedExercise,
+          target
+        );
+
+        return {
+          entryId: entry.entryId || null,
+          origin: entry.origin || "planned",
+          status: entry.status || "active",
+          originExerciseId: entry.originExerciseId || null,
+          replacedFromEntryId: entry.replacedFromEntryId || null,
+          routineExerciseId: normalizedExercise.routineExerciseId,
+          exerciseId: normalizedExercise.id,
+          goal: normalizedExercise.goal,
+          templateId: normalizedExercise.templateId || null,
+          equipment: normalizedExercise.equipment || "other",
+          primaryBodyPart: normalizedExercise.primaryBodyPart || "other",
+          source: normalizedExercise.source || "legacy",
+          exerciseIndex,
+          order: exerciseIndex,
+          name: normalizedExercise.name,
+          type: normalizedExercise.type,
+          target: {
+            weight: target.weight,
+            sets: target.setCount,
+            minReps: target.minReps,
+            maxReps: target.maxReps,
+            setTargets: [...target.inputSetTargets],
+            successSetTargets: [...target.successSetTargets],
+            strategy: target.strategy,
+            stageIndex: target.stageIndex,
+            stageId: target.stageId
+          },
+          progressionSnapshot,
+          sets
+        };
+      }
+    );
+  }
+
   return workout.exercises.map(
     (exercise, exerciseIndex) => {
       const normalizedExercise =
