@@ -3272,3 +3272,24 @@ button:disabled {
 .settings-advanced-group > .card {
   margin: 0;
 }
+
+/* v0.5.1: 아이콘 시맨틱 톤 통일 */
+.nav-btn {
+  color: var(--muted);
+}
+
+.nav-btn.active {
+  color: var(--accent);
+}
+
+.nav-btn .nav-icon svg {
+  stroke: currentColor;
+}
+
+.theme-option-icon {
+  color: var(--muted);
+}
+
+.theme-option:has(input:checked) .theme-option-icon {
+  color: var(--accent);
+}

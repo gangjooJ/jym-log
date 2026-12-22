@@ -70,17 +70,21 @@
 .app-health-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
 
-  min-height: 30px;
-  padding: 0 10px;
+  min-height: 26px;
+  padding: 5px 10px;
 
   border-radius: 999px;
 
-  background: #f3f4f6;
+  background: var(--surface-2);
   color: var(--muted);
 
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .app-health-badge[data-state="pass"] {
@@ -136,16 +140,18 @@
   align-items: center;
   justify-content: center;
 
-  min-height: 28px;
-  padding: 0 7px;
+  min-height: 24px;
+  padding: 4px 8px;
 
   border-radius: 999px;
 
-  background: #f3f4f6;
+  background: var(--surface-2);
   color: var(--muted);
 
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .app-health-result[data-status="pass"]
@@ -214,4 +220,21 @@
   .app-health-actions {
     grid-template-columns: 1fr;
   }
+}
+html[data-theme="dark"] .app-health-badge[data-state="pass"],
+html[data-theme="dark"] .app-health-result[data-status="pass"] .app-health-result-status {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+html[data-theme="dark"] .app-health-badge[data-state="warn"],
+html[data-theme="dark"] .app-health-result[data-status="warn"] .app-health-result-status {
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde68a;
+}
+
+html[data-theme="dark"] .app-health-badge[data-state="fail"],
+html[data-theme="dark"] .app-health-result[data-status="fail"] .app-health-result-status {
+  background: rgba(248, 113, 113, 0.18);
+  color: #fca5a5;
 }
