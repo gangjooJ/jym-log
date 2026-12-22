@@ -4315,12 +4315,20 @@
       }
     );
 
-    // v0.4.1 RC: 세트 카드 롱프레스(350ms) 드래그 앤 드롭 순서 변경
+    // v0.4.2: 세트 카드 롱프레스(350ms) 드래그 앤 드롭 순서 변경 (터치 스크롤 충돌 해결)
     let setDrag = null;
     const LONG_PRESS_MS = 350;
     const CANCEL_MOVE_PX = 8;
+    const DRAG_INTERACTIVE_SELECTOR =
+      "input, select, button, label, .numeric-scrubber, .set-done-btn, [data-set-action], [data-detail]";
+
+    function setGlobalReorderingLock(locked) {
+      document.documentElement?.classList.toggle("is-set-reordering", locked);
+      document.body?.classList.toggle("is-set-reordering", locked);
+    }
 
     function clearSetDragVisuals() {
+      setGlobalReorderingLock(false);
       setList?.classList.remove("is-reordering-sets");
       setList?.querySelectorAll(".set-drag-placeholder").forEach((el) => el.remove());
       setList?.querySelectorAll(".set-row-wrap").forEach((el) => {
@@ -4334,12 +4342,14 @@
       if (setDrag.timerId !== null) {
         window.clearTimeout(setDrag.timerId);
       }
-      try {
-        if (setDrag.active && setDrag.wrap?.hasPointerCapture?.(setDrag.pointerId)) {
-          setDrag.wrap.releasePointerCapture(setDrag.pointerId);
+      if (setDrag.mode === "mouse") {
+        try {
+          if (setDrag.active && setDrag.wrap?.hasPointerCapture?.(setDrag.pointerId)) {
+            setDrag.wrap.releasePointerCapture(setDrag.pointerId);
+          }
+        } catch {
+          // Pointer capture 미지원 환경 무시
         }
-      } catch {
-        // Pointer capture 미지원 환경 무시
       }
       clearSetDragVisuals();
       setDrag = null;
@@ -4373,6 +4383,7 @@
       setList.appendChild(placeholder);
       dragState.placeholder = placeholder;
 
+      setGlobalReorderingLock(true);
       setList.classList.add("is-reordering-sets");
       dragState.wrap.classList.add("is-set-dragging");
       dragState.wrap.style.transform = "translate3d(0, 0px, 0) scale(1.03)";
@@ -4382,10 +4393,12 @@
       } catch {
         // 진동 미지원 환경 무시
       }
-      try {
-        dragState.wrap.setPointerCapture?.(dragState.pointerId);
-      } catch {
-        // Pointer capture 미지원 환경 무시
+      if (dragState.mode === "mouse") {
+        try {
+          dragState.wrap.setPointerCapture?.(dragState.pointerId);
+        } catch {
+          // Pointer capture 미지원 환경 무시
+        }
       }
     }
 
@@ -4435,16 +4448,11 @@
       });
     }
 
-    setList?.addEventListener("pointerdown", (event) => {
-      if (event.pointerType === "mouse" && event.button !== 0) {
+    function startSetDragCandidate({ mode, pointerId = null, touchId = null, target, clientX, clientY }) {
+      if (!target?.closest) {
         return;
       }
-      const target = event.target;
-      if (
-        target.closest(
-          "input, select, button, label, .numeric-scrubber, .set-done-btn, [data-set-action], [data-detail]"
-        )
-      ) {
+      if (target.closest(DRAG_INTERACTIVE_SELECTOR)) {
         return;
       }
       const wrap = target.closest('.set-row-wrap[data-set-editable="true"]');
@@ -4458,13 +4466,15 @@
       }
       cancelSetDrag();
       const dragState = {
-        pointerId: event.pointerId,
+        mode,
+        pointerId,
+        touchId,
         wrap,
         setId,
         sourceIndex,
         targetIndex: sourceIndex,
-        startX: event.clientX,
-        startY: event.clientY,
+        startX: clientX,
+        startY: clientY,
         active: false,
         timerId: null,
         placeholder: null,
@@ -4483,30 +4493,10 @@
         activateFloatingSetDrag(dragState);
       }, LONG_PRESS_MS);
       setDrag = dragState;
-    });
+    }
 
-    setList?.addEventListener("pointermove", (event) => {
-      if (!setDrag || event.pointerId !== setDrag.pointerId) {
-        return;
-      }
-      if (!setDrag.active) {
-        const dist = Math.hypot(
-          event.clientX - setDrag.startX,
-          event.clientY - setDrag.startY
-        );
-        if (dist > CANCEL_MOVE_PX) {
-          cancelSetDrag();
-        }
-        return;
-      }
-      event.preventDefault();
-      updateSetDropPosition(event.clientY);
-    }, { passive: false });
-
-    const finishSetDrag = (event, cancelled = false) => {
-      if (!setDrag || event.pointerId !== setDrag.pointerId) {
-        return;
-      }
+    function commitOrCancelSetDrag(cancelled = false) {
+      if (!setDrag) return;
       const shouldCommit =
         !cancelled &&
         setDrag.active &&
@@ -4527,10 +4517,129 @@
       } catch (error) {
         showToast(error?.message || "세트 순서 변경에 실패했습니다.");
       }
+    }
+
+    function findTouchById(touchList, touchId) {
+      if (!touchList) return null;
+      for (let i = 0; i < touchList.length; i += 1) {
+        if (touchList[i].identifier === touchId) {
+          return touchList[i];
+        }
+      }
+      return null;
+    }
+
+    // 모바일 터치 전용 드래그 제어 (touchmove passive: false로 스크롤 완전 차단)
+    setList?.addEventListener("touchstart", (event) => {
+      if (event.touches.length !== 1) {
+        cancelSetDrag();
+        return;
+      }
+      const touch = event.touches[0];
+      startSetDragCandidate({
+        mode: "touch",
+        touchId: touch.identifier,
+        target: event.target,
+        clientX: touch.clientX,
+        clientY: touch.clientY
+      });
+    }, { passive: true });
+
+    setList?.addEventListener("touchmove", (event) => {
+      if (!setDrag || setDrag.mode !== "touch") {
+        return;
+      }
+      const touch =
+        findTouchById(event.touches, setDrag.touchId) ||
+        findTouchById(event.changedTouches, setDrag.touchId);
+      if (!touch) {
+        return;
+      }
+      if (!setDrag.active) {
+        const dist = Math.hypot(
+          touch.clientX - setDrag.startX,
+          touch.clientY - setDrag.startY
+        );
+        if (dist > CANCEL_MOVE_PX) {
+          cancelSetDrag();
+        }
+        return;
+      }
+      event.preventDefault();
+      updateSetDropPosition(touch.clientY);
+    }, { passive: false });
+
+    const finishTouchSetDrag = (event, cancelled = false) => {
+      if (!setDrag || setDrag.mode !== "touch") {
+        return;
+      }
+      if (!findTouchById(event.changedTouches, setDrag.touchId)) {
+        return;
+      }
+      commitOrCancelSetDrag(cancelled);
     };
 
-    setList?.addEventListener("pointerup", (event) => finishSetDrag(event, false));
-    setList?.addEventListener("pointercancel", (event) => finishSetDrag(event, true));
+    setList?.addEventListener("touchend", (event) => finishTouchSetDrag(event, false));
+    setList?.addEventListener("touchcancel", (event) => finishTouchSetDrag(event, true));
+
+    // 롱프레스 중 브라우저 컨텍스트 메뉴/콜아웃으로 드래그가 끊기지 않도록 차단
+    setList?.addEventListener("contextmenu", (event) => {
+      if (setDrag) {
+        event.preventDefault();
+      }
+    });
+
+    // 데스크톱 마우스 전용 드래그 제어 (터치 포인터와 중복 처리 방지)
+    setList?.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "mouse" || event.button !== 0) {
+        return;
+      }
+      startSetDragCandidate({
+        mode: "mouse",
+        pointerId: event.pointerId,
+        target: event.target,
+        clientX: event.clientX,
+        clientY: event.clientY
+      });
+    });
+
+    setList?.addEventListener("pointermove", (event) => {
+      if (
+        event.pointerType !== "mouse" ||
+        !setDrag ||
+        setDrag.mode !== "mouse" ||
+        event.pointerId !== setDrag.pointerId
+      ) {
+        return;
+      }
+      if (!setDrag.active) {
+        const dist = Math.hypot(
+          event.clientX - setDrag.startX,
+          event.clientY - setDrag.startY
+        );
+        if (dist > CANCEL_MOVE_PX) {
+          cancelSetDrag();
+        }
+        return;
+      }
+      event.preventDefault();
+      updateSetDropPosition(event.clientY);
+    }, { passive: false });
+
+    const finishMouseSetDrag = (event, cancelled = false) => {
+      if (
+        event.pointerType !== "mouse" ||
+        !setDrag ||
+        setDrag.mode !== "mouse" ||
+        event.pointerId !== setDrag.pointerId
+      ) {
+        return;
+      }
+      commitOrCancelSetDrag(cancelled);
+    };
+
+    setList?.addEventListener("pointerup", (event) => finishMouseSetDrag(event, false));
+    setList?.addEventListener("pointercancel", (event) => finishMouseSetDrag(event, true));
 
     const resumeActiveTimersOnForeground = () => {
       syncState();
