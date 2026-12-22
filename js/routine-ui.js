@@ -228,6 +228,11 @@ const exerciseSetPlanList = document.getElementById("exerciseSetPlanList");
 const addSetPlanRowBtn = document.getElementById("addSetPlanRowBtn");
 
 const homeProgramCard = document.getElementById("homeProgramCard");
+const homeRoutineSheetModal = document.getElementById("homeRoutineSheetModal");
+const openHomeRoutineSheetBtn = document.getElementById("openHomeRoutineSheetBtn");
+const closeHomeRoutineSheetBtn = document.getElementById("closeHomeRoutineSheetBtn");
+const homeRoutineSheetProgramSection = document.getElementById("homeRoutineSheetProgramSection");
+const homeRoutineSheetProgramBody = document.getElementById("homeRoutineSheetProgramBody");
 const programPanel = document.getElementById("programPanel");
 
 let programPanelBusy = false;
@@ -2702,6 +2707,7 @@ function renderHomeProgramCard() {
   if (!activeProgram || !programApi) {
     homeProgramCard.hidden = true;
     homeProgramCard.innerHTML = "";
+    renderHomeRoutineSheet();
     return;
   }
 
@@ -2709,46 +2715,102 @@ function renderHomeProgramCard() {
   if (!progress) {
     homeProgramCard.hidden = true;
     homeProgramCard.innerHTML = "";
+    renderHomeRoutineSheet();
     return;
   }
 
   const blockKey = progress.isDeload ? "deload" : activeProgram.blockType;
   const blockLabel = programApi.BLOCK_TYPES[blockKey] || blockKey;
   const nextDay = progress.nextDay;
-  const deloadSummary = programApi.getDeloadSummaryText(activeProgram.deloadConfig);
-  const deloadBanner = progress.isDeload
-    ? `<div class="program-deload-banner" role="status">
-        <strong>${progress.deloadSource === "manual" ? "수동 디로딩 활성" : `디로딩 주차 (W${progress.currentWeek})`}</strong> · ${escapeProgramHtml(deloadSummary)}<br>
-        이번 세션은 증량 연속 성공·실패 판정에서 제외됩니다.
-      </div>`
-    : "";
-  const isDifferentRoutine = Boolean(nextDay?.routineId && routinesApi.activeRoutineId !== nextDay.routineId);
-  const running = workout.state.started && !workout.state.completed;
+  const dayLabel = nextDay?.label || `Day ${progress.currentDayIndex + 1}`;
 
   homeProgramCard.hidden = false;
   homeProgramCard.innerHTML = `
-    <div class="home-program-head">
-      <div>
-        <strong>${escapeProgramHtml(activeProgram.name)}</strong>
-        <p class="home-program-meta">사이클 ${progress.cycleCount} · W${progress.currentWeek}/${progress.totalWeeks} · ${escapeProgramHtml(nextDay?.label || `Day ${progress.currentDayIndex + 1}`)}</p>
+    <div class="hero-program-strip-row">
+      <div class="hero-program-strip-info">
+        <strong class="hero-program-strip-name">${escapeProgramHtml(activeProgram.name)}</strong>
+        <span class="hero-program-strip-meta">W${progress.currentWeek}/${progress.totalWeeks} · ${escapeProgramHtml(dayLabel)}</span>
       </div>
-      <span class="program-block-badge is-${escapeProgramHtml(blockKey)}">${escapeProgramHtml(blockLabel)}</span>
+      <div class="hero-program-strip-badges">
+        <span class="program-block-badge is-${escapeProgramHtml(blockKey)}">${escapeProgramHtml(progress.isDeload ? "디로딩" : blockLabel)}</span>
+        <span class="hero-program-strip-pct">${progress.percent}%</span>
+      </div>
     </div>
-    <div class="program-progress-row">
-      <span>다음 운동: ${escapeProgramHtml(nextDay?.routineName || "루틴 확인")}</span>
-      <strong>${progress.completedCount}/${progress.totalSlots} (${progress.percent}%)</strong>
-    </div>
-    <div class="program-progress-track" role="progressbar" aria-valuenow="${progress.percent}" aria-valuemin="0" aria-valuemax="100">
-      <div class="program-progress-fill ${progress.isDeload ? "is-deload" : ""}" style="width:${progress.percent}%"></div>
-    </div>
-    ${deloadBanner}
-    <div class="program-card-actions">
-      ${isDifferentRoutine ? `<button type="button" class="secondary-btn" data-program-action="go-next-day" ${programPanelBusy || running ? "disabled" : ""}>다음 일차 루틴 열기</button>` : ""}
-      <button type="button" class="ghost-btn" data-program-action="toggle-deload" data-program-id="${escapeProgramHtml(activeProgram.id)}" ${programPanelBusy || running ? "disabled" : ""}>
-        ${activeProgram.manualDeload ? "수동 디로딩 해제" : "디로딩 전환"}
-      </button>
+    <div class="hero-program-strip-track" role="progressbar" aria-valuenow="${progress.percent}" aria-valuemin="0" aria-valuemax="100" aria-label="프로그램 진행률">
+      <div class="hero-program-strip-fill ${progress.isDeload ? "is-deload" : ""}" style="width:${progress.percent}%"></div>
     </div>
   `;
+  renderHomeRoutineSheet();
+}
+
+function renderHomeRoutineSheet() {
+  if (!homeRoutineSheetProgramSection || !homeRoutineSheetProgramBody) return;
+  const routinesApi = window.JYMLog.routines;
+  const programApi = window.JYMLog.programPeriodization;
+  const activeProgram = routinesApi?.activeProgram || null;
+  if (!activeProgram || !programApi) {
+    homeRoutineSheetProgramSection.hidden = true;
+    homeRoutineSheetProgramBody.innerHTML = "";
+    return;
+  }
+
+  const progress = programApi.getProgramProgress(activeProgram);
+  if (!progress) {
+    homeRoutineSheetProgramSection.hidden = true;
+    homeRoutineSheetProgramBody.innerHTML = "";
+    return;
+  }
+
+  const blockKey = progress.isDeload ? "deload" : activeProgram.blockType;
+  const blockLabel = programApi.BLOCK_TYPES[blockKey] || blockKey;
+  const nextDay = progress.nextDay;
+  const isDifferentRoutine = Boolean(nextDay?.routineId && routinesApi.activeRoutineId !== nextDay.routineId);
+  const running = workout.state.started && !workout.state.completed;
+  const deloadSummary = programApi.getDeloadSummaryText(activeProgram.deloadConfig);
+
+  const dayOptions = (activeProgram.days || [])
+    .map(
+      (day, idx) =>
+        `<option value="${idx}" ${idx === progress.currentDayIndex ? "selected" : ""}>${escapeProgramHtml(day.label || `Day ${idx + 1}`)}${day.routineName ? ` · ${escapeProgramHtml(day.routineName)}` : ""}</option>`
+    )
+    .join("");
+
+  homeRoutineSheetProgramSection.hidden = false;
+  homeRoutineSheetProgramBody.innerHTML = `
+    <div class="sheet-program-summary">
+      <div class="sheet-program-head">
+        <div>
+          <strong>${escapeProgramHtml(activeProgram.name)}</strong>
+          <p class="sheet-program-meta">사이클 ${progress.cycleCount} · W${progress.currentWeek}/${progress.totalWeeks} · ${progress.completedCount}/${progress.totalSlots} (${progress.percent}%)</p>
+        </div>
+        <span class="program-block-badge is-${escapeProgramHtml(blockKey)}">${escapeProgramHtml(blockLabel)}</span>
+      </div>
+      ${progress.isDeload ? `<div class="program-deload-banner" role="status"><strong>${progress.deloadSource === "manual" ? "수동 디로딩 활성" : `디로딩 주차 (W${progress.currentWeek})`}</strong> · ${escapeProgramHtml(deloadSummary)}</div>` : ""}
+      <div class="sheet-program-day-row">
+        <label class="sr-only" for="homeSheetProgramDaySelect">일차 이동</label>
+        <select id="homeSheetProgramDaySelect" ${programPanelBusy || running ? "disabled" : ""}>
+          ${dayOptions}
+        </select>
+        <button type="button" class="secondary-btn" data-program-action="jump-day" ${programPanelBusy || running ? "disabled" : ""}>이동</button>
+      </div>
+      <div class="sheet-program-actions">
+        ${isDifferentRoutine ? `<button type="button" class="secondary-btn" data-program-action="go-next-day" ${programPanelBusy || running ? "disabled" : ""}>다음 일차 루틴 열기</button>` : ""}
+        <button type="button" class="ghost-btn" data-program-action="toggle-deload" data-program-id="${escapeProgramHtml(activeProgram.id)}" ${programPanelBusy || running ? "disabled" : ""}>
+          ${activeProgram.manualDeload ? "수동 디로딩 해제" : "수동 디로딩 전환"}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function openHomeRoutineSheet() {
+  if (!homeRoutineSheetModal) return;
+  renderHomeRoutineSheet();
+  layerManager?.open("home-routine-sheet");
+}
+
+function closeHomeRoutineSheet() {
+  layerManager?.close("home-routine-sheet");
 }
 
 function renderProgramPanel() {
@@ -2919,6 +2981,18 @@ async function handleProgramAction(event) {
       if (nextDay?.routineId) {
         await routinesApi.switchActiveRoutine(nextDay.routineId);
         showToast(`${nextDay.label} 루틴으로 전환했습니다.`);
+      }
+    } else if (action === "jump-day") {
+      const prog = routinesApi.activeProgram;
+      const daySelect = document.getElementById("homeSheetProgramDaySelect");
+      const targetDayIndex = Number(daySelect?.value ?? prog?.currentDayIndex ?? 0);
+      if (prog && Number.isInteger(targetDayIndex) && targetDayIndex >= 0 && targetDayIndex < (prog.days?.length || 0)) {
+        await routinesApi.updateProgramPosition(prog.id, prog.currentWeek, targetDayIndex);
+        const day = prog.days[targetDayIndex];
+        if (day?.routineId && routinesApi.activeRoutineId !== day.routineId) {
+          await routinesApi.switchActiveRoutine(day.routineId);
+        }
+        showToast(`${day?.label || `Day ${targetDayIndex + 1}`}로 이동했습니다.`);
       }
     } else if (action === "delete-program") {
       const programId = button.dataset.programId;
@@ -3439,6 +3513,29 @@ function initialize(options = {}) {
 
   if (homeProgramCard) {
     homeProgramCard.addEventListener("click", handleProgramAction);
+  }
+
+  if (homeRoutineSheetModal) {
+    layerManager?.register({
+      id: "home-routine-sheet",
+      element: homeRoutineSheetModal,
+      showClass: "show",
+      initialFocus: "#closeHomeRoutineSheetBtn",
+      closeOnBackdrop: true,
+      onRequestClose: closeHomeRoutineSheet
+    });
+  }
+
+  if (openHomeRoutineSheetBtn) {
+    openHomeRoutineSheetBtn.addEventListener("click", openHomeRoutineSheet);
+  }
+
+  if (closeHomeRoutineSheetBtn) {
+    closeHomeRoutineSheetBtn.addEventListener("click", closeHomeRoutineSheet);
+  }
+
+  if (homeRoutineSheetProgramBody) {
+    homeRoutineSheetProgramBody.addEventListener("click", handleProgramAction);
   }
 
   if (programPanel) {

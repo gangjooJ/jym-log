@@ -81,6 +81,26 @@
       "finishWorkoutBtn"
     );
 
+  const workoutNavCounter =
+    document.getElementById(
+      "workoutNavCounter"
+    );
+
+  const workoutMoreBtn =
+    document.getElementById(
+      "workoutMoreBtn"
+    );
+
+  const workoutMoreModal =
+    document.getElementById(
+      "workoutMoreModal"
+    );
+
+  const closeWorkoutMoreBtn =
+    document.getElementById(
+      "closeWorkoutMoreBtn"
+    );
+
   const elapsed =
     document.getElementById(
       "elapsed"
@@ -99,6 +119,16 @@
   const timerTime =
     document.getElementById(
       "timerTime"
+    );
+
+  const sub15Btn =
+    document.getElementById(
+      "sub15Btn"
+    );
+
+  const add15Btn =
+    document.getElementById(
+      "add15Btn"
     );
 
   const add30Btn =
@@ -561,7 +591,12 @@
       workoutProgress.style.width = "0%";
       prevExerciseBtn.disabled = true;
       nextExerciseBtn.disabled = true;
-      nextExerciseBtn.textContent = "다음 운동";
+      nextExerciseBtn.textContent = "다음 →";
+      nextExerciseBtn.classList.remove("is-finish");
+      delete nextExerciseBtn.dataset.action;
+      if (workoutNavCounter) {
+        workoutNavCounter.textContent = `0 / ${planEntries.length}`;
+      }
       const guideButton = document.getElementById("workoutGuide");
       if (guideButton) guideButton.hidden = true;
       setList.innerHTML = "";
@@ -653,10 +688,24 @@
     prevExerciseBtn.disabled =
       displayPos === 0;
 
+    if (workoutNavCounter) {
+      workoutNavCounter.textContent =
+        `${displayPos + 1} / ${totalCount}`;
+    }
+
+    const isLastExercise =
+      displayPos === totalCount - 1;
+
     nextExerciseBtn.textContent =
-      displayPos === totalCount - 1
-        ? "처음으로"
-        : "다음 운동";
+      isLastExercise
+        ? "운동 완료"
+        : "다음 →";
+    nextExerciseBtn.classList.toggle(
+      "is-finish",
+      isLastExercise
+    );
+    nextExerciseBtn.dataset.action =
+      isLastExercise ? "finish" : "next";
 
     const rows = [];
     const canEditSets = Boolean(
@@ -885,6 +934,16 @@
       safeRemaining > 0 &&
       safeRemaining <= 10
     );
+
+    if (sub15Btn) {
+      sub15Btn.disabled =
+        safeRemaining <= 0;
+    }
+
+    if (add15Btn) {
+      add15Btn.disabled =
+        safeRemaining <= 0;
+    }
 
     if (add30Btn) {
       add30Btn.disabled =
@@ -3520,8 +3579,47 @@
 
     nextExerciseBtn?.addEventListener(
       "click",
-      () => moveExercise(1)
+      () => {
+        if (nextExerciseBtn.dataset.action === "finish") {
+          requestWorkoutFinish();
+          return;
+        }
+        moveExercise(1);
+      }
     );
+
+    const closeWorkoutMore = (options) => {
+      workoutMoreBtn?.setAttribute("aria-expanded", "false");
+      if (layerManager?.isOpen("workout-more")) {
+        layerManager.close("workout-more", options);
+      }
+    };
+
+    if (workoutMoreModal) {
+      layerManager?.register({
+        id: "workout-more",
+        element: workoutMoreModal,
+        showClass: "show",
+        initialFocus: "#openSessionPlanBtn",
+        closeOnBackdrop: true,
+        onRequestClose: () => {
+          workoutMoreBtn?.setAttribute("aria-expanded", "false");
+          layerManager?.close("workout-more");
+        }
+      });
+    }
+
+    workoutMoreBtn?.addEventListener("click", () => {
+      if (layerManager?.isOpen("workout-more")) {
+        closeWorkoutMore();
+        return;
+      }
+      if (layerManager?.open("workout-more")) {
+        workoutMoreBtn.setAttribute("aria-expanded", "true");
+      }
+    });
+
+    closeWorkoutMoreBtn?.addEventListener("click", () => closeWorkoutMore());
 
     setList?.addEventListener(
       "click",
@@ -3644,6 +3742,7 @@
     );
 
     document.getElementById("manageWorkoutRoutines")?.addEventListener("click", () => {
+      closeWorkoutMore({ restoreFocus: false });
       if (!finishInProgress) navigate("routine", {force: true});
     });
     document.getElementById("resumeCurrentWorkout")?.addEventListener("click", () => {
@@ -3664,6 +3763,7 @@
     });
     document.getElementById("keepWorkoutBtn")?.addEventListener("click", closeCancel);
     document.getElementById("cancelWorkoutBtn")?.addEventListener("click", () => {
+      closeWorkoutMore({ restoreFocus: false });
       syncState();
       if (finishInProgress) return showToast("운동 기록을 저장하고 있습니다.");
       if (!state.started || state.completed) return showToast("진행 중인 운동이 없습니다.");
@@ -3844,6 +3944,32 @@
           void applySelectedProgressionRecommendations();
         }
       );
+
+    sub15Btn?.addEventListener(
+      "click",
+      () => {
+        if (typeof workout.adjustRestTime === "function") {
+          workout.adjustRestTime(-15, renderRestTimer, handleRestTimerFinish);
+        }
+      }
+    );
+
+    add15Btn?.addEventListener(
+      "click",
+      () => {
+        if (typeof workout.adjustRestTime === "function") {
+          const remaining = workout.adjustRestTime(15, renderRestTimer, handleRestTimerFinish);
+          if (remaining <= 0) {
+            setRestTimerVisible(false);
+          }
+        } else {
+          const remaining = workout.addRestTime(15, renderRestTimer);
+          if (remaining <= 0) {
+            setRestTimerVisible(false);
+          }
+        }
+      }
+    );
 
     add30Btn?.addEventListener(
       "click",
@@ -4213,7 +4339,10 @@
       onRequestClose: returnToSessionPlanModal
     });
 
-    openSessionPlanBtn?.addEventListener("click", openSessionPlanModal);
+    openSessionPlanBtn?.addEventListener("click", () => {
+      closeWorkoutMore({ restoreFocus: false });
+      openSessionPlanModal();
+    });
     openSessionPlanFromEmptyBtn?.addEventListener("click", openSessionPlanModal);
     document.getElementById("closeSessionPlanBtn")?.addEventListener("click", () => {
       layerManager?.close("session-plan");
