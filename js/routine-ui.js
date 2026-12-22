@@ -216,12 +216,20 @@ const addExerciseBtn =
     "addExerciseBtn"
   );
 
+const exerciseSetModeInput = document.getElementById("exerciseSetModeInput");
+const exerciseSetPlansEditor = document.getElementById("exerciseSetPlansEditor");
+const exerciseBackoffBasisInput = document.getElementById("exerciseBackoffBasisInput");
+const exerciseSetPlanList = document.getElementById("exerciseSetPlanList");
+const addSetPlanRowBtn = document.getElementById("addSetPlanRowBtn");
+
 const layerManager =
   window.JYMLog.layerManager;
 
 let editingExerciseIndex = null;
 let exerciseEditorMode = "edit";
 let exerciseStageDrafts = [];
+let setPlanMode = "uniform";
+let setPlanDrafts = [];
 
 let routineOrderSaving = false;
 let routineDragState = null;
@@ -1083,6 +1091,7 @@ function renderRoutine() {
                       ? exercise.min
                       : `${exercise.min}–${exercise.max}`
                   }회
+                  ${exercise.setMode === "per-set" ? "· 세트별 목표" : ""}
                   ${exercise.progressionPolicy?.recommendationMode === "adaptive" ? "· 자동 추천" : ""}
                   · ${exercise.incrementKind === "list" ? "중량 목록 " + exercise.availableWeights.length + "단계" : "조절 " + increment + "kg"}
                   · 휴식 ${exercise.rest}초
@@ -1706,6 +1715,124 @@ function renderExerciseStages() {
       .join("");
 }
 
+function getEditorBaseExerciseForSetPlans() {
+  const stepValue = Number(totalIncrement?.value || exerciseIncrementInput?.value);
+  return {
+    weight: Math.max(0, Number(exerciseWeightInput?.value) || 0),
+    sets: Math.max(1, Number(exerciseSetsInput?.value) || 4),
+    min: Math.max(1, Number(exerciseMinRepsInput?.value) || 5),
+    max: Math.max(1, Number(exerciseMaxRepsInput?.value) || Number(exerciseMinRepsInput?.value) || 5),
+    incrementKind: incrementKind?.value || "direct",
+    increment: Number.isFinite(stepValue) && stepValue > 0 ? stepValue : 2.5,
+    availableWeights: incrementKind?.value === "list"
+      ? window.JYMLog.progressionPolicy.weightOptions(weightList?.value || "", Number(exerciseWeightInput?.value) || 0).values
+      : undefined
+  };
+}
+
+function formatSetPlanLinkBadge(plan) {
+  if (!plan?.link) return "";
+  const val = Number(plan.link.value) || 0;
+  const unit = plan.link.mode === "offset" ? "kg" : "%";
+  const sign = val > 0 ? `+${val}` : String(val);
+  const basisLabel = plan.link.basis === "actual" ? " · 실시간" : "";
+  return `탑 연동 ${sign}${unit}${basisLabel}`;
+}
+
+function renderSetPlansEditor() {
+  if (!exerciseSetPlanList) return;
+  const policyApi = window.JYMLog.progressionPolicy;
+  const resolved = policyApi.resolveLinkedSetPlans(setPlanDrafts, getEditorBaseExerciseForSetPlans());
+  setPlanDrafts = resolved;
+
+  exerciseSetPlanList.innerHTML = setPlanDrafts
+    .map((plan, idx) => {
+      const linkBadge = formatSetPlanLinkBadge(plan);
+      const isLinked = Boolean(plan.link);
+      return `
+        <div class="set-plan-row" data-set-plan-index="${idx}">
+          <div class="set-plan-row-head">
+            <span class="set-plan-index">${idx + 1}</span>
+            <select data-set-plan-field="kind" data-set-plan-index="${idx}" aria-label="${idx + 1}세트 유형">
+              <option value="warmup" ${plan.kind === "warmup" ? "selected" : ""}>워밍업</option>
+              <option value="top" ${plan.kind === "top" ? "selected" : ""}>탑세트</option>
+              <option value="backoff" ${plan.kind === "backoff" ? "selected" : ""}>백오프</option>
+              <option value="work" ${plan.kind === "work" ? "selected" : ""}>본세트</option>
+            </select>
+            ${linkBadge ? `<span class="set-plan-link-badge">${escapeHtml(linkBadge)}</span>` : ""}
+            <button type="button" class="ghost-btn set-plan-remove-btn" data-set-plan-remove="${idx}" aria-label="${idx + 1}세트 삭제" ${setPlanDrafts.length <= 1 ? "disabled" : ""}>×</button>
+          </div>
+          <div class="set-plan-row-grid">
+            <label>
+              <span>중량</span>
+              <input type="number" inputmode="decimal" min="0" max="1000" step="any" data-set-plan-field="targetWeight" data-set-plan-index="${idx}" value="${plan.targetWeight}" ${isLinked ? "readonly" : ""}>
+            </label>
+            <label>
+              <span>최소</span>
+              <input type="number" inputmode="numeric" min="1" max="100" step="1" data-set-plan-field="minReps" data-set-plan-index="${idx}" value="${plan.minReps}">
+            </label>
+            <label>
+              <span>최대</span>
+              <input type="number" inputmode="numeric" min="1" max="100" step="1" data-set-plan-field="maxReps" data-set-plan-index="${idx}" value="${plan.maxReps}">
+            </label>
+            <label>
+              <span>RIR</span>
+              <select data-set-plan-field="targetRir" data-set-plan-index="${idx}">
+                <option value="" ${plan.targetRir == null ? "selected" : ""}>미지정</option>
+                <option value="0" ${plan.targetRir === 0 ? "selected" : ""}>0</option>
+                <option value="1" ${plan.targetRir === 1 ? "selected" : ""}>1</option>
+                <option value="2" ${plan.targetRir === 2 ? "selected" : ""}>2</option>
+                <option value="3" ${plan.targetRir === 3 ? "selected" : ""}>3</option>
+                <option value="4" ${plan.targetRir === 4 ? "selected" : ""}>4+</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function syncSetPlanModeFields() {
+  const isPerSet = setPlanMode === "per-set";
+  if (exerciseSetModeInput) {
+    exerciseSetModeInput.value = setPlanMode;
+  }
+  exerciseSetPlansEditor?.classList.toggle("hidden", !isPerSet);
+  if (isPerSet) {
+    if (setPlanDrafts.length === 0) {
+      setPlanDrafts = window.JYMLog.progressionPolicy.buildSetPlanPreset(
+        "top-backoff-10",
+        getEditorBaseExerciseForSetPlans(),
+        { basis: exerciseBackoffBasisInput?.value || "planned" }
+      );
+    }
+    renderSetPlansEditor();
+  }
+}
+
+function loadSetPlansForEditor(exercise = null) {
+  if (
+    exercise?.setMode === "per-set" &&
+    Array.isArray(exercise?.setPlans) &&
+    exercise.setPlans.length > 0
+  ) {
+    setPlanMode = "per-set";
+    setPlanDrafts = JSON.parse(JSON.stringify(exercise.setPlans));
+    const linkedBackoff = setPlanDrafts.find((p) => p.kind === "backoff" && p.link);
+    if (exerciseBackoffBasisInput) {
+      exerciseBackoffBasisInput.value = linkedBackoff?.link?.basis === "actual" ? "actual" : "planned";
+    }
+  } else {
+    setPlanMode = "uniform";
+    setPlanDrafts = [];
+    if (exerciseBackoffBasisInput) {
+      exerciseBackoffBasisInput.value = "planned";
+    }
+  }
+  syncSetPlanModeFields();
+}
+
 function syncStageDerivedFields() {
   if (exerciseStageDrafts.length === 0) {
     return;
@@ -2002,6 +2129,7 @@ function openExerciseEditor(
   );
 
   syncExerciseTypeFields();
+  loadSetPlansForEditor(exercise);
 
   showExerciseEditorLayer();
 }
@@ -2078,6 +2206,7 @@ function openExerciseCreator() {
   );
 
   syncExerciseTypeFields();
+  loadSetPlansForEditor(null);
 
   showExerciseEditorLayer();
 }
@@ -2254,7 +2383,16 @@ async function saveExerciseEditor(
     incrementKind: incrementKind.value,
     availableWeights: weightList.value,
     incrementUnit: exerciseIncrementInput.value,
-    increment: totalIncrement.value
+    increment: totalIncrement.value,
+    setMode: setPlanMode,
+    ...(setPlanMode === "per-set"
+      ? {
+          setPlans: window.JYMLog.progressionPolicy.normalizeSetPlans(
+            setPlanDrafts,
+            getEditorBaseExerciseForSetPlans()
+          )
+        }
+      : {})
   };
 
   saveExerciseEditorBtn.disabled =
@@ -2648,6 +2786,116 @@ function initialize(options = {}) {
   }
 
   recommendationMode.addEventListener("change", syncExerciseTypeFields);
+
+  exerciseSetModeInput?.addEventListener("change", () => {
+    setPlanMode = exerciseSetModeInput.value === "per-set" ? "per-set" : "uniform";
+    syncSetPlanModeFields();
+  });
+
+  exerciseBackoffBasisInput?.addEventListener("change", () => {
+    const nextBasis = exerciseBackoffBasisInput.value === "actual" ? "actual" : "planned";
+    setPlanDrafts = setPlanDrafts.map((p) =>
+      p.kind === "backoff" && p.link
+        ? { ...p, link: { ...p.link, basis: nextBasis } }
+        : p
+    );
+    renderSetPlansEditor();
+  });
+
+  exerciseSetPlansEditor?.addEventListener("click", (event) => {
+    const presetBtn = event.target.closest("[data-set-preset]");
+    if (presetBtn) {
+      const preset = presetBtn.dataset.setPreset;
+      setPlanMode = "per-set";
+      setPlanDrafts = window.JYMLog.progressionPolicy.buildSetPlanPreset(
+        preset,
+        getEditorBaseExerciseForSetPlans(),
+        { basis: exerciseBackoffBasisInput?.value || "planned" }
+      );
+      renderSetPlansEditor();
+      return;
+    }
+    const removeBtn = event.target.closest("[data-set-plan-remove]");
+    if (removeBtn) {
+      const removeIdx = Number(removeBtn.dataset.setPlanRemove);
+      if (setPlanDrafts.length <= 1 || !Number.isInteger(removeIdx)) return;
+      setPlanDrafts.splice(removeIdx, 1);
+      renderSetPlansEditor();
+    }
+  });
+
+  addSetPlanRowBtn?.addEventListener("click", () => {
+    if (setPlanDrafts.length >= 20) return;
+    const prev = setPlanDrafts[setPlanDrafts.length - 1];
+    const base = getEditorBaseExerciseForSetPlans();
+    setPlanDrafts.push({
+      planSetId: `pset-custom-${Date.now().toString(36)}-${setPlanDrafts.length + 1}`,
+      kind: prev?.kind === "warmup" ? "work" : (prev?.kind || "work"),
+      progressionRole: prev?.link ? "follow" : "independent",
+      targetWeight: prev?.targetWeight ?? base.weight,
+      minReps: prev?.minReps ?? base.min,
+      maxReps: prev?.maxReps ?? base.max,
+      targetRir: prev?.targetRir ?? null,
+      link: prev?.link ? { ...prev.link } : null
+    });
+    renderSetPlansEditor();
+  });
+
+  exerciseSetPlanList?.addEventListener("input", (event) => {
+    const el = event.target.closest("[data-set-plan-field]");
+    if (!el) return;
+    const idx = Number(el.dataset.setPlanIndex);
+    const field = el.dataset.setPlanField;
+    const row = setPlanDrafts[idx];
+    if (!row) return;
+    if (field === "targetWeight") {
+      row.targetWeight = Math.max(0, Number(el.value) || 0);
+      if (row.progressionRole === "driver" || !row.link) {
+        const resolved = window.JYMLog.progressionPolicy.resolveLinkedSetPlans(
+          setPlanDrafts,
+          getEditorBaseExerciseForSetPlans()
+        );
+        setPlanDrafts = resolved;
+        resolved.forEach((p, rIdx) => {
+          if (rIdx === idx) return;
+          const weightInput = exerciseSetPlanList.querySelector(
+            `input[data-set-plan-field="targetWeight"][data-set-plan-index="${rIdx}"]`
+          );
+          if (weightInput) weightInput.value = p.targetWeight;
+        });
+      }
+    } else if (field === "minReps") {
+      row.minReps = Math.min(100, Math.max(1, Math.round(Number(el.value) || 1)));
+      if (row.maxReps < row.minReps) row.maxReps = row.minReps;
+    } else if (field === "maxReps") {
+      row.maxReps = Math.min(100, Math.max(row.minReps, Math.round(Number(el.value) || row.minReps)));
+    }
+  });
+
+  exerciseSetPlanList?.addEventListener("change", (event) => {
+    const el = event.target.closest("[data-set-plan-field]");
+    if (!el) return;
+    const idx = Number(el.dataset.setPlanIndex);
+    const field = el.dataset.setPlanField;
+    const row = setPlanDrafts[idx];
+    if (!row) return;
+    if (field === "kind") {
+      row.kind = el.value;
+      if (row.kind === "warmup") {
+        row.progressionRole = "excluded";
+      } else if (row.kind === "top") {
+        row.progressionRole = "driver";
+        row.link = null;
+      } else if (row.kind === "backoff") {
+        row.progressionRole = row.link ? "follow" : "independent";
+      } else {
+        row.progressionRole = row.link ? "follow" : "independent";
+      }
+      renderSetPlansEditor();
+    } else if (field === "targetRir") {
+      row.targetRir = el.value === "" ? null : Number(el.value);
+    }
+  });
   if (exerciseTypeInput) {
     exerciseTypeInput.addEventListener(
       "change",

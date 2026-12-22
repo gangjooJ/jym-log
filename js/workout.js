@@ -195,34 +195,66 @@ window.JYMLog.workout = (() => {
   }
 
   function buildSessionSet(exercise, setIndex, seed = null, setId = null) {
+    const planSet =
+      exercise?.setMode === "per-set" && Array.isArray(exercise?.setPlans)
+        ? exercise.setPlans[setIndex] || null
+        : null;
     const hasKind =
       seed &&
       typeof seed.kind === "string" &&
       Object.hasOwn(progressionPolicy.setKinds, seed.kind);
     const hasRir = seed && progressionPolicy.isRir(seed.rir);
+    const resolvedKind = hasKind
+      ? seed.kind
+      : (planSet?.kind || "work");
+    const defaultWeight = planSet
+      ? Number(planSet.targetWeight) || 0
+      : Number(exercise?.weight ?? 0) || 0;
+    const defaultReps = planSet
+      ? Number(planSet.minReps) || 1
+      : Number(
+          exercise?.setTargets?.[setIndex] ??
+            exercise?.min ??
+            1
+        ) || 0;
     const set = {
       setId: setId || seed?.setId || createPlanId("set"),
       order: setIndex,
-      weight: Number(seed?.weight ?? exercise?.weight ?? 0) || 0,
-      reps:
-        Number(
-          seed?.reps ??
-            exercise?.setTargets?.[setIndex] ??
-            exercise?.min ??
-            1
-        ) || 0,
-      kind: hasKind ? seed.kind : "work",
+      weight: Number(seed?.weight ?? defaultWeight) || 0,
+      reps: Number(seed?.reps ?? defaultReps) || 0,
+      kind: resolvedKind,
       rir: hasRir ? seed.rir : null,
       done: Boolean(seed?.done),
       target:
         seed?.target && typeof seed.target === "object"
           ? cloneData(seed.target)
-          : buildSetTargetFromExercise(exercise, setIndex),
+          : planSet
+            ? {
+                weight: planSet.targetWeight,
+                minReps: planSet.minReps,
+                maxReps: planSet.maxReps,
+                rir: planSet.targetRir ?? null
+              }
+            : buildSetTargetFromExercise(exercise, setIndex),
       progression:
         seed?.progression && typeof seed.progression === "object"
           ? cloneData(seed.progression)
           : null
     };
+    if (planSet || seed?.planSetId) {
+      set.planSetId = seed?.planSetId || planSet?.planSetId || null;
+      set.targetWeight = Number(seed?.targetWeight ?? planSet?.targetWeight ?? set.weight) || 0;
+      set.minReps = Number(seed?.minReps ?? planSet?.minReps ?? set.reps) || 1;
+      set.maxReps = Math.max(set.minReps, Number(seed?.maxReps ?? planSet?.maxReps ?? set.minReps) || set.minReps);
+      set.targetRir = progressionPolicy.isRir(seed?.targetRir)
+        ? seed.targetRir
+        : (progressionPolicy.isRir(planSet?.targetRir) ? planSet.targetRir : null);
+      set.progressionRole = seed?.progressionRole || planSet?.progressionRole || "independent";
+      set.link = seed?.link !== undefined
+        ? (seed.link ? cloneData(seed.link) : null)
+        : (planSet?.link ? cloneData(planSet.link) : null);
+      set.manualWeightOverride = Boolean(seed?.manualWeightOverride);
+    }
     if (seed?.maxEffort === true && set.done && set.kind === "work" && set.rir === 0) {
       set.maxEffort = true;
     }
@@ -1016,6 +1048,34 @@ window.JYMLog.workout = (() => {
     };
   }
 
+  function recalculateActualLinkedSets(entry, sourcePlanSetId, actualWeight) {
+    if (!entry || !sourcePlanSetId || !Array.isArray(entry.sets)) {
+      return [];
+    }
+    const updatedSetIndices = [];
+    entry.sets.forEach((candidate, idx) => {
+      if (
+        !candidate?.link ||
+        candidate.link.sourceSetId !== sourcePlanSetId ||
+        candidate.link.basis !== "actual" ||
+        candidate.done ||
+        candidate.manualWeightOverride
+      ) {
+        return;
+      }
+      const nextWeight = progressionPolicy.computeLinkedWeight(
+        actualWeight,
+        candidate.link,
+        entry.exercise || {}
+      );
+      if (candidate.weight !== nextWeight) {
+        candidate.weight = nextWeight;
+        updatedSetIndices.push(idx);
+      }
+    });
+    return updatedSetIndices;
+  }
+
   function updateSet(
     exerciseIndex,
     setIndex,
@@ -1028,8 +1088,19 @@ window.JYMLog.workout = (() => {
     );
 
     const normalized = normalizeSetFieldValue(field,value);
-    if (normalized !== set[field]) delete set.maxEffort;
+    const changed = normalized !== set[field];
+    if (changed) delete set.maxEffort;
     set[field] = normalized;
+
+    if (field === "weight" && hasSessionPlan()) {
+      const entry = state.sessionPlan.entries[exerciseIndex];
+      if (changed && set.link) {
+        set.manualWeightOverride = true;
+      }
+      if (entry && set.planSetId) {
+        recalculateActualLinkedSets(entry, set.planSetId, normalized);
+      }
+    }
 
     /*
     * 완료된 세트의 값을 무효한 값으로 바꾸면
@@ -1476,12 +1547,38 @@ window.JYMLog.workout = (() => {
     return true;
   }
 
-  function sanitizeExerciseForRoutinePlan(exercise, targetSets, orderIndex) {
+  function sanitizeExerciseForRoutinePlan(exercise, targetSets, orderIndex, entrySets = null) {
     const clean = cloneData(exercise || {});
     const safeSets = Math.max(1, Math.floor(Number(targetSets) || 1));
     clean.sets = safeSets;
     clean.order = orderIndex;
     delete clean.done;
+
+    if (clean.setMode === "per-set") {
+      let rawPlans = [];
+      if (Array.isArray(entrySets) && entrySets.length > 0 && entrySets.length === safeSets) {
+        rawPlans = entrySets.map((s, idx) => ({
+          planSetId: s.planSetId || `pset-${idx + 1}`,
+          kind: s.kind || "work",
+          progressionRole: s.progressionRole || (s.kind === "warmup" ? "excluded" : s.link ? "follow" : "independent"),
+          targetWeight: Number(s.targetWeight ?? s.weight ?? clean.weight) || 0,
+          minReps: Number(s.minReps ?? clean.min ?? 1) || 1,
+          maxReps: Number(s.maxReps ?? clean.max ?? s.minReps ?? clean.min ?? 1) || 1,
+          targetRir: progressionPolicy.isRir(s.targetRir) ? s.targetRir : null,
+          link: s.link ? cloneData(s.link) : null
+        }));
+      } else if (Array.isArray(clean.setPlans) && clean.setPlans.length > 0) {
+        const base = clean.setPlans;
+        const pad = base[base.length - 1];
+        rawPlans = Array.from({ length: safeSets }, (_, idx) => {
+          const item = base[idx] || { ...pad, planSetId: `pset-${idx + 1}` };
+          return cloneData(item);
+        });
+      }
+      if (rawPlans.length > 0) {
+        clean.setPlans = progressionPolicy.normalizeSetPlans(rawPlans, clean);
+      }
+    }
 
     const resizeTargets = (arr, fallback) => {
       const base = Array.isArray(arr) && arr.length > 0 ? arr : [fallback];
@@ -1573,7 +1670,8 @@ window.JYMLog.workout = (() => {
       const plannedExercise = sanitizeExerciseForRoutinePlan(
         entry.exercise,
         targetSetCount,
-        nextExercises.length
+        nextExercises.length,
+        isPartialChild || entry.status === "skipped" ? null : entry.sets
       );
       nextExercises.push(plannedExercise);
 

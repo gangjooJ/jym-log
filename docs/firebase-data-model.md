@@ -574,10 +574,19 @@ workoutSessions/{sessionId}
 - **하위 호환**: `sessionPlan`이 없는 기존 `v0.4.0` / `dev.1` 데이터는 `ensureSessionPlan()`이 `workout.exercises`와 `state.sets["{exIdx}-{setIdx}"]`로부터 자동 정규화해 완료 세트를 보존한다. 변경 시마다 `state.sets`·`state.activeExercise`가 파생 동기화된다.
 - **원본 루틴 반영 규칙**: 기본값은 `오늘 운동에만 반영`. `기존 루틴에도 반영` 선택 시 `partial-replaced` 부모와 대체 자식을 1개 대체 종목(`plannedTotalSets` 복원, 완료 표시/당일 수행값 미복사)으로 정리하며, `skipped` 항목은 자동 삭제하지 않고 유지한다. 원본 수정 시각/핑거프린트가 다르면 `routine/conflict`로 덮어쓰기를 차단한다.
 
-### `v0.4.1 dev.3 → v0.5.0` 확장 경계 (예정)
+### `v0.4.1 dev.3 → v0.5.0` 확장 경계
 
 - **`v0.4.1 dev.3`**: `entry.sets[]`(`setId` 기반)에서 세트 추가·삭제·순서 변경을 구현한다.
-- **`v0.5.0`**: 세트 객체의 `target`·`progression`과 `sessionPlan.programContext` 슬롯을 채워 세트별 독립 증량·메인/백오프 연동·다주간 프로그램을 지원한다.
+- **`v0.5.0` 묶음 1 (구현)**:
+  - **최상위 `schemaVersion: 1` 유지**: 프로덕션 `firestore.rules`의 `request.resource.data.schemaVersion == 1` 제약을 변경 없이 통과하도록 루틴·진행 중 상태·완료 세션의 최상위 `schemaVersion`은 `1`을 그대로 유지하고, `setMode`·`setPlans`를 옵셔널 필드로 확장한다.
+  - **루틴 종목 확장 (`routines/{routineId}.exercises[]`)**:
+    - `setMode`: `"uniform"`(기본, v0.4.x 호환) | `"per-set"`
+    - `setPlans[]` (`setMode === "per-set"`일 때만 존재):
+      - `{ planSetId, kind: "warmup"|"top"|"backoff"|"work", progressionRole: "driver"|"follow"|"independent"|"excluded", targetWeight, minReps, maxReps, targetRir: null|0..4, link: null|{ sourceSetId, mode: "percent"|"offset", value, basis: "planned"|"actual" } }`
+    - 대표 요약 필드(`weight`, `sets`, `min`, `max`)는 기존 화면·집계 호환성을 위해 항상 동기 유지한다.
+  - **진행 중 `sessionPlan.entries[].sets[]` 확장**: `planSetId`, `targetWeight`, `minReps`, `maxReps`, `targetRir`, `progressionRole`, `link`, `manualWeightOverride`.
+  - **완료 세션 `workoutSessions/{sessionId}.exercises[]` 확장**: `progressionSnapshot.setMode`, `progressionSnapshot.setPlans[]`, 세트별 `planSetId`·`progressionRole`·`targetWeight`·`minReps`·`maxReps`·`targetRir`·`link` 보존.
+  - **정책**: 워밍업 세트는 판정 제외(`excluded`)하되 탑세트 비율 연동(50%/75%)으로 목표 중량이 함께 재계산되며, 백오프 연동 기준은 `planned`(기본) 및 `actual`(실시간, 미완료·미수정 세트만) 모두 지원한다. 탑세트 성공·백오프 일부 미달 시 탑세트 증량 추천과 백오프 미달 참고 안내(A안)를 함께 제공한다.
 
 ---
 
