@@ -109,10 +109,12 @@ window.JYMLog.workout = (() => {
     overrideRoutineName: null,
 
     activeExercise: 0,
+    activeEntryId: null,
     started: false,
     startedAt: null,
     completedAt: null,
     sets: {},
+    sessionPlan: null,
     fatigue: 3,
     stopReason: null,
     completed: false,
@@ -122,8 +124,347 @@ window.JYMLog.workout = (() => {
   function createDefaultState() {
     return {
       ...defaultState,
-      sets: {}
+      sets: {},
+      sessionPlan: null
     };
+  }
+
+  function createPlanId(prefix) {
+    if (
+      typeof window !== "undefined" &&
+      window.crypto &&
+      typeof window.crypto.randomUUID === "function"
+    ) {
+      return `${prefix}-${window.crypto.randomUUID()}`;
+    }
+
+    return [
+      prefix,
+      Date.now(),
+      Math.random().toString(36).slice(2, 8)
+    ].join("-");
+  }
+
+  function cloneData(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function computeRoutineFingerprint(exerciseList) {
+    const normalized = (Array.isArray(exerciseList) ? exerciseList : []).map(
+      (ex, idx) => ({
+        id: String(ex?.id || ""),
+        order: Number(ex?.order ?? idx),
+        name: String(ex?.name || ""),
+        templateId: String(ex?.templateId || ""),
+        equipment: String(ex?.equipment || "other"),
+        weight: Number(ex?.weight) || 0,
+        sets: Number(ex?.sets) || 0,
+        min: Number(ex?.min) || 0,
+        max: Number(ex?.max) || 0,
+        rest: Number(ex?.rest) || 0,
+        increment: Number(ex?.increment) || 0,
+        type: String(ex?.type || "")
+      })
+    );
+    return JSON.stringify(normalized);
+  }
+
+  function getRoutineUpdatedAtMillis(routine) {
+    if (!routine) return 0;
+    if (typeof routine.updatedAt?.toMillis === "function") {
+      return routine.updatedAt.toMillis();
+    }
+    const direct = Number(routine.updatedAtMillis ?? routine.updatedAt);
+    return Number.isFinite(direct) && direct > 0 ? direct : 0;
+  }
+
+  function buildSetTargetFromExercise(exercise, setIndex) {
+    const minReps = Number(
+      exercise?.setTargets?.[setIndex] ?? exercise?.min ?? 1
+    ) || 1;
+    const maxReps = Math.max(
+      minReps,
+      Number(exercise?.max ?? minReps) || minReps
+    );
+    return {
+      weight: Number(exercise?.weight) || 0,
+      minReps,
+      maxReps,
+      rir: null
+    };
+  }
+
+  function buildSessionSet(exercise, setIndex, seed = null, setId = null) {
+    const hasKind =
+      seed &&
+      typeof seed.kind === "string" &&
+      Object.hasOwn(progressionPolicy.setKinds, seed.kind);
+    const hasRir = seed && progressionPolicy.isRir(seed.rir);
+    const set = {
+      setId: setId || seed?.setId || createPlanId("set"),
+      order: setIndex,
+      weight: Number(seed?.weight ?? exercise?.weight ?? 0) || 0,
+      reps:
+        Number(
+          seed?.reps ??
+            exercise?.setTargets?.[setIndex] ??
+            exercise?.min ??
+            1
+        ) || 0,
+      kind: hasKind ? seed.kind : "work",
+      rir: hasRir ? seed.rir : null,
+      done: Boolean(seed?.done),
+      target:
+        seed?.target && typeof seed.target === "object"
+          ? cloneData(seed.target)
+          : buildSetTargetFromExercise(exercise, setIndex),
+      progression:
+        seed?.progression && typeof seed.progression === "object"
+          ? cloneData(seed.progression)
+          : null
+    };
+    if (seed?.maxEffort === true && set.done && set.kind === "work" && set.rir === 0) {
+      set.maxEffort = true;
+    }
+    return set;
+  }
+
+  function buildSessionEntry(exercise, index, options = {}) {
+    const normalizedExercise = normalizeExercise(
+      cloneData(exercise || {}),
+      index
+    );
+    const plannedTotalSets = Math.max(
+      1,
+      Math.floor(
+        Number(options.plannedTotalSets ?? normalizedExercise.sets) || 1
+      )
+    );
+    const setCount = Math.max(
+      0,
+      Math.floor(
+        Number(
+          options.setCount ?? normalizedExercise.sets
+        ) || 0
+      )
+    );
+    const seedSets = Array.isArray(options.sets)
+      ? options.sets
+      : null;
+
+    const sets = seedSets
+      ? seedSets.map((s, sIdx) =>
+          buildSessionSet(normalizedExercise, sIdx, s, s?.setId)
+        )
+      : Array.from({ length: setCount }, (_, sIdx) =>
+          buildSessionSet(
+            normalizedExercise,
+            sIdx,
+            options.legacySetsMap?.[`${index}-${sIdx}`] || null
+          )
+        );
+
+    normalizedExercise.order = index;
+    if (options.status !== "partial-replaced") {
+      normalizedExercise.sets = sets.length;
+    }
+
+    return {
+      entryId: options.entryId || createPlanId("entry"),
+      order: index,
+      origin: options.origin || "planned",
+      status: options.status || "active",
+      originExerciseId:
+        options.originExerciseId !== undefined
+          ? options.originExerciseId
+          : normalizedExercise.id || null,
+      replacedFromEntryId: options.replacedFromEntryId || null,
+      plannedTotalSets,
+      exercise: normalizedExercise,
+      sets
+    };
+  }
+
+  function isEntryNavigable(entry) {
+    return Boolean(entry && entry.status !== "skipped");
+  }
+
+  function hasSessionPlan() {
+    return Boolean(
+      state.sessionPlan &&
+      Array.isArray(state.sessionPlan.entries) &&
+      state.sessionPlan.entries.length > 0
+    );
+  }
+
+  function syncLegacyStateFromSessionPlan() {
+    if (!hasSessionPlan()) {
+      return;
+    }
+
+    const entries = state.sessionPlan.entries;
+    const derivedSets = {};
+
+    entries.forEach((entry, entryIndex) => {
+      entry.order = entryIndex;
+      if (entry.exercise) {
+        entry.exercise.order = entryIndex;
+      }
+      (entry.sets || []).forEach((set, setIndex) => {
+        set.order = setIndex;
+        const legacySet = {
+          weight: Number(set.weight) || 0,
+          reps: Number(set.reps) || 0,
+          kind: Object.hasOwn(progressionPolicy.setKinds, set.kind)
+            ? set.kind
+            : "work",
+          rir: progressionPolicy.isRir(set.rir) ? set.rir : null,
+          done: Boolean(set.done)
+        };
+        if (set.maxEffort === true) {
+          legacySet.maxEffort = true;
+        }
+        derivedSets[`${entryIndex}-${setIndex}`] = legacySet;
+      });
+    });
+
+    state.sets = derivedSets;
+
+    if (state.activeEntryId === null) {
+      state.activeExercise = -1;
+      return;
+    }
+
+    const activeIdx = entries.findIndex(
+      (entry) => entry.entryId === state.activeEntryId
+    );
+    if (activeIdx >= 0 && isEntryNavigable(entries[activeIdx])) {
+      state.activeExercise = activeIdx;
+      return;
+    }
+
+    const firstActiveIdx = entries.findIndex(
+      (entry) => isEntryNavigable(entry)
+    );
+    if (firstActiveIdx >= 0) {
+      state.activeEntryId = entries[firstActiveIdx].entryId;
+      state.activeExercise = firstActiveIdx;
+    } else {
+      state.activeEntryId = null;
+      state.activeExercise = -1;
+    }
+  }
+
+  function createSessionPlanFromExercises(exerciseList, routineMeta = null, legacySetsMap = null) {
+    const entries = (Array.isArray(exerciseList) ? exerciseList : []).map(
+      (exercise, index) =>
+        buildSessionEntry(exercise, index, {
+          origin: "planned",
+          status: "active",
+          legacySetsMap
+        })
+    );
+
+    return {
+      schemaVersion: 1,
+      sourceRoutineId: String(
+        routineMeta?.id ||
+        state.routineId ||
+        exerciseList?.[0]?.routineId ||
+        "main"
+      ),
+      baseRoutineUpdatedAtMillis: getRoutineUpdatedAtMillis(routineMeta),
+      baseRoutineFingerprint: computeRoutineFingerprint(exerciseList),
+      modified: false,
+      programContext: null,
+      entries
+    };
+  }
+
+  function ensureSessionPlan(options = {}) {
+    if (hasSessionPlan()) {
+      syncLegacyStateFromSessionPlan();
+      return state.sessionPlan;
+    }
+
+    const activeRoutine =
+      window.JYMLog.routines?.routines?.find(
+        (item) => item.id === state.routineId
+      ) || window.JYMLog.routines?.activeRoutine;
+
+    state.sessionPlan = createSessionPlanFromExercises(
+      exercises,
+      activeRoutine,
+      state.sets || {}
+    );
+
+    const legacyIndex = Number(state.activeExercise);
+    const targetIndex =
+      Number.isInteger(legacyIndex) &&
+      legacyIndex >= 0 &&
+      legacyIndex < state.sessionPlan.entries.length
+        ? legacyIndex
+        : 0;
+    state.activeEntryId =
+      state.sessionPlan.entries[targetIndex]?.entryId || null;
+
+    syncLegacyStateFromSessionPlan();
+
+    if (options.persist) {
+      saveState();
+    }
+
+    return state.sessionPlan;
+  }
+
+  function getSessionPlan() {
+    return hasSessionPlan() ? state.sessionPlan : null;
+  }
+
+  function getSessionEntries() {
+    return hasSessionPlan() ? state.sessionPlan.entries : [];
+  }
+
+  function getActiveEntry() {
+    if (!hasSessionPlan()) {
+      return null;
+    }
+    if (!state.activeEntryId) {
+      return null;
+    }
+    const found = state.sessionPlan.entries.find(
+      (entry) =>
+        entry.entryId === state.activeEntryId &&
+        isEntryNavigable(entry)
+    );
+    return found || null;
+  }
+
+  function findNextActiveEntryId(fromIndex) {
+    const entries = getSessionEntries();
+    if (entries.length === 0) {
+      return null;
+    }
+    for (let i = fromIndex + 1; i < entries.length; i += 1) {
+      if (isEntryNavigable(entries[i])) {
+        return entries[i].entryId;
+      }
+    }
+    for (let i = 0; i < fromIndex; i += 1) {
+      if (isEntryNavigable(entries[i])) {
+        return entries[i].entryId;
+      }
+    }
+    return null;
+  }
+
+  function getActiveWorkoutExercises() {
+    if (!hasSessionPlan()) {
+      return [...exercises];
+    }
+    return state.sessionPlan.entries
+      .filter((entry) => entry.status !== "skipped")
+      .map((entry) => entry.exercise);
   }
 
   let state =
@@ -524,6 +865,18 @@ window.JYMLog.workout = (() => {
     exerciseIndex,
     setIndex
   ) {
+    if (hasSessionPlan()) {
+      const entry = state.sessionPlan.entries[exerciseIndex];
+      const planSet = entry?.sets?.[setIndex];
+      if (planSet) {
+        return planSet;
+      }
+      return createDefaultSet(
+        entry?.exercise,
+        setIndex
+      );
+    }
+
     const key =
       `${exerciseIndex}-${setIndex}`;
 
@@ -541,6 +894,21 @@ window.JYMLog.workout = (() => {
     exerciseIndex,
     setIndex
   ) {
+    if (hasSessionPlan()) {
+      const entry = state.sessionPlan.entries[exerciseIndex];
+      if (entry) {
+        if (!entry.sets[setIndex]) {
+          entry.sets[setIndex] = buildSessionSet(
+            entry.exercise,
+            setIndex
+          );
+          syncLegacyStateFromSessionPlan();
+          saveState();
+        }
+        return entry.sets[setIndex];
+      }
+    }
+
     const key =
       `${exerciseIndex}-${setIndex}`;
 
@@ -673,25 +1041,33 @@ window.JYMLog.workout = (() => {
       set.done = false;
     }
 
+    syncLegacyStateFromSessionPlan();
     saveState();
 
     return set;
   }
 
   function updateSetDetail(exerciseIndex, setIndex, field, value) {
-    if (!Number.isInteger(setIndex) || setIndex < 0 || !exercises[exerciseIndex] ||
-        setIndex >= exercises[exerciseIndex].sets || state.completed) {
+    const targetExercise = hasSessionPlan()
+      ? state.sessionPlan.entries[exerciseIndex]?.exercise
+      : exercises[exerciseIndex];
+    const targetSetCount = hasSessionPlan()
+      ? (state.sessionPlan.entries[exerciseIndex]?.sets?.length || 0)
+      : (targetExercise?.sets || 0);
+    if (!Number.isInteger(setIndex) || setIndex < 0 || !targetExercise ||
+        setIndex >= targetSetCount || state.completed) {
       throw new Error("수정할 수 없는 세트입니다.");
     }
     const validKind = field === "kind" && typeof value === "string" && Object.hasOwn(progressionPolicy.setKinds, value);
     const validRir = field === "rir" && (value === null || progressionPolicy.isRir(value));
     const set = getSet(exerciseIndex, setIndex);
     const validAssessment = field === "maxEffort" && typeof value === "boolean" &&
-      setIndex === exercises[exerciseIndex].sets - 1 && set.kind === "work" && set.rir === 0 &&
-      exercises[exerciseIndex].progressionPolicy?.recommendationMode === "adaptive";
+      setIndex === targetSetCount - 1 && set.kind === "work" && set.rir === 0 &&
+      targetExercise.progressionPolicy?.recommendationMode === "adaptive";
     if (validKind || validRir || validAssessment) {
       set[field] = value;
       if (set.kind !== "work" || set.rir !== 0 || !set.maxEffort) delete set.maxEffort;
+      syncLegacyStateFromSessionPlan();
       saveState();
       return set;
     }
@@ -713,6 +1089,7 @@ window.JYMLog.workout = (() => {
     */
     if (set.done) {
       set.done = false;
+      syncLegacyStateFromSessionPlan();
       saveState();
 
       return false;
@@ -728,17 +1105,410 @@ window.JYMLog.workout = (() => {
     }
 
     set.done = true;
+    syncLegacyStateFromSessionPlan();
     saveState();
 
+    return true;
+  }
+
+  function setActiveEntryById(entryId) {
+    if (!hasSessionPlan()) {
+      return false;
+    }
+    const index = state.sessionPlan.entries.findIndex(
+      (entry) => entry.entryId === entryId && isEntryNavigable(entry)
+    );
+    if (index < 0) {
+      return false;
+    }
+    state.activeEntryId = entryId;
+    state.activeExercise = index;
+    saveState();
     return true;
   }
 
   function setActiveExercise(
     exerciseIndex
   ) {
+    if (hasSessionPlan()) {
+      const entry = state.sessionPlan.entries[exerciseIndex];
+      if (isEntryNavigable(entry)) {
+        state.activeEntryId = entry.entryId;
+        state.activeExercise = exerciseIndex;
+        saveState();
+        return;
+      }
+    }
     state.activeExercise =
       exerciseIndex;
     saveState();
+  }
+
+  function assertEditableWorkout() {
+    if (!state.started || state.completed) {
+      throw new Error("진행 중인 운동에서만 구성을 변경할 수 있습니다.");
+    }
+    ensureSessionPlan();
+  }
+
+  function moveSessionEntry(entryId, direction) {
+    assertEditableWorkout();
+    const entries = state.sessionPlan.entries;
+    const index = entries.findIndex((entry) => entry.entryId === entryId);
+    const step = direction < 0 ? -1 : 1;
+    const targetIndex = index + step;
+    if (index < 0 || targetIndex < 0 || targetIndex >= entries.length) {
+      return false;
+    }
+
+    const [moved] = entries.splice(index, 1);
+    entries.splice(targetIndex, 0, moved);
+    state.sessionPlan.modified = true;
+    syncLegacyStateFromSessionPlan();
+    saveState();
+    return true;
+  }
+
+  function toggleSkipSessionEntry(entryId, options = {}) {
+    assertEditableWorkout();
+    const entries = state.sessionPlan.entries;
+    const index = entries.findIndex((entry) => entry.entryId === entryId);
+    if (index < 0) {
+      throw new Error("대상 운동을 찾을 수 없습니다.");
+    }
+
+    const entry = entries[index];
+    if (entry.status === "partial-replaced") {
+      throw new Error("완료 세트가 보존된 부분 교체 항목은 건너뛸 수 없습니다.");
+    }
+
+    if (entry.status === "skipped") {
+      entry.status = "active";
+      if (!state.activeEntryId) {
+        state.activeEntryId = entry.entryId;
+      }
+      state.sessionPlan.modified = true;
+      syncLegacyStateFromSessionPlan();
+      saveState();
+      return { changed: true, status: "active", activeEntryId: state.activeEntryId };
+    }
+
+    const completedCount = (entry.sets || []).filter((s) => Boolean(s?.done)).length;
+    if (completedCount > 0 && !options.force) {
+      return {
+        changed: false,
+        needsConfirm: true,
+        completedCount
+      };
+    }
+
+    entry.status = "skipped";
+    if (state.activeEntryId === entry.entryId) {
+      state.activeEntryId = findNextActiveEntryId(index);
+    }
+    state.sessionPlan.modified = true;
+    syncLegacyStateFromSessionPlan();
+    saveState();
+    return {
+      changed: true,
+      status: "skipped",
+      activeEntryId: state.activeEntryId
+    };
+  }
+
+  function addSessionEntry(exerciseInput, options = {}) {
+    assertEditableWorkout();
+    const entries = state.sessionPlan.entries;
+    const insertAfterIndex = options.insertAfterEntryId
+      ? entries.findIndex((item) => item.entryId === options.insertAfterEntryId)
+      : entries.length - 1;
+    const insertIndex =
+      insertAfterIndex >= 0 ? insertAfterIndex + 1 : entries.length;
+
+    const newEntry = buildSessionEntry(exerciseInput, insertIndex, {
+      origin: "added",
+      status: "active",
+      originExerciseId: null,
+      replacedFromEntryId: null
+    });
+
+    entries.splice(insertIndex, 0, newEntry);
+    state.activeEntryId = newEntry.entryId;
+    state.sessionPlan.modified = true;
+    syncLegacyStateFromSessionPlan();
+    saveState();
+    return newEntry;
+  }
+
+  function removeSessionEntry(entryId, options = {}) {
+    assertEditableWorkout();
+    const entries = state.sessionPlan.entries;
+    const index = entries.findIndex((item) => item.entryId === entryId);
+    if (index < 0) {
+      throw new Error("삭제할 운동을 찾을 수 없습니다.");
+    }
+
+    const entry = entries[index];
+    if (entry.origin !== "added") {
+      throw new Error("예정된 운동은 삭제 대신 건너뛰기를 사용해 주세요.");
+    }
+
+    const completedCount = (entry.sets || []).filter((s) => Boolean(s?.done)).length;
+    if (completedCount > 0 && !options.force) {
+      return {
+        changed: false,
+        needsConfirm: true,
+        completedCount
+      };
+    }
+
+    entries.splice(index, 1);
+    if (state.activeEntryId === entry.entryId) {
+      state.activeEntryId = findNextActiveEntryId(Math.max(-1, index - 1));
+    }
+    state.sessionPlan.modified = true;
+    syncLegacyStateFromSessionPlan();
+    saveState();
+    return {
+      changed: true,
+      activeEntryId: state.activeEntryId
+    };
+  }
+
+  function replaceSessionEntry(entryId, replacementInput) {
+    assertEditableWorkout();
+    const entries = state.sessionPlan.entries;
+    const index = entries.findIndex((item) => item.entryId === entryId);
+    if (index < 0) {
+      throw new Error("교체할 운동을 찾을 수 없습니다.");
+    }
+
+    const entry = entries[index];
+    if (entry.status === "partial-replaced") {
+      throw new Error("이미 부분 교체로 보존된 항목입니다.");
+    }
+
+    const completedSets = (entry.sets || []).filter((s) => Boolean(s?.done));
+    const originalPlannedSets = Math.max(
+      1,
+      Number(entry.plannedTotalSets || entry.exercise?.sets || entry.sets?.length) || 1
+    );
+
+    if (completedSets.length === 0) {
+      const replacedEntry = buildSessionEntry(replacementInput, index, {
+        entryId: entry.entryId,
+        origin: "replaced",
+        status: "active",
+        originExerciseId: entry.originExerciseId || entry.exercise?.id || null,
+        replacedFromEntryId: entry.replacedFromEntryId || null,
+        plannedTotalSets: Math.max(
+          1,
+          Number(replacementInput?.sets ?? originalPlannedSets) || 1
+        )
+      });
+      entries[index] = replacedEntry;
+      state.activeEntryId = replacedEntry.entryId;
+      state.sessionPlan.modified = true;
+      syncLegacyStateFromSessionPlan();
+      saveState();
+      return { mode: "replaced", entry: replacedEntry, preservedEntry: null };
+    }
+
+    // 부분 교체: 완료 세트는 기존 항목에 그대로 보존하고 남은 세트로 대체 항목을 생성한다.
+    const remainingSetCount = Math.max(
+      1,
+      Number(
+        replacementInput?.sets ??
+        Math.max(1, originalPlannedSets - completedSets.length)
+      ) || 1
+    );
+    entry.status = "partial-replaced";
+    entry.sets = completedSets.map((set, sIdx) => ({
+      ...set,
+      order: sIdx
+    }));
+
+    const replacementEntry = buildSessionEntry(replacementInput, index + 1, {
+      origin: "replaced",
+      status: "active",
+      originExerciseId: entry.originExerciseId || entry.exercise?.id || null,
+      replacedFromEntryId: entry.entryId,
+      plannedTotalSets: originalPlannedSets,
+      setCount: remainingSetCount
+    });
+
+    entries.splice(index + 1, 0, replacementEntry);
+    state.activeEntryId = replacementEntry.entryId;
+    state.sessionPlan.modified = true;
+    syncLegacyStateFromSessionPlan();
+    saveState();
+    return {
+      mode: "partial-replaced",
+      entry: replacementEntry,
+      preservedEntry: entry
+    };
+  }
+
+  function sanitizeExerciseForRoutinePlan(exercise, targetSets, orderIndex) {
+    const clean = cloneData(exercise || {});
+    const safeSets = Math.max(1, Math.floor(Number(targetSets) || 1));
+    clean.sets = safeSets;
+    clean.order = orderIndex;
+    delete clean.done;
+
+    const resizeTargets = (arr, fallback) => {
+      const base = Array.isArray(arr) && arr.length > 0 ? arr : [fallback];
+      const pad = Number(base[base.length - 1]) || fallback;
+      return Array.from({ length: safeSets }, (_, idx) => Number(base[idx] ?? pad) || fallback);
+    };
+    const fallbackReps = Number(clean.min || clean.max || 1) || 1;
+    if (Array.isArray(clean.setTargets)) {
+      clean.setTargets = resizeTargets(clean.setTargets, fallbackReps);
+    }
+    if (clean.progressionPolicy && Array.isArray(clean.progressionPolicy.stages)) {
+      clean.progressionPolicy.stages = clean.progressionPolicy.stages.map((stage) => ({
+        ...stage,
+        setTargets: resizeTargets(stage?.setTargets, fallbackReps)
+      }));
+    }
+    if (Array.isArray(clean.plannedReps)) {
+      clean.plannedReps = resizeTargets(clean.plannedReps, fallbackReps);
+    }
+
+    return normalizeExercise(clean, orderIndex);
+  }
+
+  function buildRoutineUpdatePreview(originalRoutine = null) {
+    const plan = getSessionPlan();
+    const fallbackExercises = Array.isArray(originalRoutine?.exercises)
+      ? originalRoutine.exercises
+      : exercises;
+
+    if (!plan) {
+      return {
+        hasChanges: false,
+        changes: [],
+        nextExercises: fallbackExercises.map((ex, idx) =>
+          sanitizeExerciseForRoutinePlan(ex, ex.sets, idx)
+        )
+      };
+    }
+
+    const entries = plan.entries || [];
+    const partialParentIds = new Set(
+      entries
+        .filter(
+          (entry) =>
+            entry.status === "partial-replaced"
+        )
+        .map((entry) => entry.entryId)
+    );
+    const parentById = new Map(entries.map((entry) => [entry.entryId, entry]));
+    const originalById = new Map(
+      fallbackExercises.map((ex) => [String(ex?.id || ""), ex])
+    );
+
+    const nextExercises = [];
+    const changes = [];
+
+    entries.forEach((entry) => {
+      // 부분 교체 부모 항목은 자식 대체 항목과 1종목으로 합쳐 중복 저장을 방지한다.
+      if (
+        entry.status === "partial-replaced" &&
+        entries.some((child) => child.replacedFromEntryId === entry.entryId)
+      ) {
+        return;
+      }
+
+      const isPartialChild =
+        entry.replacedFromEntryId &&
+        partialParentIds.has(entry.replacedFromEntryId);
+
+      const targetSetCount = isPartialChild
+        ? Math.max(
+            1,
+            Number(
+              entry.plannedTotalSets ||
+              parentById.get(entry.replacedFromEntryId)?.plannedTotalSets ||
+              entry.exercise?.sets
+            ) || 1
+          )
+        : entry.status === "skipped"
+          ? Math.max(
+              1,
+              Number(entry.plannedTotalSets || entry.exercise?.sets) || 1
+            )
+          : Math.max(
+              1,
+              Number(entry.exercise?.sets || entry.sets?.length) || 1
+            );
+
+      const plannedExercise = sanitizeExerciseForRoutinePlan(
+        entry.exercise,
+        targetSetCount,
+        nextExercises.length
+      );
+      nextExercises.push(plannedExercise);
+
+      if (isPartialChild) {
+        const parent = parentById.get(entry.replacedFromEntryId);
+        changes.push({
+          type: "partial-replace",
+          entryId: entry.entryId,
+          before: `${parent?.exercise?.name || "이전 종목"} · ${targetSetCount}세트`,
+          after: `${plannedExercise.name} · ${targetSetCount}세트 (부분 교체 → 1종목으로 정리)`
+        });
+      } else if (entry.origin === "replaced") {
+        const originEx = entry.originExerciseId
+          ? originalById.get(String(entry.originExerciseId))
+          : null;
+        changes.push({
+          type: "replace",
+          entryId: entry.entryId,
+          before: originEx ? `${originEx.name} · ${originEx.sets}세트` : "기존 종목",
+          after: `${plannedExercise.name} · ${plannedExercise.sets}세트`
+        });
+      } else if (entry.origin === "added") {
+        changes.push({
+          type: "add",
+          entryId: entry.entryId,
+          before: null,
+          after: `${plannedExercise.name} · ${plannedExercise.sets}세트 추가`
+        });
+      } else if (entry.status === "skipped") {
+        changes.push({
+          type: "skipped-kept",
+          entryId: entry.entryId,
+          before: `${plannedExercise.name}`,
+          after: "유지 (오늘 건너뜀)"
+        });
+      }
+    });
+
+    const originalOrderIds = fallbackExercises.map((ex) => String(ex?.id || ""));
+    const nextOrderIds = nextExercises
+      .map((ex) => String(ex?.id || ""))
+      .filter((id) => originalOrderIds.includes(id));
+    const filteredOriginalOrder = originalOrderIds.filter((id) =>
+      nextOrderIds.includes(id)
+    );
+    if (
+      nextOrderIds.length === filteredOriginalOrder.length &&
+      nextOrderIds.some((id, idx) => id !== filteredOriginalOrder[idx])
+    ) {
+      changes.push({
+        type: "reorder",
+        entryId: null,
+        before: "기존 순서",
+        after: nextExercises.map((ex) => ex.name).join(" → ")
+      });
+    }
+
+    return {
+      hasChanges: Boolean(plan.modified || changes.length > 0),
+      changes,
+      nextExercises
+    };
   }
 
   function beginWorkout(
@@ -752,6 +1522,7 @@ window.JYMLog.workout = (() => {
       state.started &&
       !state.completed
     ) {
+      ensureSessionPlan();
       return state;
     }
 
@@ -836,6 +1607,19 @@ window.JYMLog.workout = (() => {
         Date.now();
     }
 
+    const sourceRoutine =
+      window.JYMLog.routines?.routines?.find(
+        (item) => item.id === routineId
+      ) || activeRoutine;
+    state.sessionPlan = createSessionPlanFromExercises(
+      exercises,
+      sourceRoutine,
+      null
+    );
+    state.activeEntryId =
+      state.sessionPlan.entries[0]?.entryId || null;
+    syncLegacyStateFromSessionPlan();
+
     saveState();
 
     return state;
@@ -883,6 +1667,15 @@ window.JYMLog.workout = (() => {
   }
 
   function getTotalPlannedSetCount() {
+    if (hasSessionPlan()) {
+      return state.sessionPlan.entries
+        .filter((entry) => entry.status !== "skipped")
+        .reduce(
+          (total, entry) => total + (entry.sets?.length || 0),
+          0
+        );
+    }
+
     return exercises.reduce(
       (total, exercise) =>
         total +
@@ -899,6 +1692,25 @@ window.JYMLog.workout = (() => {
   function getActiveSetEntries(
     targetState = state
   ) {
+    if (
+      targetState?.sessionPlan &&
+      Array.isArray(targetState.sessionPlan.entries) &&
+      targetState.sessionPlan.entries.length > 0
+    ) {
+      const activeEntries = [];
+      targetState.sessionPlan.entries.forEach((entry) => {
+        if (entry?.status === "skipped") {
+          return;
+        }
+        (entry?.sets || []).forEach((set) => {
+          if (set) {
+            activeEntries.push(set);
+          }
+        });
+      });
+      return activeEntries;
+    }
+
     const setsMap =
       targetState?.sets || {};
 
@@ -1405,6 +2217,20 @@ window.JYMLog.workout = (() => {
     validateWorkoutCompletion,
     toggleSetDone,
     setActiveExercise,
+    setActiveEntryById,
+    ensureSessionPlan,
+    getSessionPlan,
+    getSessionEntries,
+    getActiveEntry,
+    getActiveWorkoutExercises,
+    moveSessionEntry,
+    toggleSkipSessionEntry,
+    addSessionEntry,
+    removeSessionEntry,
+    replaceSessionEntry,
+    buildRoutineUpdatePreview,
+    computeRoutineFingerprint,
+    getRoutineUpdatedAtMillis,
     beginWorkout,
     finishWorkout,
     setFatigue,

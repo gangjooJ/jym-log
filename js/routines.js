@@ -1661,6 +1661,132 @@ function createExerciseId() {
   ].join("-");
 }
 
+function getRoutineDocUpdatedAtMillis(data) {
+  if (!data) return 0;
+  if (typeof data.updatedAt?.toMillis === "function") {
+    return data.updatedAt.toMillis();
+  }
+  const direct = Number(data.updatedAtMillis ?? data.updatedAt);
+  return Number.isFinite(direct) && direct > 0 ? direct : 0;
+}
+
+function getRoutineFingerprint(exercisesList) {
+  if (typeof workout.computeRoutineFingerprint === "function") {
+    return workout.computeRoutineFingerprint(exercisesList);
+  }
+  return JSON.stringify(
+    (Array.isArray(exercisesList) ? exercisesList : []).map((ex, idx) => ({
+      id: String(ex?.id || ""),
+      order: Number(ex?.order ?? idx),
+      name: String(ex?.name || ""),
+      templateId: String(ex?.templateId || ""),
+      equipment: String(ex?.equipment || "other"),
+      weight: Number(ex?.weight) || 0,
+      sets: Number(ex?.sets) || 0,
+      min: Number(ex?.min) || 0,
+      max: Number(ex?.max) || 0,
+      rest: Number(ex?.rest) || 0,
+      increment: Number(ex?.increment) || 0,
+      type: String(ex?.type || "")
+    }))
+  );
+}
+
+async function applySessionPlanToRoutine({
+  routineId,
+  baseUpdatedAtMillis = 0,
+  baseFingerprint = null,
+  nextExercises = []
+} = {}) {
+  const userId = activeRoutine?.userId;
+  if (!userId) {
+    throw new Error("로그인 사용자를 확인할 수 없습니다.");
+  }
+
+  const targetId = String(routineId || activeRoutine?.id || "").trim();
+  if (!targetId) {
+    throw new Error("반영할 루틴을 확인할 수 없습니다.");
+  }
+
+  if (!Array.isArray(nextExercises) || nextExercises.length === 0) {
+    throw new Error("루틴에 최소 1개 이상의 운동이 필요합니다.");
+  }
+
+  const routineDocument = getRoutineDocument(userId, targetId);
+  const snapshot = await getDoc(routineDocument);
+
+  if (!snapshot.exists()) {
+    const missingError = new Error("원본 루틴이 삭제되었거나 찾을 수 없습니다.");
+    missingError.code = "routine/not-found";
+    throw missingError;
+  }
+
+  const latestData = snapshot.data() || {};
+  const latestUpdatedAt = getRoutineDocUpdatedAtMillis(latestData);
+  const latestExercises = Array.isArray(latestData.exercises)
+    ? latestData.exercises
+    : [];
+  const latestFingerprint = getRoutineFingerprint(latestExercises);
+
+  const fingerprintChanged =
+    baseFingerprint && latestFingerprint !== baseFingerprint;
+  const updatedAtChanged =
+    Number(baseUpdatedAtMillis) > 0 &&
+    latestUpdatedAt > 0 &&
+    latestUpdatedAt !== Number(baseUpdatedAtMillis) &&
+    latestFingerprint !== baseFingerprint;
+
+  if (fingerprintChanged || updatedAtChanged) {
+    const conflictError = new Error(
+      "다른 기기에서 원본 루틴이 변경되어 자동으로 덮어쓰지 않았습니다."
+    );
+    conflictError.code = "routine/conflict";
+    throw conflictError;
+  }
+
+  const orderedExercises = nextExercises.map((exercise, index) =>
+    normalizeRoutineExercise(
+      targetId,
+      {
+        ...exercise,
+        order: index
+      },
+      index
+    )
+  );
+
+  await setDoc(
+    routineDocument,
+    {
+      userId,
+      schemaVersion: ROUTINE_SCHEMA_VERSION,
+      exercises: orderedExercises,
+      updatedAt: serverTimestamp()
+    },
+    { merge: true }
+  );
+
+  const updatedRoutine = normalizeRoutine(
+    targetId,
+    {
+      ...latestData,
+      exercises: orderedExercises,
+      updatedAt: Date.now()
+    },
+    userId
+  );
+
+  replaceRoutineInCache(updatedRoutine);
+  if (activeRoutine?.id === targetId) {
+    activeRoutine = updatedRoutine;
+    if (!inWorkout()) {
+      workout.replaceExercises(updatedRoutine.exercises, false);
+    }
+  }
+  emitRoutineReady();
+  return updatedRoutine;
+}
+
 async function saveActiveRoutineExercises(
   nextExercises,
   target
@@ -2141,6 +2267,7 @@ window.JYMLog.routines =
     updateActiveRoutineMetadata,
     updateActiveRoutineExercise,
     applyActiveRoutineProgressionTransition,
+    applySessionPlanToRoutine,
     addActiveRoutineExercise,
     deleteActiveRoutineExercise,
     reorderActiveRoutineExercises,
@@ -2188,6 +2315,7 @@ export {
   updateActiveRoutineMetadata,
   updateActiveRoutineExercise,
   applyActiveRoutineProgressionTransition,
+  applySessionPlanToRoutine,
   addActiveRoutineExercise,
   deleteActiveRoutineExercise,
   reorderActiveRoutineExercises,

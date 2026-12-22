@@ -3277,3 +3277,222 @@ html[data-theme="dark"] .set-row.done .set-number {
   font-size: 16px;
   font-weight: 600;
 }
+
+/* v0.4.1 dev.2 session plan & exercise picker */
+.session-plan-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.session-plan-open-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.session-plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.session-plan-item {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.session-plan-item.is-active {
+  border-color: var(--accent);
+}
+.session-plan-item.is-skipped {
+  opacity: 0.68;
+}
+.session-plan-item-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.session-plan-item-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+.session-plan-item-meta {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.session-plan-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.session-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.session-badge[hidden] {
+  display: none;
+}
+.session-badge.is-replaced {
+  color: #1d4ed8;
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+.session-badge.is-added {
+  color: #047857;
+  border-color: #6ee7b7;
+  background: #ecfdf5;
+}
+.session-badge.is-skipped {
+  color: #b45309;
+  border-color: #fcd34d;
+  background: #fffbeb;
+}
+.session-plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.session-plan-actions button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.session-picker-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.session-picker-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.session-picker-field input,
+.session-picker-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  box-sizing: border-box;
+}
+.session-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.session-picker-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.session-picker-result-btn {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.session-picker-result-btn.is-selected {
+  border-color: var(--accent);
+  background: var(--surface-soft);
+}
+.session-picker-notice {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.session-picker-notice.is-warning {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+.routine-apply-policy {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+.routine-apply-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.routine-apply-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 600;
+}
+.routine-apply-option input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.routine-preview-list {
+  margin: 10px 0 0;
+  padding-left: 16px;
+  font-size: 13px;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.session-banner-actions {
+  display: flex;
+  gap: 8px;
+}
+.session-banner-actions button {
+  min-height: 44px;
+  flex: 1;
+}

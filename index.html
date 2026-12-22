@@ -176,6 +176,38 @@
       </button>
     </div>
 
+    <div
+      class="card"
+      id="pendingRoutineUpdateBanner"
+      hidden
+      role="alert"
+      aria-live="polite"
+      style="margin-bottom:12px"
+    >
+      <p
+        id="pendingRoutineUpdateMessage"
+        style="font-size:14px;font-weight:600;margin:0 0 10px 0"
+      >
+        기존 루틴 반영을 완료하지 못했습니다.
+      </p>
+      <div class="session-banner-actions">
+        <button
+          type="button"
+          class="primary-btn"
+          id="retryRoutineUpdateBtn"
+        >
+          루틴 반영 다시 시도
+        </button>
+        <button
+          type="button"
+          class="ghost-btn"
+          id="dismissRoutineUpdateBtn"
+        >
+          닫기
+        </button>
+      </div>
+    </div>
+
     <section class="screen active" id="screen-home">
       <div class="eyebrow" id="todayLabel"></div>
       <h1 class="home-title">오늘도 한 세트씩 앞으로 갑니다.</h1>
@@ -646,22 +678,38 @@
 
     <section class="screen" id="screen-workout">
       <div class="workout-head">
-        <div><div class="eyebrow" id="workoutStep">운동 1 / 5</div><h1 id="workoutTitle">벤치프레스</h1></div>
+        <div>
+          <div class="eyebrow" id="workoutStep">운동 1 / 5</div>
+          <h1 id="workoutTitle">벤치프레스</h1>
+          <span class="session-badge is-replaced" id="workoutEntryStatusBadge" hidden style="margin-top:6px">부분 교체(보존)</span>
+        </div>
         <div class="workout-guide-action">
           <span class="pill" style="background:#fff;color:#374151" id="elapsed">00:00</span>
           <button type="button" class="guide-button" id="workoutGuide" aria-haspopup="dialog" hidden>3D 가이드</button>
         </div>
       </div>
       <div class="progress-wrap"><div class="progress-bar" id="workoutProgress"></div></div>
+      <div class="session-plan-toolbar">
+        <span id="workoutPlanStatus" style="font-size:12px;color:var(--muted)">오늘 운동 구성</span>
+        <button type="button" class="secondary-btn session-plan-open-btn" id="openSessionPlanBtn">오늘 운동 구성</button>
+      </div>
 
-      <div class="target-box">
+      <div class="card" id="workoutAllSkippedEmpty" hidden style="text-align:center;padding:24px 16px;margin:12px 0">
+        <h2 style="margin:0 0 8px">모든 운동을 건너뛰었습니다.</h2>
+        <p style="font-size:13px;color:var(--muted);margin:0 0 14px">
+          계속 운동하려면 종목을 복원하거나 새 운동을 추가해 주세요.
+        </p>
+        <button type="button" class="primary-btn full" id="openSessionPlanFromEmptyBtn">오늘 운동 구성 열기</button>
+      </div>
+
+      <div class="target-box" id="workoutTargetBox">
         <div><p>오늘 목표</p><strong id="targetText">80kg · 5 × 5</strong></div>
         <div style="text-align:right"><p>증량 단위</p><strong id="incrementText">2.5kg</strong></div>
       </div>
-      <div class="previous"><span>직전 수행</span><strong id="previousText">80kg · 5 / 5 / 5 / 5 / 4</strong></div>
+      <div class="previous" id="workoutPreviousBox"><span>직전 수행</span><strong id="previousText">80kg · 5 / 5 / 5 / 5 / 4</strong></div>
 
-      <div class="section-title"><h2>세트 기록</h2><small>완료 시 타이머 자동 시작</small></div>
-      <div class="set-options-head">
+      <div class="section-title" id="workoutSetSectionTitle"><h2>세트 기록</h2><small>완료 시 타이머 자동 시작</small></div>
+      <div class="set-options-head" id="workoutSetOptionsHead">
         <span id="workoutGoal"></span>
         <button type="button" id="toggleSetOptions" aria-expanded="false" aria-controls="setList">세트 유형 · RIR</button>
       </div>
@@ -2197,6 +2245,70 @@
   </section>
 </div>
 
+<div class="navigation-modal" id="sessionPlanModal" data-layer="session-plan"
+     role="dialog" aria-modal="true" aria-hidden="true"
+     aria-labelledby="sessionPlanTitle">
+  <div class="navigation-modal-backdrop" data-layer-backdrop></div>
+  <section class="navigation-sheet" style="max-height:90dvh;overflow:auto;overflow-wrap:anywhere">
+    <p class="eyebrow">오늘 운동</p>
+    <h2 id="sessionPlanTitle">오늘 운동 구성</h2>
+    <p class="navigation-sheet-description">
+      변경 사항은 기본적으로 오늘 운동에만 반영됩니다. 순서를 바꿔도 완료 세트는 그대로 유지됩니다.
+    </p>
+    <div class="session-plan-list" id="sessionPlanList"></div>
+    <div class="navigation-sheet-actions" style="margin-top:14px">
+      <button type="button" class="secondary-btn" id="addSessionExerciseBtn">+ 오늘 운동 추가</button>
+      <button type="button" class="primary-btn" id="closeSessionPlanBtn">닫기</button>
+    </div>
+  </section>
+</div>
+
+<div class="navigation-modal" id="sessionExercisePickerModal" data-layer="session-exercise-picker"
+     role="dialog" aria-modal="true" aria-hidden="true"
+     aria-labelledby="sessionExercisePickerTitle">
+  <div class="navigation-modal-backdrop" data-layer-backdrop></div>
+  <section class="navigation-sheet" style="max-height:90dvh;overflow:auto;overflow-wrap:anywhere">
+    <p class="eyebrow">오늘 운동 변경</p>
+    <h2 id="sessionExercisePickerTitle">종목 교체</h2>
+    <div class="session-picker-field">
+      <label for="sessionPickerSearchInput">종목 검색</label>
+      <input id="sessionPickerSearchInput" type="search" placeholder="예: 덤벨 벤치프레스" autocomplete="off">
+    </div>
+    <div class="session-picker-field">
+      <label for="sessionPickerEquipmentFilter">장비 필터</label>
+      <select id="sessionPickerEquipmentFilter"></select>
+    </div>
+    <div class="session-picker-results" id="sessionPickerResults"></div>
+    <div class="session-picker-field">
+      <label for="sessionPickerNameInput">운동 이름 (직접 수정 가능)</label>
+      <input id="sessionPickerNameInput" type="text" placeholder="운동 이름">
+    </div>
+    <div class="session-picker-field">
+      <label for="sessionPickerEquipmentSelect">사용 장비</label>
+      <select id="sessionPickerEquipmentSelect"></select>
+    </div>
+    <div class="session-picker-notice" id="sessionPickerHistoryNotice" role="status" aria-live="polite" hidden></div>
+    <div class="session-picker-grid">
+      <div class="session-picker-field">
+        <label for="sessionPickerWeightInput">중량(kg)</label>
+        <input id="sessionPickerWeightInput" type="number" inputmode="decimal" min="0" max="1000" step="any" value="0">
+      </div>
+      <div class="session-picker-field">
+        <label for="sessionPickerSetsInput">세트</label>
+        <input id="sessionPickerSetsInput" type="number" inputmode="numeric" min="1" max="20" step="1" value="3">
+      </div>
+      <div class="session-picker-field">
+        <label for="sessionPickerRepsInput">반복</label>
+        <input id="sessionPickerRepsInput" type="number" inputmode="numeric" min="1" max="100" step="1" value="10">
+      </div>
+    </div>
+    <div class="navigation-sheet-actions" style="margin-top:14px">
+      <button type="button" class="ghost-btn" id="cancelSessionPickerBtn">취소</button>
+      <button type="button" class="primary-btn" id="confirmSessionPickerBtn">적용</button>
+    </div>
+  </section>
+</div>
+
 <div
   class="navigation-modal"
   id="leaveWorkoutModal"
@@ -2960,6 +3072,25 @@
       </select>
       <small>사유를 선택하면 이번 운동 전체의 추천을 보류합니다.</small>
     </label>
+
+    <div class="routine-apply-policy" id="routineApplyPolicyBox" hidden>
+      <div style="font-size:13px;font-weight:700;color:var(--text)">오늘 변경한 운동 구성 저장 방식</div>
+      <div class="routine-apply-options">
+        <label class="routine-apply-option">
+          <input type="radio" name="routineApplyPolicy" value="today-only" checked>
+          <span>오늘 운동에만 반영 (기본)</span>
+        </label>
+        <label class="routine-apply-option">
+          <input type="radio" name="routineApplyPolicy" value="update-routine">
+          <span>기존 루틴에도 반영</span>
+        </label>
+      </div>
+      <div id="routineUpdatePreviewArea" hidden style="margin-top:8px">
+        <div style="font-size:12px;color:var(--muted)">완료 표시와 당일 수행값은 원본 루틴으로 복사되지 않습니다.</div>
+        <ul class="routine-preview-list" id="routineUpdatePreviewList"></ul>
+      </div>
+    </div>
+
     <button
       class="primary-btn full"
       id="confirmFinishBtn"
