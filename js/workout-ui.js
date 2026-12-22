@@ -424,7 +424,7 @@
   function detailText(set) {
     const kind = Object.hasOwn(policy.setKinds, set.kind) ? policy.setKinds[set.kind] : "미분류";
     const rir = policy.isRir(set.rir) ? "RIR " + (set.rir === 4 ? "4+" : set.rir) : "";
-    return [kind === "본세트" ? "" : kind, rir, set.maxEffort===true ? "최대 반복 평가" : ""].filter(Boolean).join(" · ");
+    return [kind === "작업 세트" ? "" : kind, rir, set.maxEffort===true ? "최대 반복 평가" : ""].filter(Boolean).join(" · ");
   }
 
   function setOptions(set, index, exercise, totalSets = exercise.sets, canEditSets = false) {
@@ -705,8 +705,8 @@
 
       let planMetaMarkup = "";
       if (exercise?.setMode === "per-set" || set?.planSetId) {
-        const kindLabels = { warmup: "워밍업", top: "탑세트", backoff: "백오프", work: "본세트" };
-        const kindLabel = kindLabels[set.kind] || "본세트";
+        const kindLabels = { warmup: "워밍업", top: "탑세트", backoff: "백오프", work: "작업 세트" };
+        const kindLabel = kindLabels[set.kind] || "작업 세트";
         const linkText = set.link
           ? ` ${Number(set.link.value) > 0 ? "+" : ""}${set.link.value}${set.link.mode === "offset" ? "kg" : "%"}${set.link.basis === "actual" ? "·실시간" : ""}`
           : "";
@@ -1410,8 +1410,8 @@
     const comparison=delta==null?"":delta===0?" · 직전과 동일":` · 직전 대비 ${sign(delta)}kg`;
     return `<div class="performance-review">
       ${estimate==null ? "" : `<p><strong>추정 1RM ${estimate}kg</strong>${comparison}</p>
-        <small>가장 많이 반복한 본세트 기준 · RIR 미보정</small>`}
-      ${assessment ? `<p><strong>최대 반복 평가 · APRE 응용</strong><br>마지막 본세트 ${assessment.actual}회 · 목표 ${assessment.target}회 대비 ${sign(assessment.difference)}회</p>`:""}
+        <small>가장 많이 반복한 작업 세트 기준 · RIR 미보정</small>`}
+      ${assessment ? `<p><strong>최대 반복 평가 · APRE 응용</strong><br>마지막 작업 세트 ${assessment.actual}회 · 목표 ${assessment.target}회 대비 ${sign(assessment.difference)}회</p>`:""}
       ${plateau ? `<p><strong>정체 가능성</strong><br>같은 목표에 세 번 연속 미달했어요. 총 반복 수 ${performance.totals.join(" → ")}회. 세트별 기록과 휴식 시간을 확인해 보세요.</p>`:""}
     </div>`;
   }
@@ -1429,7 +1429,7 @@
       <summary>같은 목표로 수행한 기록 ${rows.length}회</summary>
       <p>목표 ${escape(formatWeight(recommendation.currentWeight))}kg · ${escape(target)}회</p>
       ${rows.join("")}
-      <p>본세트별 반복 수와 마지막 세트의 RIR입니다.</p>
+      <p>작업 세트별 반복 수와 마지막 세트의 RIR입니다.</p>
     </details>`;
   }
 
@@ -2004,9 +2004,11 @@
       );
 
     const confirmed =
-      window.confirm(
-        `"${exercise.name}"의 다음 목표를 적용할까요?\n\n${transitionText}\n\n다음 운동부터 적용되며 완료된 과거 기록은 변경되지 않습니다.`
-      );
+      await window.JYMLog.dialog.confirm({
+        title: "다음 목표 적용",
+        description: `"${exercise.name}"의 다음 목표를 적용할까요?\n\n${transitionText}\n\n다음 운동부터 적용되며 완료된 과거 기록은 변경되지 않습니다.`,
+        confirmLabel: "적용"
+      });
 
     if (!confirmed) {
       return;
@@ -2160,11 +2162,14 @@
       );
 
     const confirmed =
-      window.confirm(
-        `선택한 ${selectedEntries.length}개 운동의 다음 목표를 적용할까요?\n\n` +
-        `${changeLines.join("\n")}\n\n` +
-        "다음 운동부터 적용되며 완료된 과거 기록은 변경되지 않습니다."
-      );
+      await window.JYMLog.dialog.confirm({
+        title: "선택한 다음 목표 적용",
+        description:
+          `선택한 ${selectedEntries.length}개 운동의 다음 목표를 적용할까요?\n\n` +
+          `${changeLines.join("\n")}\n\n` +
+          "다음 운동부터 적용되며 완료된 과거 기록은 변경되지 않습니다.",
+        confirmLabel: "일괄 적용"
+      });
 
     if (!confirmed) {
       return;
@@ -4218,7 +4223,7 @@
     });
     document.getElementById("cancelSessionPickerBtn")?.addEventListener("click", returnToSessionPlanModal);
 
-    sessionPlanList?.addEventListener("click", (event) => {
+    sessionPlanList?.addEventListener("click", async (event) => {
       const btn = event.target.closest("[data-plan-action]");
       if (!btn) return;
       const action = btn.dataset.planAction;
@@ -4241,7 +4246,12 @@
         } else if (action === "skip") {
           let result = workout.toggleSkipSessionEntry(entryId);
           if (result.needsConfirm) {
-            if (!window.confirm(`완료한 ${result.completedCount}세트가 있습니다. 이 종목을 건너뛸까요? (완료 세트는 집계에서 제외됩니다.)`)) {
+            if (!(await window.JYMLog.dialog.confirm({
+              title: "종목 건너뛰기",
+              description: `완료한 ${result.completedCount}세트가 있습니다. 이 종목을 건너뛸까요?\n완료 세트는 집계에서 제외됩니다.`,
+              confirmLabel: "건너뛰기",
+              tone: "danger"
+            }))) {
               return;
             }
             result = workout.toggleSkipSessionEntry(entryId, { force: true });
@@ -4252,7 +4262,12 @@
         } else if (action === "remove") {
           let result = workout.removeSessionEntry(entryId);
           if (result.needsConfirm) {
-            if (!window.confirm(`완료한 ${result.completedCount}세트가 있는 추가 종목을 삭제할까요?`)) {
+            if (!(await window.JYMLog.dialog.confirm({
+              title: "추가 종목 삭제",
+              description: `완료한 ${result.completedCount}세트가 있는 추가 종목을 삭제할까요?`,
+              confirmLabel: "삭제",
+              tone: "danger"
+            }))) {
               return;
             }
             result = workout.removeSessionEntry(entryId, { force: true });

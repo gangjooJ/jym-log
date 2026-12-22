@@ -2468,6 +2468,50 @@ window.JYMLog.workout = (() => {
     elapsedTimerId = null;
   }
 
+  function estimateWorkoutDurationMinutes(list = exercises) {
+    if (!Array.isArray(list) || list.length === 0) {
+      return 0;
+    }
+
+    let activeExerciseCount = 0;
+    let totalSets = 0;
+    let totalSeconds = 0;
+
+    list.forEach((exercise) => {
+      if (!exercise || typeof exercise !== "object") {
+        return;
+      }
+
+      const setCount =
+        exercise.setMode === "per-set" &&
+        Array.isArray(exercise.setPlans) &&
+        exercise.setPlans.length > 0
+          ? exercise.setPlans.length
+          : Math.max(0, Number(exercise.sets) || 0);
+
+      if (setCount <= 0) {
+        return;
+      }
+
+      const restSeconds = Math.max(0, Number(exercise.rest) || 90);
+      activeExerciseCount += 1;
+      totalSets += setCount;
+      totalSeconds += setCount * 45 + Math.max(0, setCount - 1) * restSeconds;
+    });
+
+    if (activeExerciseCount === 0 || totalSets === 0) {
+      return 0;
+    }
+
+    totalSeconds += Math.max(0, activeExerciseCount - 1) * 90;
+    return Math.max(5, Math.round(totalSeconds / 60 / 5) * 5);
+  }
+
+  function formatEstimatedDuration(minutes) {
+    const num = Number(minutes) || 0;
+    return num > 0 ? `약 ${Math.round(num)}분` : "-";
+  }
+
   function resetWorkout(options = {}) {
     stopRestTimer();
     stopElapsedTimer();
@@ -2533,6 +2577,8 @@ window.JYMLog.workout = (() => {
     beginWorkout,
     finishWorkout,
     setFatigue,
+    estimateWorkoutDurationMinutes,
+    formatEstimatedDuration,
     getTotalPlannedSetCount,
     getCompletedSetCount,
     getTotalVolume,

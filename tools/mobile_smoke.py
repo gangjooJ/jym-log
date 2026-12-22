@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "http://127.0.0.1:8777"
-MODULES = ("config", "layer-manager", "storage", "exercise-catalog", "exercise-guides", "exercise-guide-ui", "exercise-catalog-ui",
+MODULES = ("config", "layer-manager", "app-dialog", "storage", "exercise-catalog", "exercise-guides", "exercise-guide-ui", "exercise-catalog-ui",
            "numeric-scrubber", "progression-policy", "workout", "progression-engine", "routine-ui", "workout-ui", "history-ui")
 VIEWS = {"chromium": [(360, 800), (412, 915)], "webkit": [(375, 812), (390, 844)]}
 
@@ -284,7 +284,7 @@ def check(browser, engine, width, height, output):
         }"""
         page.evaluate(await_history)
         detail = page.locator("#sessionDetailExerciseList").text_content()
-        for text in ("최대 반복 평가", "근력 향상", "워밍업", "탑세트", "RIR 0", "백오프", "RIR 4+", "본세트"):
+        for text in ("최대 반복 평가", "근력 향상", "워밍업", "탑세트", "RIR 0", "백오프", "RIR 4+", "작업 세트"):
             assert text in detail, detail
         page.screenshot(path=output / f"{engine}-{width}-sets.png")
         page.evaluate("""() => {
@@ -309,11 +309,15 @@ def check(browser, engine, width, height, output):
         expect(page.locator(".replay-panel")).to_contain_text("판정 가능 100% (2/2)")
         btn.scroll_into_view_if_needed()
         page.screenshot(path=output / f"{engine}-{width}-recommendation.png")
-        page.once("dialog", lambda d: d.dismiss())
         btn.tap()
+        expect(page.locator("#appDialogModal")).to_be_visible()
+        page.locator("#appDialogCancelBtn").tap()
+        expect(page.locator("#appDialogModal")).to_be_hidden()
         assert page.evaluate("window.applied===undefined")
-        page.once("dialog", lambda d: d.accept())
         btn.tap()
+        expect(page.locator("#appDialogModal")).to_be_visible()
+        page.locator("#appDialogConfirmBtn").tap()
+        expect(page.locator("#appDialogModal")).to_be_hidden()
         expect(btn).to_be_disabled()
         assert page.evaluate("window.applied.nextWeight") == 82.5
         assert not errors, errors

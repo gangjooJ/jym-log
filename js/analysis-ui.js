@@ -74,6 +74,16 @@
       "analysisState"
     );
 
+  const emptyState =
+    document.getElementById(
+      "analysisEmptyState"
+    );
+
+  const benchBody =
+    document.getElementById(
+      "analysisBenchBody"
+    );
+
   function loadSelectedExercise() {
     try {
       return String(
@@ -565,6 +575,9 @@
     );
 
     if (!latest) {
+      if (emptyState) emptyState.hidden = false;
+      if (benchBody) benchBody.hidden = true;
+
       setText(
         "analysisTopWeightChange",
         "비교할 기록 없음"
@@ -600,6 +613,9 @@
 
       return;
     }
+
+    if (emptyState) emptyState.hidden = true;
+    if (benchBody) benchBody.hidden = false;
 
     setText(
       "analysisTopWeightChange",
@@ -864,6 +880,20 @@
     }
   }
 
+  function syncMetricSelector() {
+    if (!metricSelector) {
+      return;
+    }
+    metricSelector
+      .querySelectorAll("button[data-metric]")
+      .forEach((button) => {
+        const isActive =
+          button.dataset.metric === selectedMetric;
+        button.classList.toggle("is-active", isActive);
+        button.setAttribute("aria-selected", String(isActive));
+      });
+  }
+
   function reset() {
     if (!hasRequiredElements()) {
       return;
@@ -909,6 +939,10 @@
     stateMessage.textContent =
       "운동 기록을 분석하고 있습니다.";
 
+    if (emptyState) emptyState.hidden = true;
+    if (benchBody) benchBody.hidden = false;
+
+    syncMetricSelector();
     renderBars([]);
   }
 
@@ -936,11 +970,17 @@
 
     metricSelector
       ?.addEventListener(
-        "change",
-        () => {
+        "click",
+        (event) => {
+          const button = event.target.closest?.(
+            "button[data-metric]"
+          );
+          if (!button) {
+            return;
+          }
           selectedMetric =
-            metricSelector.value;
-
+            button.dataset.metric;
+          syncMetricSelector();
           renderBars(
             lastAnalysis
               ?.exercise

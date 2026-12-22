@@ -73,14 +73,14 @@
     "restoreBackupBtn",
     "syncDiagnosticsDetails",
     "appHealthDetails",
-    "releaseReadinessDetails",
-    "releaseChecklist",
+    "appDialogModal",
     "settingsVersion"
   ];
 
   const REQUIRED_MODULES = [
     ["설정", "config"],
     ["레이어 관리자", "layerManager"],
+    ["앱 다이얼로그", "dialog"],
     ["로컬 저장소", "storage"],
     ["운동 상태", "workout"],
     ["운동 종목", "exerciseCatalog"],

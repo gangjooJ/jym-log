@@ -35,8 +35,11 @@ def check(browser, root):
     snapshot = page.evaluate("JSON.stringify(JYMLog.workout.state)")
     el("#manageWorkoutRoutines").tap()
     expect(el("#addExerciseBtn")).to_be_disabled()
-    page.once("dialog", lambda d: d.accept("하체 테스트"))
     el("#createRoutineBtn").tap()
+    expect(el("#appDialogModal")).to_be_visible()
+    el("#appDialogInput").fill("하체 테스트")
+    el("#appDialogConfirmBtn").tap()
+    expect(el("#appDialogModal")).to_be_hidden()
     expect(el("#routineNameInput")).to_have_value("하체 테스트")
     el("#routineList .routine-edit-btn").first.tap()
     el("#exerciseWeightInput").fill("35")
@@ -44,8 +47,11 @@ def check(browser, root):
     page.wait_for_function("JYMLog.routines.editingRoutine.exercises[0].weight === 35")
     el("#routineSelector").select_option("main")
     expect(el("#addExerciseBtn")).to_be_disabled()
-    page.once("dialog", lambda d: d.accept("복제 테스트"))
     el("#duplicateRoutineBtn").tap()
+    expect(el("#appDialogModal")).to_be_visible()
+    el("#appDialogInput").fill("복제 테스트")
+    el("#appDialogConfirmBtn").tap()
+    expect(el("#appDialogModal")).to_be_hidden()
     expect(el("#routineNameInput")).to_have_value("복제 테스트")
     el("#resumeCurrentWorkout").tap()
     assert page.evaluate("JSON.stringify(JYMLog.workout.state)") == snapshot
@@ -93,15 +99,17 @@ def check(browser, root):
     expect(el("#backupInspectionMeta")).to_contain_text("계정")
     select(backup)
     expect(el("#restoreBackupBtn")).to_be_enabled()
-    def confirm(dialog):
-        if dialog.type == "prompt":
-            dialog.accept("복원")
-        else:
-            dialog.accept()
-    page.on("dialog", confirm)
+    el("#restoreBackupBtn").tap()
+    expect(el("#appDialogModal")).to_be_visible()
+    el("#appDialogConfirmBtn").tap()
+    expect(el("#appDialogInput")).to_be_visible()
+    el("#appDialogInput").fill("틀린값")
+    el("#appDialogConfirmBtn").tap()
+    expect(el("#appDialogError")).to_be_visible()
+    el("#appDialogInput").fill("복원")
     # WebKit reports the safety download as an interrupted navigation.
     with page.expect_download() as safety:
-        el("#restoreBackupBtn").tap()
+        el("#appDialogConfirmBtn").tap()
     before = json.loads(safety.value.path().read_text(encoding="utf-8-sig"))
     assert before["cloud"]["workoutSessions"] == backup["cloud"]["workoutSessions"]
     page.wait_for_function("""() => document.getElementById('backupMessage')?.textContent
