@@ -387,8 +387,25 @@ window.JYMLog.workout = (() => {
     }
   }
 
-  function createSessionPlanFromExercises(exerciseList, routineMeta = null, legacySetsMap = null) {
-    const entries = (Array.isArray(exerciseList) ? exerciseList : []).map(
+  function createSessionPlanFromExercises(
+    exerciseList,
+    routineMeta = null,
+    legacySetsMap = null,
+    programContext = null
+  ) {
+    const normalizedProgramContext = programContext
+      ? (window.JYMLog.programPeriodization?.normalizeProgramContext?.(programContext) || programContext)
+      : null;
+    const isDeload = Boolean(normalizedProgramContext?.isDeload);
+    const effectiveExercises =
+      isDeload && window.JYMLog.programPeriodization?.applyDeloadToExercises
+        ? window.JYMLog.programPeriodization.applyDeloadToExercises(
+            exerciseList,
+            normalizedProgramContext.deloadConfig
+          )
+        : (Array.isArray(exerciseList) ? exerciseList : []);
+
+    const entries = effectiveExercises.map(
       (exercise, index) =>
         buildSessionEntry(exercise, index, {
           origin: "planned",
@@ -408,7 +425,7 @@ window.JYMLog.workout = (() => {
       baseRoutineUpdatedAtMillis: getRoutineUpdatedAtMillis(routineMeta),
       baseRoutineFingerprint: computeRoutineFingerprint(exerciseList),
       modified: false,
-      programContext: null,
+      programContext: normalizedProgramContext || null,
       entries
     };
   }
@@ -1848,10 +1865,15 @@ window.JYMLog.workout = (() => {
       window.JYMLog.routines?.routines?.find(
         (item) => item.id === routineId
       ) || activeRoutine;
+    const resolvedProgramContext =
+      context.programContext !== undefined
+        ? context.programContext
+        : (window.JYMLog.routines?.getProgramContextForRoutine?.(routineId) || null);
     state.sessionPlan = createSessionPlanFromExercises(
       exercises,
       sourceRoutine,
-      null
+      null,
+      resolvedProgramContext
     );
     state.activeEntryId =
       state.sessionPlan.entries[0]?.entryId || null;

@@ -401,6 +401,40 @@
     );
   }
 
+  function isDeloadRecord(record) {
+    return Boolean(
+      record?.programContext?.isDeload === true ||
+      record?.sessionPlan?.programContext?.isDeload === true ||
+      record?.isDeload === true
+    );
+  }
+
+  function createDeloadSkipResult({
+    exercise,
+    exerciseIndex = 0,
+    currentSessionSaved = false
+  }) {
+    const model = buildExerciseModel(exercise, exerciseIndex);
+    return {
+      ...createBaseResult({
+        model,
+        exerciseIndex,
+        currentSessionSaved,
+        successStreak: 0,
+        action: "skip",
+        success: false,
+        nextWeight: model.target.weight,
+        nextTarget: model.target,
+        nextState: model.progressionState,
+        text: "디로딩 · 기존 목표 유지",
+        reason: "디로딩 세션은 연속 성공·실패 판정과 기존 목표 중량 기록에서 제외됩니다.",
+        incrementReason: "다음 일반 주차에서 원래 목표 중량으로 이어갑니다."
+      }),
+      reasonCode: "deload",
+      isDeload: true
+    };
+  }
+
   function countPreviousSuccesses({
     exercise,
     exerciseIndex,
@@ -447,6 +481,7 @@
         continue;
       }
 
+      if (isDeloadRecord(session)) continue;
       if (session.stopReason || result.stopReason) break;
       const sessionModel =
         buildSessionModel(
@@ -650,6 +685,13 @@
     currentSessionSaved = false,
     currentSessionId = null
   }) {
+    if (isDeloadRecord(state)) {
+      return createDeloadSkipResult({
+        exercise,
+        exerciseIndex,
+        currentSessionSaved
+      });
+    }
     const model = currentExerciseResult
       ? buildSessionModel(currentExerciseResult, exercise, exerciseIndex)
       : buildExerciseModel(exercise, exerciseIndex);
@@ -757,6 +799,7 @@
           }
           const result = findSessionExercise(session, model.exercise, exerciseIndex);
           if (!result) continue;
+          if (isDeloadRecord(session)) continue;
           if (session.stopReason || result.stopReason) break;
           if (matchKeyOfSession(result) !== recommendationKey) break;
           const ok = drivers.every(({ plan, idx }) => {
@@ -947,6 +990,7 @@
           }
           const result = findSessionExercise(session, model.exercise, exerciseIndex);
           if (!result) continue;
+          if (isDeloadRecord(session)) continue;
           if (session.stopReason || result.stopReason) break;
           if (matchKeyOfSession(result) !== recommendationKey) break;
           const prevEv = evaluatePerSetSingle(matchPerformedSetForPlan(result.sets, plan, idx), plan);
@@ -1070,6 +1114,13 @@
     currentExerciseResult = null,
     currentSessionSaved = false
   }) {
+    if (isDeloadRecord(state)) {
+      return createDeloadSkipResult({
+        exercise,
+        exerciseIndex,
+        currentSessionSaved
+      });
+    }
     if (
       exercise?.setMode === "per-set" &&
       Array.isArray(exercise?.setPlans) &&
@@ -1336,6 +1387,13 @@
         : []
     ).map(
       (exercise, exerciseIndex) => {
+        if (isDeloadRecord(state) || isDeloadRecord(currentSession)) {
+          return createDeloadSkipResult({
+            exercise,
+            exerciseIndex,
+            currentSessionSaved: false
+          });
+        }
         if (state?.stopReason || currentSession?.stopReason) {
           return {action:"skip",reasonCode:"stopped",exerciseIndex,exerciseName:exercise.name,
             currentSessionSaved:false,text:"현재 목표 유지",reason:"운동 중단 사유가 기록되어 추천을 보류합니다.",

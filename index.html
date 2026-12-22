@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="./css/exercise-analysis.css?v=v040" />
   <link rel="stylesheet" href="./css/exercise-catalog.css?v=v040" />
   <link rel="stylesheet" href="./css/numeric-scrubber.css?v=v040" />
+  <link rel="stylesheet" href="./css/program-periodization.css?v=v050" />
   <link rel="stylesheet" href="./css/exercise-guide.css" />
 </head>
 
@@ -310,6 +311,13 @@
           운동 시작하기
         </button>
       </div>
+
+      <section
+        class="home-program-card"
+        id="homeProgramCard"
+        aria-label="진행 중인 프로그램"
+        hidden
+      ></section>
 
       <div class="section-title"><h2>오늘의 구성</h2><small>직전 기록 기반</small></div>
       <div class="exercise-list" id="homeExerciseList"></div>
@@ -1346,6 +1354,12 @@
           루틴을 선택하거나 새 루틴을 만들 수 있습니다.
         </p>
       </div>
+
+      <section
+        class="program-panel"
+        id="programPanel"
+        aria-label="프로그램 및 주기화 관리"
+      ></section>
 
       <div
         class="section-title routine-schedule-title"
@@ -3153,6 +3167,7 @@
 <script src="./js/exercise-catalog-ui.js?v=v040"></script>
 <script src="./js/numeric-scrubber.js?v=v040"></script>
 <script src="./js/progression-policy.js"></script>
+<script src="./js/program-periodization.js?v=v050"></script>
 <script src="./js/workout.js?v=v040"></script>
 <script src="./js/progression-engine.js"></script>
 <script src="./js/workout-ui.js?v=v040"></script>

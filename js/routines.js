@@ -37,11 +37,18 @@ const ROUTINE_PREFERENCE_DOC_ID =
 const ACTIVE_ROUTINE_STORAGE_PREFIX =
   "jym-log:active-routine";
 
-const MAX_ROUTINE_COUNT = 20;
+const PROGRAM_STATE_STORAGE_PREFIX =
+  "jym-log:program-state";
+
+const MAX_ROUTINE_COUNT = 30;
 
 let activeRoutine = null;
 
 let availableRoutines = [];
+
+let programs = [];
+
+let activeProgramId = null;
 
 // The workout, schedule and recommendations always use activeRoutine.
 let editorSelection = null;
@@ -770,6 +777,10 @@ function normalizeRoutine(
       fallbackRoutine.description,
     isActive:
       data?.isActive !== false,
+    programContext:
+      data?.programContext
+        ? (window.JYMLog.programPeriodization?.normalizeProgramContext?.(data.programContext) ?? null)
+        : null,
     exercises
   };
 }
@@ -806,6 +817,158 @@ function getActiveRoutineStorageKey(
     ACTIVE_ROUTINE_STORAGE_PREFIX,
     userId
   ].join(":");
+}
+
+function getProgramStateStorageKey(userId) {
+  return [
+    PROGRAM_STATE_STORAGE_PREFIX,
+    userId
+  ].join(":");
+}
+
+function getProgramApi() {
+  return window.JYMLog.programPeriodization || null;
+}
+
+function getActiveProgram() {
+  if (!activeProgramId) return null;
+  return programs.find((item) => item.id === activeProgramId) || null;
+}
+
+function emitProgramChanged() {
+  window.dispatchEvent(
+    new CustomEvent(
+      "jym-log:program-changed",
+      {
+        detail: {
+          activeProgramId,
+          activeProgram: getActiveProgram() ? cloneData(getActiveProgram()) : null,
+          programs: cloneData(programs)
+        }
+      }
+    )
+  );
+}
+
+function writeLocalProgramState(userId) {
+  if (!userId) return;
+  try {
+    localStorage.setItem(
+      getProgramStateStorageKey(userId),
+      JSON.stringify({
+        schemaVersion: ROUTINE_SCHEMA_VERSION,
+        activeProgramId: activeProgramId || null,
+        programs
+      })
+    );
+  } catch (error) {
+    console.warn("[JYM Log] 프로그램 로컬 상태 저장 실패", error);
+  }
+}
+
+function readLocalProgramState(userId) {
+  if (!userId) return { activeProgramId: null, programs: [] };
+  try {
+    const raw = localStorage.getItem(getProgramStateStorageKey(userId));
+    if (!raw) return { activeProgramId: null, programs: [] };
+    const parsed = JSON.parse(raw);
+    const programApi = getProgramApi();
+    const list = programApi
+      ? programApi.normalizeProgramList(parsed?.programs)
+      : (Array.isArray(parsed?.programs) ? parsed.programs : []);
+    const candidateId = parsed?.activeProgramId ? String(parsed.activeProgramId) : null;
+    const validId = candidateId && list.some((p) => p.id === candidateId) ? candidateId : null;
+    return {
+      activeProgramId: validId,
+      programs: list
+    };
+  } catch (error) {
+    console.warn("[JYM Log] 프로그램 로컬 상태 읽기 실패", error);
+    return { activeProgramId: null, programs: [] };
+  }
+}
+
+async function saveProgramPreferences(userId) {
+  writeLocalProgramState(userId);
+  try {
+    await setDoc(
+      getRoutinePreferenceDocument(userId),
+      {
+        userId,
+        schemaVersion: ROUTINE_SCHEMA_VERSION,
+        activeProgramId: activeProgramId || null,
+        programs,
+        updatedAt: serverTimestamp()
+      },
+      { merge: true }
+    );
+  } catch (error) {
+    console.warn("[JYM Log] 프로그램 클라우드 설정 저장 실패", error);
+  }
+}
+
+function hydrateProgramsFromPreferences(userId, prefData) {
+  const programApi = getProgramApi();
+  if (prefData && Array.isArray(prefData.programs)) {
+    const normalized = programApi
+      ? programApi.normalizeProgramList(prefData.programs)
+      : prefData.programs;
+    const candidateId = prefData.activeProgramId ? String(prefData.activeProgramId) : null;
+    programs = normalized;
+    activeProgramId = candidateId && normalized.some((p) => p.id === candidateId)
+      ? candidateId
+      : null;
+    writeLocalProgramState(userId);
+    return;
+  }
+  const localState = readLocalProgramState(userId);
+  programs = localState.programs;
+  activeProgramId = localState.activeProgramId;
+}
+
+function getProgramContextForRoutine(routineId) {
+  const programApi = getProgramApi();
+  const program = getActiveProgram();
+  if (!programApi || !program || !routineId) return null;
+  return programApi.buildProgramContextForRoutine(program, routineId);
+}
+
+function createUniqueRoutineName(baseName, reservedKeys = new Set()) {
+  const trimmedBase = normalizeText(baseName).slice(0, 26) || "프로그램 루틴";
+  const existingKeys = new Set([
+    ...availableRoutines.map((r) => getRoutineNameKey(r.name)),
+    ...reservedKeys
+  ]);
+  if (!existingKeys.has(getRoutineNameKey(trimmedBase))) {
+    reservedKeys.add(getRoutineNameKey(trimmedBase));
+    return trimmedBase;
+  }
+  for (let i = 2; i <= 99; i += 1) {
+    const suffix = ` ${i}`;
+    const candidate = `${trimmedBase.slice(0, 30 - suffix.length)}${suffix}`;
+    const key = getRoutineNameKey(candidate);
+    if (!existingKeys.has(key)) {
+      reservedKeys.add(key);
+      return candidate;
+    }
+  }
+  const fallback = `${trimmedBase.slice(0, 22)} ${Date.now().toString().slice(-6)}`;
+  reservedKeys.add(getRoutineNameKey(fallback));
+  return fallback;
+}
+
+function createProgramId() {
+  if (
+    window.crypto &&
+    typeof window.crypto.randomUUID === "function"
+  ) {
+    return `program-${window.crypto.randomUUID()}`;
+  }
+  return [
+    "program",
+    Date.now(),
+    Math.random().toString(36).slice(2, 8)
+  ].join("-");
 }
 
 function createRoutineId() {
@@ -938,14 +1101,15 @@ async function loadPreferredRoutineId(
         )
       );
 
+    const prefData = preferenceSnapshot.exists()
+      ? (preferenceSnapshot.data() || null)
+      : null;
+
+    hydrateProgramsFromPreferences(userId, prefData);
+
     const cloudRoutineId =
-      preferenceSnapshot.exists()
-        ? String(
-            preferenceSnapshot
-              .data()
-              ?.activeRoutineId ||
-            ""
-          )
+      prefData?.activeRoutineId
+        ? String(prefData.activeRoutineId)
         : "";
 
     if (cloudRoutineId) {
@@ -961,6 +1125,9 @@ async function loadPreferredRoutineId(
       "[JYM Log] 활성 루틴 클라우드 설정을 불러오지 못했습니다.",
       error
     );
+    const localProgramState = readLocalProgramState(userId);
+    programs = localProgramState.programs;
+    activeProgramId = localProgramState.activeProgramId;
   }
 
   return (
@@ -1142,6 +1309,7 @@ async function ensureActiveRoutine(
   applyActiveRoutineToWorkout(
     false
   );
+  emitProgramChanged();
 
   return activeRoutine;
 }
@@ -1575,6 +1743,37 @@ async function deleteActiveRoutine() {
       "[JYM Log] 삭제한 루틴의 주간 일정 정리에 실패했습니다.",
       error
     );
+  }
+
+  if (programs.length > 0) {
+    let changed = false;
+    const nextPrograms = programs
+      .map((program) => {
+        const remainingDays = (program.days || []).filter(
+          (day) => day.routineId !== deletedRoutine.id
+        );
+        if (remainingDays.length === (program.days || []).length) {
+          return program;
+        }
+        changed = true;
+        if (remainingDays.length === 0) {
+          return null;
+        }
+        return getProgramApi()?.normalizeProgram({
+          ...program,
+          days: remainingDays,
+          currentDayIndex: Math.min(program.currentDayIndex, remainingDays.length - 1)
+        }) || null;
+      })
+      .filter(Boolean);
+    if (changed) {
+      programs = nextPrograms;
+      if (activeProgramId && !programs.some((p) => p.id === activeProgramId)) {
+        activeProgramId = null;
+      }
+      await saveProgramPreferences(activeRoutine.userId);
+      emitProgramChanged();
+    }
   }
 
   return {
@@ -2338,6 +2537,301 @@ async function moveActiveRoutineExercise(
   );
 }
 
+async function createProgramFromTemplate(templateId) {
+  const userId = activeRoutine?.userId;
+  if (!userId) {
+    throw new Error("로그인 사용자를 확인할 수 없습니다.");
+  }
+  const programApi = getProgramApi();
+  if (!programApi) {
+    throw new Error("프로그램 모듈을 불러오지 못했습니다.");
+  }
+  const specs = programApi.buildTemplateRoutineSpecs(templateId);
+  if (availableRoutines.length + specs.days.length > MAX_ROUTINE_COUNT) {
+    throw new Error(
+      `루틴은 최대 ${MAX_ROUTINE_COUNT}개까지 만들 수 있습니다. 불필요한 루틴을 정리한 뒤 다시 시도해 주세요.`
+    );
+  }
+
+  const programId = createProgramId();
+  const reservedNames = new Set();
+  const createdRoutines = [];
+  const programDays = [];
+
+  for (const daySpec of specs.days) {
+    const routineId = createRoutineId();
+    const routineName = createUniqueRoutineName(daySpec.routineName, reservedNames);
+    const normalizedExercises = daySpec.exercises.map((exercise, exIdx) =>
+      normalizeRoutineExercise(
+        routineId,
+        {
+          ...cloneData(exercise),
+          id: createExerciseId(),
+          routineId,
+          order: exIdx,
+          progressionState: {
+            currentStageIndex: 0,
+            successStreak: 0,
+            failureStreak: 0
+          }
+        },
+        exIdx
+      )
+    );
+    const routineDoc = {
+      id: routineId,
+      userId,
+      schemaVersion: ROUTINE_SCHEMA_VERSION,
+      name: routineName,
+      code: routineId,
+      description: normalizeDescription(daySpec.description),
+      isActive: true,
+      programContext: {
+        programId,
+        programName: specs.template.name,
+        templateId: specs.template.id,
+        blockType: specs.template.blockType,
+        baseBlockType: specs.template.blockType,
+        weekIndex: 1,
+        totalWeeks: specs.template.totalWeeks,
+        dayIndex: daySpec.dayIndex,
+        dayLabel: daySpec.label,
+        totalDays: specs.days.length,
+        isDeload: false,
+        deloadSource: null,
+        deloadConfig: null
+      },
+      exercises: normalizedExercises
+    };
+    await setDoc(
+      getRoutineDocument(userId, routineId),
+      {
+        ...routineDoc,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }
+    );
+    replaceRoutineInCache(routineDoc);
+    createdRoutines.push(routineDoc);
+    programDays.push({
+      dayIndex: daySpec.dayIndex,
+      label: daySpec.label,
+      routineId,
+      routineName
+    });
+  }
+
+  const program = programApi.normalizeProgram({
+    schemaVersion: ROUTINE_SCHEMA_VERSION,
+    id: programId,
+    name: specs.template.name,
+    templateId: specs.template.id,
+    blockType: specs.template.blockType,
+    totalWeeks: specs.template.totalWeeks,
+    currentWeek: 1,
+    currentDayIndex: 0,
+    cycleCount: 1,
+    deloadWeeks: specs.template.deloadWeeks,
+    manualDeload: false,
+    deloadConfig: specs.template.deloadConfig,
+    days: programDays,
+    completedSlots: [],
+    createdAtMillis: Date.now(),
+    updatedAtMillis: Date.now()
+  });
+
+  programs = [...programs, program];
+  activeProgramId = program.id;
+  await saveProgramPreferences(userId);
+
+  if (!inWorkout() && createdRoutines[0]) {
+    activeRoutine = createdRoutines[0];
+    await savePreferredRoutineId(userId, activeRoutine.id);
+    applyActiveRoutineToWorkout(true);
+  } else {
+    emitRoutineReady();
+  }
+  emitProgramChanged();
+
+  return {
+    program: cloneData(program),
+    routines: cloneData(createdRoutines)
+  };
+}
+
+async function setActiveProgram(programId) {
+  const userId = activeRoutine?.userId;
+  if (!userId) {
+    throw new Error("로그인 사용자를 확인할 수 없습니다.");
+  }
+  if (!programId) {
+    activeProgramId = null;
+    await saveProgramPreferences(userId);
+    emitProgramChanged();
+    return null;
+  }
+  const target = programs.find((p) => p.id === programId);
+  if (!target) {
+    throw new Error("선택한 프로그램을 찾을 수 없습니다.");
+  }
+  activeProgramId = target.id;
+  await saveProgramPreferences(userId);
+
+  const dayRoutineId = target.days[target.currentDayIndex]?.routineId || target.days[0]?.routineId;
+  const dayRoutine = dayRoutineId
+    ? availableRoutines.find((r) => r.id === dayRoutineId)
+    : null;
+  if (!inWorkout() && dayRoutine && activeRoutine?.id !== dayRoutine.id) {
+    activeRoutine = dayRoutine;
+    await savePreferredRoutineId(userId, activeRoutine.id);
+    applyActiveRoutineToWorkout(true);
+  }
+  emitProgramChanged();
+  return cloneData(target);
+}
+
+async function deleteProgram(programId, { deleteRoutines = false } = {}) {
+  const userId = activeRoutine?.userId;
+  if (!userId) {
+    throw new Error("로그인 사용자를 확인할 수 없습니다.");
+  }
+  const target = programs.find((p) => p.id === programId);
+  if (!target) {
+    throw new Error("삭제할 프로그램을 찾을 수 없습니다.");
+  }
+
+  const routineIdsToRemove = new Set(
+    deleteRoutines
+      ? target.days.map((d) => d.routineId).filter((id) => id && id !== DEFAULT_ROUTINE_ID)
+      : []
+  );
+
+  if (deleteRoutines && inWorkout() && routineIdsToRemove.has(workout.state.routineId)) {
+    throw new Error("현재 운동 중인 루틴은 삭제할 수 없습니다.");
+  }
+
+  programs = programs.filter((p) => p.id !== programId);
+  if (activeProgramId === programId) {
+    activeProgramId = null;
+  }
+  await saveProgramPreferences(userId);
+
+  if (deleteRoutines && routineIdsToRemove.size > 0) {
+    for (const rid of routineIdsToRemove) {
+      if (availableRoutines.length <= 1) break;
+      try {
+        await deleteDoc(getRoutineDocument(userId, rid));
+        availableRoutines = sortRoutineList(
+          availableRoutines.filter((r) => r.id !== rid)
+        );
+      } catch (error) {
+        console.warn("[JYM Log] 프로그램 루틴 삭제 실패:", rid, error);
+      }
+    }
+    if (!availableRoutines.some((r) => r.id === activeRoutine?.id)) {
+      activeRoutine =
+        availableRoutines.find((r) => r.id === DEFAULT_ROUTINE_ID) ||
+        availableRoutines[0] ||
+        null;
+      if (activeRoutine) {
+        await savePreferredRoutineId(userId, activeRoutine.id);
+        applyActiveRoutineToWorkout(!inWorkout());
+      }
+    }
+  }
+
+  emitProgramChanged();
+  return { deletedProgramId: programId };
+}
+
+async function toggleProgramManualDeload(programId, enabled = null) {
+  const userId = activeRoutine?.userId;
+  if (!userId) {
+    throw new Error("로그인 사용자를 확인할 수 없습니다.");
+  }
+  const index = programs.findIndex((p) => p.id === (programId || activeProgramId));
+  if (index < 0) {
+    throw new Error("대상 프로그램을 찾을 수 없습니다.");
+  }
+  const current = programs[index];
+  const nextManualDeload = enabled === null ? !current.manualDeload : Boolean(enabled);
+  const updated = {
+    ...current,
+    manualDeload: nextManualDeload,
+    updatedAtMillis: Date.now()
+  };
+  programs = programs.map((p, i) => (i === index ? updated : p));
+  await saveProgramPreferences(userId);
+  emitProgramChanged();
+  return cloneData(updated);
+}
+
+async function updateProgramPosition(programId, weekIndex, dayIndex) {
+  const userId = activeRoutine?.userId;
+  if (!userId) {
+    throw new Error("로그인 사용자를 확인할 수 없습니다.");
+  }
+  const index = programs.findIndex((p) => p.id === (programId || activeProgramId));
+  if (index < 0) {
+    throw new Error("대상 프로그램을 찾을 수 없습니다.");
+  }
+  const current = programs[index];
+  const nextWeek = Math.min(current.totalWeeks, Math.max(1, Math.round(Number(weekIndex) || 1)));
+  const nextDayIndex = Math.min(Math.max(0, current.days.length - 1), Math.max(0, Math.round(Number(dayIndex) || 0)));
+  const updated = {
+    ...current,
+    currentWeek: nextWeek,
+    currentDayIndex: nextDayIndex,
+    updatedAtMillis: Date.now()
+  };
+  programs = programs.map((p, i) => (i === index ? updated : p));
+  await saveProgramPreferences(userId);
+
+  const dayRoutineId = updated.days[nextDayIndex]?.routineId;
+  const dayRoutine = dayRoutineId
+    ? availableRoutines.find((r) => r.id === dayRoutineId)
+    : null;
+  if (!inWorkout() && dayRoutine && activeRoutine?.id !== dayRoutine.id) {
+    activeRoutine = dayRoutine;
+    await savePreferredRoutineId(userId, activeRoutine.id);
+    applyActiveRoutineToWorkout(true);
+  }
+  emitProgramChanged();
+  return cloneData(updated);
+}
+
+async function recordProgramSessionCompletion(programContext, sessionId = null, completedAtMillis = null) {
+  const userId = activeRoutine?.userId;
+  const programApi = getProgramApi();
+  if (!userId || !programApi || !programContext?.programId) {
+    return null;
+  }
+  const index = programs.findIndex((p) => p.id === programContext.programId);
+  if (index < 0) return null;
+
+  const updated = programApi.advanceProgramAfterSession(
+    programs[index],
+    programContext,
+    sessionId,
+    completedAtMillis
+  );
+  programs = programs.map((p, i) => (i === index ? updated : p));
+  await saveProgramPreferences(userId);
+
+  const nextDayRoutineId = updated.days[updated.currentDayIndex]?.routineId;
+  if (!inWorkout() && nextDayRoutineId && activeProgramId === updated.id) {
+    const nextRoutine = availableRoutines.find((r) => r.id === nextDayRoutineId);
+    if (nextRoutine && activeRoutine?.id !== nextRoutine.id) {
+      activeRoutine = nextRoutine;
+      await savePreferredRoutineId(userId, activeRoutine.id);
+      workout.replaceExercises(activeRoutine.exercises, false);
+      emitRoutineReady();
+    }
+  }
+  emitProgramChanged();
+  return cloneData(updated);
+}
+
 window.JYMLog.routines =
   Object.freeze({
     ensureActiveRoutine,
@@ -2357,6 +2851,14 @@ window.JYMLog.routines =
     reorderActiveRoutineExercises,
     moveActiveRoutineExercise,
 
+    createProgramFromTemplate,
+    setActiveProgram,
+    deleteProgram,
+    toggleProgramManualDeload,
+    updateProgramPosition,
+    recordProgramSessionCompletion,
+    getProgramContextForRoutine,
+
     selectForEditing,
     get editingRoutine() { return editingRoutine(); },
     get editorLocked() { return editorLocked(); },
@@ -2375,6 +2877,19 @@ window.JYMLog.routines =
       return cloneData(
         availableRoutines
       );
+    },
+
+    get programs() {
+      return cloneData(programs);
+    },
+
+    get activeProgram() {
+      const current = getActiveProgram();
+      return current ? cloneData(current) : null;
+    },
+
+    get activeProgramId() {
+      return activeProgramId;
     },
 
     get canDeleteActiveRoutine() {
@@ -2403,5 +2918,12 @@ export {
   addActiveRoutineExercise,
   deleteActiveRoutineExercise,
   reorderActiveRoutineExercises,
-  moveActiveRoutineExercise
+  moveActiveRoutineExercise,
+  createProgramFromTemplate,
+  setActiveProgram,
+  deleteProgram,
+  toggleProgramManualDeload,
+  updateProgramPosition,
+  recordProgramSessionCompletion,
+  getProgramContextForRoutine
 };

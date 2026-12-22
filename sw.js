@@ -20,6 +20,7 @@ const APP_SHELL = [
   "./css/exercise-analysis.css?v=v040",
   "./css/exercise-catalog.css?v=v040",
   "./css/numeric-scrubber.css?v=v040",
+  "./css/program-periodization.css?v=v050",
 
   "./js/config.js?v=v040",
   "./js/layer-manager.js?v=v040",
@@ -50,6 +51,7 @@ const APP_SHELL = [
   "./js/exercise-catalog-ui.js?v=v040",
   "./js/numeric-scrubber.js?v=v040",
   "./js/progression-policy.js",
+  "./js/program-periodization.js?v=v050",
   "./js/workout.js?v=v040",
   "./js/progression-engine.js",
   "./js/progression-comparison.js",

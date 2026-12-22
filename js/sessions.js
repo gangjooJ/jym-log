@@ -203,6 +203,10 @@ function buildCompletedWorkoutSessionPayload(
         state,
         routineId
       ),
+    programContext:
+      state.sessionPlan?.programContext
+        ? JSON.parse(JSON.stringify(state.sessionPlan.programContext))
+        : null,
     exercises: exerciseResults
   };
 }
