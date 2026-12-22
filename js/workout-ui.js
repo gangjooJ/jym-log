@@ -2767,11 +2767,40 @@
     document.getElementById("resumeCurrentWorkout")?.addEventListener("click", () => {
       if (workout.state.started && !workout.state.completed) startWorkout();
     });
+    let cancelTarget = null;
+    const closeCancel = () => {
+      cancelTarget = null;
+      layerManager.close("cancel-workout");
+    };
+    layerManager?.register({
+      id: "cancel-workout",
+      element: document.getElementById("cancelWorkoutModal"),
+      showClass: "show",
+      initialFocus: "#keepWorkoutBtn",
+      closeOnBackdrop: true,
+      onRequestClose: closeCancel
+    });
+    document.getElementById("keepWorkoutBtn")?.addEventListener("click", closeCancel);
     document.getElementById("cancelWorkoutBtn")?.addEventListener("click", () => {
       syncState();
-      if (finishInProgress || !state.started || state.completed) return;
+      if (finishInProgress) return showToast("운동 기록을 저장하고 있습니다.");
+      if (!state.started || state.completed) return showToast("진행 중인 운동이 없습니다.");
       const count = workout.getCompletedSetCount();
-      if (!window.confirm("‘" + state.routineName + "’ 운동을 취소할까요?\n완료한 " + count + "세트를 포함해 이번 운동의 입력 내용이 삭제됩니다. 루틴과 이전 기록은 유지됩니다.")) return;
+      document.getElementById("cancelWorkoutDescription").textContent =
+        "‘" + state.routineName + "’에서 완료한 " + count + "세트를 포함해 이번 운동의 입력 내용이 삭제됩니다. 루틴과 이전 기록은 유지됩니다.";
+      if (!layerManager?.open("cancel-workout")) return showToast("확인창을 열 수 없습니다. 앱을 다시 열어 주세요.");
+      cancelTarget = {user: window.JYMLog.storage.activeUserId, start: state.startedAt, routine: state.routineId};
+    });
+    document.getElementById("confirmCancelWorkoutBtn")?.addEventListener("click", () => {
+      const target = cancelTarget;
+      if (!target || !layerManager.isOpen("cancel-workout")) return;
+      closeCancel();
+      syncState();
+      if (finishInProgress || !state.started || state.completed ||
+          target.user !== window.JYMLog.storage.activeUserId ||
+          target.start !== state.startedAt || target.routine !== state.routineId) {
+        return showToast("운동 상태가 변경되어 취소하지 않았습니다.");
+      }
       workout.resetWorkout();
       const saved = workout.saveState();
       syncState();

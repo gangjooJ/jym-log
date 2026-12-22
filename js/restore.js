@@ -17,12 +17,12 @@ import {
   buildUserBackup,
   getSelectedBackup,
   validateBackupData
-} from "./backup.js?v=v040rc2";
+} from "./backup.js?v=v040";
 
 import {
   initializeWorkoutSync,
   stopWorkoutSync
-} from "./sync.js?v=v040rc2";
+} from "./sync.js?v=v040";
 
 window.JYMLog =
   window.JYMLog || {};

@@ -14,22 +14,22 @@
   <link rel="icon" href="./assets/jym-app-icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
-  <script src="./js/theme.js?v=v040rc2"></script>
-  <script src="./js/viewport.js?v=v040rc2"></script>
+  <script src="./js/theme.js?v=v040"></script>
+  <script src="./js/viewport.js?v=v040"></script>
 
   <link rel="stylesheet" href="./css/style.css" />
   <link rel="stylesheet" href="./css/progression.css" />
   <link rel="stylesheet" href="./css/progression-history.css" />
   <link rel="stylesheet" href="./css/progression-editor.css" />
-  <link rel="stylesheet" href="./css/routine-schedule.css?v=v040rc2" />
-  <link rel="stylesheet" href="./css/sync-diagnostics.css?v=v040rc2" />
-  <link rel="stylesheet" href="./css/error-recovery.css?v=v040rc2" />
-  <link rel="stylesheet" href="./css/app-health.css?v=v040rc2" />
-  <link rel="stylesheet" href="./css/release-readiness.css?v=v040rc2" />
-  <link rel="stylesheet" href="./css/home-insights.css?v=v040rc2" />
-  <link rel="stylesheet" href="./css/exercise-analysis.css?v=v040rc2" />
-  <link rel="stylesheet" href="./css/exercise-catalog.css?v=v040rc2" />
-  <link rel="stylesheet" href="./css/numeric-scrubber.css?v=v040rc2" />
+  <link rel="stylesheet" href="./css/routine-schedule.css?v=v040" />
+  <link rel="stylesheet" href="./css/sync-diagnostics.css?v=v040" />
+  <link rel="stylesheet" href="./css/error-recovery.css?v=v040" />
+  <link rel="stylesheet" href="./css/app-health.css?v=v040" />
+  <link rel="stylesheet" href="./css/release-readiness.css?v=v040" />
+  <link rel="stylesheet" href="./css/home-insights.css?v=v040" />
+  <link rel="stylesheet" href="./css/exercise-analysis.css?v=v040" />
+  <link rel="stylesheet" href="./css/exercise-catalog.css?v=v040" />
+  <link rel="stylesheet" href="./css/numeric-scrubber.css?v=v040" />
   <link rel="stylesheet" href="./css/exercise-guide.css" />
 </head>
 
@@ -1910,7 +1910,7 @@
 
       <div class="section-title">
         <h2>릴리스 후보 준비</h2>
-        <small>v0.4.0-rc.2 회귀 테스트</small>
+        <small>v0.4.0 회귀 테스트</small>
       </div>
 
       <details
@@ -1918,7 +1918,7 @@
         id="releaseReadinessDetails"
       >
         <summary>
-          v0.4.0-rc.2 최종 점검
+          v0.4.0 최종 점검
 
           <span
             class="release-readiness-summary"
@@ -1934,7 +1934,7 @@
               <div class="release-readiness-target">
                 목표 버전
                 <strong id="releaseTargetVersion">
-                  v0.4.0-rc.2
+                  v0.4.0
                 </strong>
               </div>
 
@@ -2159,6 +2159,21 @@
   </section>
 </div>
 
+<div class="navigation-modal" id="cancelWorkoutModal" data-layer="cancel-workout"
+     role="alertdialog" aria-modal="true" aria-hidden="true"
+     aria-labelledby="cancelWorkoutTitle" aria-describedby="cancelWorkoutDescription">
+  <div class="navigation-modal-backdrop" data-layer-backdrop></div>
+  <section class="navigation-sheet" style="max-height:90dvh;overflow:auto;overflow-wrap:anywhere">
+    <p class="eyebrow">운동 기록</p>
+    <h2 id="cancelWorkoutTitle">이번 운동을 취소할까요?</h2>
+    <p class="navigation-sheet-description" id="cancelWorkoutDescription"></p>
+    <div class="navigation-sheet-actions">
+      <button type="button" class="ghost-btn routine-delete-btn" id="confirmCancelWorkoutBtn">운동 취소 확정</button>
+      <button type="button" class="primary-btn" id="keepWorkoutBtn">계속 운동</button>
+    </div>
+  </section>
+</div>
+
 <div
   class="navigation-modal"
   id="leaveWorkoutModal"
@@ -2209,6 +2224,7 @@
         나가기
       </button>
     </div>
+    <button type="button" class="ghost-btn full routine-delete-btn" style="margin-top:10px" id="cancelFromLeaveBtn">이번 운동 취소</button>
   </section>
 </div>
 
@@ -2927,32 +2943,32 @@
   </div>
   <p role="status" id="exerciseGuideStatus"></p>
 </dialog>
-<script src="./js/config.js?v=v040rc2"></script>
-<script src="./js/layer-manager.js?v=v040rc2"></script>
-<script src="./js/error-recovery.js?v=v040rc2"></script>
+<script src="./js/config.js?v=v040"></script>
+<script src="./js/layer-manager.js?v=v040"></script>
+<script src="./js/error-recovery.js?v=v040"></script>
 <script
   type="module"
   src="./js/firebase-client.js"
 ></script>
 <script src="./js/storage.js"></script>
-<script src="./js/exercise-catalog.js?v=v040rc2"></script>
-<script src="./js/exercise-library-preferences.js?v=v040rc2"></script>
+<script src="./js/exercise-catalog.js?v=v040"></script>
+<script src="./js/exercise-library-preferences.js?v=v040"></script>
 <script src="./js/exercise-guides.js"></script>
 <script src="./js/exercise-guide-ui.js"></script>
-<script src="./js/exercise-catalog-ui.js?v=v040rc2"></script>
-<script src="./js/numeric-scrubber.js?v=v040rc2"></script>
+<script src="./js/exercise-catalog-ui.js?v=v040"></script>
+<script src="./js/numeric-scrubber.js?v=v040"></script>
 <script src="./js/progression-policy.js"></script>
-<script src="./js/workout.js?v=v040rc2"></script>
+<script src="./js/workout.js?v=v040"></script>
 <script src="./js/progression-engine.js"></script>
-<script src="./js/workout-ui.js?v=v040rc2"></script>
-<script src="./js/routine-ui.js?v=v040rc2"></script>
+<script src="./js/workout-ui.js?v=v040"></script>
+<script src="./js/routine-ui.js?v=v040"></script>
 <script src="./js/progression-history.js"></script>
 <script src="./js/history-ui.js"></script>
-<script src="./js/analysis-ui.js?v=v040rc2"></script>
-<script src="./js/sync-conflict-ui.js?v=v040rc2"></script>
-<script src="./js/app.js?v=v040rc2"></script>
-<script src="./js/pwa-update.js?v=v040rc2"></script>
-<script src="./js/accessibility.js?v=v040rc2"></script>
+<script src="./js/analysis-ui.js?v=v040"></script>
+<script src="./js/sync-conflict-ui.js?v=v040"></script>
+<script src="./js/app.js?v=v040"></script>
+<script src="./js/pwa-update.js?v=v040"></script>
+<script src="./js/accessibility.js?v=v040"></script>
 <script
   type="module"
   src="./js/routine-schedule.js"
@@ -2965,37 +2981,37 @@
 
 <script
   type="module"
-  src="./js/auth.js?v=v040rc2"
+  src="./js/auth.js?v=v040"
 ></script>
 
 <script
   type="module"
-  src="./js/home-insights.js?v=v040rc2"
+  src="./js/home-insights.js?v=v040"
 ></script>
 
 <script
   type="module"
-  src="./js/backup.js?v=v040rc2"
+  src="./js/backup.js?v=v040"
 ></script>
 
 <script
   type="module"
-  src="./js/restore.js?v=v040rc2"
+  src="./js/restore.js?v=v040"
 ></script>
 
 <script
   type="module"
-  src="./js/sync-diagnostics.js?v=v040rc2"
+  src="./js/sync-diagnostics.js?v=v040"
 ></script>
 
 <script
   type="module"
-  src="./js/app-health.js?v=v040rc2"
+  src="./js/app-health.js?v=v040"
 ></script>
 
 <script
   type="module"
-  src="./js/release-readiness.js?v=v040rc2"
+  src="./js/release-readiness.js?v=v040"
 ></script>
 
 </body>

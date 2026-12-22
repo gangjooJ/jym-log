@@ -5,7 +5,7 @@
     window.JYMLog || {};
 
   const TARGET_VERSION =
-    "v0.4.0-rc.2";
+    "v0.4.0";
 
   const VALID_STATES =
     new Set([

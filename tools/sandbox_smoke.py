@@ -49,8 +49,17 @@ def check(browser, root):
     expect(el("#routineNameInput")).to_have_value("복제 테스트")
     el("#resumeCurrentWorkout").tap()
     assert page.evaluate("JSON.stringify(JYMLog.workout.state)") == snapshot
-    page.once("dialog", lambda d: d.dismiss())
+    # Embedded browsers may suppress native confirm dialogs.
+    page.evaluate("window.confirm = () => false")
     el("#cancelWorkoutBtn").tap()
+    expect(el("#cancelWorkoutDescription")).to_contain_text("완료한 1세트")
+    el("#keepWorkoutBtn").tap()
+    expect(el("#cancelWorkoutModal")).to_be_hidden()
+    el("#navBackBtn").tap()
+    el("#cancelFromLeaveBtn").tap()
+    expect(el("#cancelWorkoutModal")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(el("#cancelWorkoutModal")).to_be_hidden()
     assert page.evaluate("JSON.stringify(JYMLog.workout.state)") == snapshot
     el("#finishWorkoutBtn").tap()
     el("#confirmFinishBtn").tap()
@@ -60,8 +69,8 @@ def check(browser, root):
     el('#screen-summary [data-nav="home"]').tap()
     el("#startWorkoutBtn").tap()
     el("#setList .set-done-btn").first.tap()
-    page.once("dialog", lambda d: d.accept())
     el("#cancelWorkoutBtn").tap()
+    el("#confirmCancelWorkoutBtn").tap()
     expect(el("#startWorkoutBtn")).to_be_visible()
     assert page.evaluate("!JYMLog.workout.state.started && !JYMLog.workout.hasActiveRestTimer()")
     # Reopen in the same browser storage with a fresh navigation history.

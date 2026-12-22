@@ -1273,6 +1273,11 @@ stayWorkoutBtn?.addEventListener(
   }
 );
 
+document.getElementById("cancelFromLeaveBtn")?.addEventListener("click", () => {
+  closeLeaveWorkoutModal();
+  document.getElementById("cancelWorkoutBtn").click();
+});
+
 leaveWorkoutBtn?.addEventListener(
   "click",
   () => {
