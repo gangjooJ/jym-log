@@ -14,7 +14,7 @@ https://gangjooj.github.io/jym-log/
 
 ## 현재 개발 상태
 
-- 개발 브랜치 버전은 `v0.4.0-rc.1`입니다. [모바일 샘플](mobile-test.html)과 [실기기 점검표](docs/manual-test-checklist.md)를 제공합니다.
+- 개발 브랜치 버전은 `v0.4.0-rc.2`입니다. [모바일 샘플](mobile-test.html)과 [실기기 점검표](docs/manual-test-checklist.md)를 제공합니다.
 - 앱 형태: 모바일 중심 PWA
 - 프런트엔드 배포: GitHub Pages
 - 인증: Firebase Authentication

@@ -1,0 +1,76 @@
+"""Exercise the standalone test build in an empty, network-isolated mobile browser."""
+import argparse
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
+from playwright.sync_api import sync_playwright, expect
+from build_sandbox import build
+
+
+def check(browser, root):
+    page = browser.new_page(viewport={"width": 375, "height": 812}, has_touch=True,
+                            is_mobile=True, service_workers="block", accept_downloads=True)
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+
+    def serve(route):
+        url = urlsplit(route.request.url)
+        if url.netloc != "127.0.0.1:8777":
+            errors.append(url.netloc)
+            return route.abort()
+        path = (root / (url.path.lstrip("/") or "index.html")).resolve()
+        if path.is_relative_to(root) and path.is_file():
+            return route.fulfill(path=path)
+        return route.fulfill(status=404)
+
+    page.route("**/*", serve)
+    page.set_default_timeout(10000)
+    el = page.locator
+    page.goto("http://127.0.0.1:8777/")
+    el("#googleLoginBtn").tap()
+    el("#startWorkoutBtn").tap()
+    el("#setList .set-done-btn").first.tap()
+    el("#finishWorkoutBtn").tap()
+    el("#confirmFinishBtn").tap()
+    expect(el("#recommendationList .progression-item").first).to_contain_text("벤치프레스")
+    el(".replay-panel summary").tap()
+    expect(el(".replay-panel")).to_contain_text("최근 1회")
+    el('#screen-summary [data-nav="home"]').tap()
+    el('.nav-btn[data-nav="settings"]').tap()
+    with page.expect_download() as export:
+        el("#exportBackupBtn").tap()
+    backup = json.loads(export.value.path().read_text(encoding="utf-8-sig"))
+    assert len(backup["cloud"]["workoutSessions"]) == 1
+    def select(data):
+        el("#backupFileInput").set_input_files({"name":"workout.json","mimeType":"application/json",
+                                               "buffer":json.dumps(data).encode()})
+    select({**backup, "user":{"uid":"different"}})
+    expect(el("#backupInspectionMeta")).to_contain_text("계정")
+    select(backup)
+    expect(el("#restoreBackupBtn")).to_be_enabled()
+    def confirm(dialog):
+        if dialog.type == "prompt":
+            dialog.accept("복원")
+        else:
+            dialog.accept()
+    page.on("dialog", confirm)
+    with page.expect_navigation(wait_until="load"):
+        el("#restoreBackupBtn").tap()
+    expect(el("#mainApp")).to_be_visible()
+    result = page.evaluate("async () => (await JYMLog.backup.buildUserBackup()).cloud")
+    assert result["workoutSessions"] == backup["cloud"]["workoutSessions"]
+    assert result["routines"] == backup["cloud"]["routines"]
+    assert not errors, errors
+    print("PASS full workout, session replay, backup export, account check, restore and reload")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--engine", choices=["chromium","webkit"], required=True)
+    engine = parser.parse_args().engine
+    with TemporaryDirectory() as folder, sync_playwright() as pw:
+        root = Path(folder)
+        build(root)
+        with getattr(pw,engine).launch() as browser:
+            check(browser,root)
