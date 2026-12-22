@@ -1216,50 +1216,6 @@ document.addEventListener(
 
       return;
     }
-
-    const switchElement =
-      event.target.closest(
-        ".switch"
-      );
-
-    if (switchElement) {
-      switchElement.classList.toggle(
-        "on"
-      );
-    }
-  }
-);
-
-const installInfoBtn =
-  document.getElementById(
-    "installInfoBtn"
-  );
-
-installInfoBtn?.addEventListener(
-  "click",
-  () => {
-    toast(
-      "HTTPS 또는 localhost에서 열면 브라우저의 ‘홈 화면에 추가’를 사용할 수 있습니다."
-    );
-  }
-);
-
-const resetBtn =
-  document.getElementById(
-    "resetBtn"
-  );
-
-resetBtn?.addEventListener(
-  "click",
-  () => {
-    if (
-      window.confirm(
-        "프로토타입 기록을 초기화할까요?"
-      )
-    ) {
-      workout.resetWorkout();
-      location.reload();
-    }
   }
 );
 

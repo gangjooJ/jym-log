@@ -19,6 +19,11 @@ const homeRoutineSets =
     "homeRoutineSets"
   );
 
+const homeRoutineDuration =
+  document.getElementById(
+    "homeRoutineDuration"
+  );
+
 const homeRoutineGoal =
   document.getElementById(
     "homeRoutineGoal"
@@ -599,10 +604,14 @@ async function createNewRoutine() {
   }
 
   const name =
-    window.prompt(
-      "새 루틴 이름을 입력해 주세요.",
-      "새 운동 루틴"
-    );
+    await window.JYMLog.dialog.prompt({
+      title: "새 루틴 만들기",
+      description: "새 루틴 이름을 입력해 주세요.",
+      defaultValue: "새 운동 루틴",
+      placeholder: "루틴 이름",
+      maxLength: 30,
+      confirmLabel: "만들기"
+    });
 
   if (name === null) {
     return;
@@ -678,10 +687,14 @@ async function duplicateCurrentRoutine() {
       .join("");
 
   const name =
-    window.prompt(
-      "복제할 루틴의 이름을 입력해 주세요.",
-      suggestedName
-    );
+    await window.JYMLog.dialog.prompt({
+      title: "루틴 복제",
+      description: "복제할 루틴의 이름을 입력해 주세요.",
+      defaultValue: suggestedName,
+      placeholder: "루틴 이름",
+      maxLength: 30,
+      confirmLabel: "복제"
+    });
 
   if (name === null) {
     return;
@@ -764,14 +777,17 @@ async function deleteCurrentRoutine() {
   }
 
   const confirmed =
-    window.confirm(
-      [
+    await window.JYMLog.dialog.confirm({
+      title: "루틴 삭제",
+      description: [
         `"${currentRoutine.name}" 루틴을 삭제할까요?`,
         "",
         "루틴에 설정된 운동과 진행 단계가 삭제됩니다.",
         "완료된 과거 운동 기록은 유지됩니다."
-      ].join("\n")
-    );
+      ].join("\n"),
+      confirmLabel: "삭제",
+      tone: "danger"
+    });
 
   if (!confirmed) {
     return;
@@ -904,6 +920,14 @@ function renderRoutineMetadata(
   if (homeRoutineSets) {
     homeRoutineSets.textContent =
       `${totalSets}세트`;
+  }
+
+  if (homeRoutineDuration) {
+    const estimatedMinutes =
+      workout.estimateWorkoutDurationMinutes?.(homeDisplayExercises) || 0;
+    homeRoutineDuration.textContent =
+      workout.formatEstimatedDuration?.(estimatedMinutes) ||
+      (estimatedMinutes > 0 ? `약 ${estimatedMinutes}분` : "-");
   }
 
   if (homeRoutineGoal) {
@@ -1770,7 +1794,7 @@ function renderSetPlansEditor() {
               <option value="warmup" ${plan.kind === "warmup" ? "selected" : ""}>워밍업</option>
               <option value="top" ${plan.kind === "top" ? "selected" : ""}>탑세트</option>
               <option value="backoff" ${plan.kind === "backoff" ? "selected" : ""}>백오프</option>
-              <option value="work" ${plan.kind === "work" ? "selected" : ""}>본세트</option>
+              <option value="work" ${plan.kind === "work" ? "selected" : ""}>작업 세트</option>
             </select>
             ${linkBadge ? `<span class="set-plan-link-badge">${escapeHtml(linkBadge)}</span>` : ""}
             <button type="button" class="ghost-btn set-plan-remove-btn" data-set-plan-remove="${idx}" aria-label="${idx + 1}세트 삭제" ${setPlanDrafts.length <= 1 ? "disabled" : ""}>×</button>
@@ -1978,7 +2002,7 @@ function syncExerciseTypeFields() {
     exerciseProgressionHelp.textContent =
       recommendationMode.value === "adaptive"
         ? (isLoad
-          ? "모든 본세트 목표를 채우고 마지막 세트에서 1회 이상 더 수행한 회차를 셉니다."
+          ? "모든 작업 세트 목표를 채우고 마지막 세트에서 1회 이상 더 수행한 회차를 셉니다."
           : "범위 안에서 반복을 먼저 늘리고 전 세트가 상한에 도달한 회차를 셉니다.") +
           " 마지막 RIR 0은 유지, 10% 초과 증량은 검토로 표시합니다. 적용 전에는 목표가 바뀌지 않습니다."
         : help[strategy] || help.load;
@@ -2518,9 +2542,12 @@ async function deleteExerciseFromRoutine() {
   }
 
   const confirmed =
-    window.confirm(
-      `"${exercise.name}" 운동을 루틴에서 삭제할까요?\n\n기존에 완료된 과거 운동 기록은 삭제되지 않습니다.`
-    );
+    await window.JYMLog.dialog.confirm({
+      title: "운동 삭제",
+      description: `"${exercise.name}" 운동을 루틴에서 삭제할까요?\n\n기존에 완료된 과거 운동 기록은 삭제되지 않습니다.`,
+      confirmLabel: "삭제",
+      tone: "danger"
+    });
 
   if (!confirmed) {
     return;
@@ -2895,7 +2922,12 @@ async function handleProgramAction(event) {
       }
     } else if (action === "delete-program") {
       const programId = button.dataset.programId;
-      const confirmed = window.confirm("이 프로그램을 삭제할까요? (생성된 루틴은 내 루틴 목록에 남겨둘 수 있도록 유지됩니다.)");
+      const confirmed = await window.JYMLog.dialog.confirm({
+        title: "프로그램 삭제",
+        description: "이 프로그램을 삭제할까요?\n생성된 루틴은 내 루틴 목록에 그대로 유지됩니다.",
+        confirmLabel: "삭제",
+        tone: "danger"
+      });
       if (confirmed) {
         await routinesApi.deleteProgram(programId, { deleteRoutines: false });
         programPanelMessage = "프로그램을 삭제했습니다.";

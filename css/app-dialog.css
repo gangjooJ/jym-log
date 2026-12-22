@@ -1,0 +1,97 @@
+.app-dialog-modal {
+  z-index: 1200;
+}
+
+.app-dialog-sheet {
+  width: min(100%, 400px);
+}
+
+.app-dialog-description {
+  white-space: pre-line;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.app-dialog-field {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.app-dialog-field[hidden] {
+  display: none;
+}
+
+.app-dialog-input-label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.app-dialog-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+
+.app-dialog-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.app-dialog-input[aria-invalid="true"] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+.app-dialog-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.app-dialog-error[hidden] {
+  display: none;
+}
+
+.app-dialog-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.app-dialog-actions.is-single {
+  grid-template-columns: 1fr;
+}
+
+.app-dialog-actions button {
+  min-height: 46px;
+}
+
+.app-dialog-confirm-btn[data-tone="danger"] {
+  background: var(--danger);
+  color: #ffffff;
+  border-color: var(--danger);
+}
+
+.app-dialog-confirm-btn[data-tone="danger"]:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+:root[data-theme="dark"] .app-dialog-confirm-btn[data-tone="danger"],
+html[data-theme="dark"] .app-dialog-confirm-btn[data-tone="danger"] {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}

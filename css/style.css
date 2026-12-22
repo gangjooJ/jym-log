@@ -3634,7 +3634,8 @@ html[data-theme="dark"] .set-row.done .set-number {
     left: 22px;
     right: 22px;
     height: 32px;
-    font-size: 13px;
+    padding: 0 2px !important;
+    font-size: 16px;
   }
 }
 .set-row-wrap[data-set-editable="true"],
@@ -3791,7 +3792,8 @@ html[data-theme="dark"] .set-row-wrap.is-set-dragging .set-row.done {
     left: 19px;
     right: 19px;
     height: 30px;
-    font-size: 12px;
+    padding: 0 2px !important;
+    font-size: 16px;
   }
 }
 
@@ -3986,4 +3988,11 @@ html[data-theme="dark"] .set-plan-badge.is-backoff {
 }
 .set-plan-target-text {
   font-weight: 700;
+}
+
+/* v0.5.1: iOS Safari 입력 자동 줌 방지 (최소 16px 보장) */
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+select,
+textarea {
+  font-size: 16px;
 }

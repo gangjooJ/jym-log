@@ -947,8 +947,9 @@ function initializeRestoreUI() {
           ?.length || 0;
 
       const confirmed =
-        window.confirm(
-          [
+        await window.JYMLog.dialog.confirm({
+          title: "백업 복원 확인",
+          description: [
             "선택한 백업 파일로 데이터를 복원합니다.",
             "",
             `루틴 ${routineCount}개`,
@@ -958,17 +959,27 @@ function initializeRestoreUI() {
             "복원 직전 현재 데이터는 자동으로 JSON 파일에 저장됩니다.",
             "",
             "계속할까요?"
-          ].join("\n")
-        );
+          ].join("\n"),
+          confirmLabel: "계속",
+          tone: "danger"
+        });
 
       if (!confirmed) {
         return;
       }
 
       const confirmationText =
-        window.prompt(
-          '실제 복원을 진행하려면 "복원"을 입력하세요.'
-        );
+        await window.JYMLog.dialog.prompt({
+          title: "최종 복원 확인",
+          description: '실제 복원을 진행하려면 아래 입력창에 "복원"을 입력하세요.',
+          placeholder: "복원",
+          confirmLabel: "복원 실행",
+          tone: "danger",
+          validate: (value) =>
+            value === RESTORE_CONFIRMATION_TEXT
+              ? ""
+              : '"복원"을 정확히 입력해 주세요.'
+        });
 
       if (
         confirmationText !==

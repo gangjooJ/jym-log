@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="./css/sync-diagnostics.css?v=v040" />
   <link rel="stylesheet" href="./css/error-recovery.css?v=v040" />
   <link rel="stylesheet" href="./css/app-health.css?v=v040" />
-  <link rel="stylesheet" href="./css/release-readiness.css?v=v040" />
+  <link rel="stylesheet" href="./css/app-dialog.css?v=v051" />
   <link rel="stylesheet" href="./css/home-insights.css?v=v040" />
   <link rel="stylesheet" href="./css/exercise-analysis.css?v=v040" />
   <link rel="stylesheet" href="./css/exercise-catalog.css?v=v040" />
@@ -133,14 +133,6 @@
         </span>
       </div>
 
-      <button
-        class="icon-btn"
-        id="resetBtn"
-        type="button"
-        aria-label="프로토타입 초기화"
-      >
-        ↻
-      </button>
     </div>
   </header>
 
@@ -294,7 +286,7 @@
           </div>
 
           <div class="hero-stat">
-            <strong>65분</strong>
+            <strong id="homeRoutineDuration">-</strong>
             <span>예상 시간</span>
           </div>
 
@@ -1262,22 +1254,40 @@
             </p>
           </div>
 
-          <select
+          <div
+            class="analysis-metric-segmented"
             id="analysisMetricSelector"
+            role="tablist"
             aria-label="성과 그래프 지표"
           >
-            <option value="estimatedOneRm">
+            <button
+              class="analysis-metric-btn is-active"
+              type="button"
+              role="tab"
+              data-metric="estimatedOneRm"
+              aria-selected="true"
+            >
               추정 1RM
-            </option>
-
-            <option value="topWeight">
+            </button>
+            <button
+              class="analysis-metric-btn"
+              type="button"
+              role="tab"
+              data-metric="topWeight"
+              aria-selected="false"
+            >
               최고 중량
-            </option>
-
-            <option value="volume">
-              세션 볼륨
-            </option>
-          </select>
+            </button>
+            <button
+              class="analysis-metric-btn"
+              type="button"
+              role="tab"
+              data-metric="volume"
+              aria-selected="false"
+            >
+              볼륨
+            </button>
+          </div>
         </div>
 
         <div
@@ -1594,63 +1604,6 @@
           <span class="theme-option-check" aria-hidden="true"></span>
         </label>
       </fieldset>
-      <div class="section-title"><h2>운동 환경</h2></div>
-      <div class="settings-list">
-        <div class="setting-row">
-          <div>
-            <p>중량 단위</p>
-            <span>모든 운동 기록에 적용</span>
-          </div>
-
-          <strong>kg</strong>
-        </div>
-
-        <div class="setting-row">
-          <div>
-            <p>기본 휴식 알림</p>
-            <span>타이머 종료 시 진동</span>
-          </div>
-
-          <button
-            class="switch on"
-            type="button"
-            role="switch"
-            aria-checked="true"
-            aria-label="기본 휴식 알림"
-          ></button>
-        </div>
-
-        <div class="setting-row">
-          <div>
-            <p>화면 꺼짐 방지</p>
-            <span>운동 진행 화면에서 유지</span>
-          </div>
-
-          <button
-            class="switch on"
-            type="button"
-            role="switch"
-            aria-checked="true"
-            aria-label="화면 꺼짐 방지"
-          ></button>
-        </div>
-
-        <div class="setting-row">
-          <div>
-            <p>오프라인 우선 저장</p>
-            <span>연결 복구 시 자동 동기화</span>
-          </div>
-
-          <button
-            class="switch on"
-            type="button"
-            role="switch"
-            aria-checked="true"
-            aria-label="오프라인 우선 저장"
-          ></button>
-        </div>
-      </div>
-
       <div class="section-title">
         <h2>데이터 관리</h2>
         <small>JSON 백업</small>
@@ -1756,10 +1709,58 @@
       </p>
 
       <div class="section-title">
-        <h2>동기화 진단</h2>
-        <small>문제 확인용</small>
+        <h2>앱 정보</h2>
       </div>
 
+      <div class="settings-list">
+        <div class="setting-row">
+          <div>
+            <p>앱 이름</p>
+            <span>현재 설치된 서비스</span>
+          </div>
+          <strong id="settingsAppName"></strong>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <p>현재 버전</p>
+            <span>테스트 피드백에 사용</span>
+          </div>
+          <strong id="settingsVersion"></strong>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <p>업데이트 날짜</p>
+            <span>최근 배포 기준</span>
+          </div>
+          <strong id="settingsUpdated"></strong>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <p>중량 단위</p>
+            <span>모든 운동 기록에 적용</span>
+          </div>
+          <strong>kg</strong>
+        </div>
+      </div>
+
+      <details
+        class="card settings-advanced-card"
+        id="settingsAdvancedDetails"
+      >
+        <summary>
+          고급 · 문제 해결 및 진단
+        </summary>
+
+        <div class="settings-advanced-content">
+          <p class="settings-advanced-help">
+            동기화 오류나 앱 상태 점검이 필요할 때만 열어 확인하세요.
+          </p>
+
+          <div class="settings-advanced-group">
+            <h3>동기화 진단</h3>
       <details
         class="card sync-diagnostics-card"
         id="syncDiagnosticsDetails"
@@ -1907,12 +1908,10 @@
           </p>
         </div>
       </details>
+          </div>
 
-      <div class="section-title">
-        <h2>앱 자가진단</h2>
-        <small>출시 전 점검</small>
-      </div>
-
+          <div class="settings-advanced-group">
+            <h3>앱 자가진단</h3>
       <details
         class="card app-health-card"
         id="appHealthDetails"
@@ -1985,155 +1984,9 @@
           </p>
         </div>
       </details>
-
-      <div class="section-title">
-        <h2>릴리스 후보 준비</h2>
-        <small>v0.4.0 회귀 테스트</small>
-      </div>
-
-      <details
-        class="card release-readiness-card"
-        id="releaseReadinessDetails"
-      >
-        <summary>
-          v0.4.0 최종 점검
-
-          <span
-            class="release-readiness-summary"
-            id="releaseReadinessSummary"
-          >
-            통과 0 · 실패 0 · 미확인 21
-          </span>
-        </summary>
-
-        <div class="release-readiness-content">
-          <div class="release-readiness-overview">
-            <div class="release-readiness-head">
-              <div class="release-readiness-target">
-                목표 버전
-                <strong id="releaseTargetVersion">
-                  v0.4.0
-                </strong>
-              </div>
-
-              <span
-                class="release-readiness-badge"
-                id="releaseReadinessBadge"
-                data-state="warn"
-              >
-                점검 진행 중
-              </span>
-            </div>
-
-            <div>
-              <div class="release-progress-head">
-                <span>수동 회귀 테스트 완료율</span>
-
-                <strong id="releaseReadinessProgressText">
-                  0%
-                </strong>
-              </div>
-
-              <div class="release-progress-track">
-                <div
-                  class="release-progress-bar"
-                  id="releaseReadinessProgress"
-                  role="progressbar"
-                  aria-label="회귀 테스트 완료율"
-                  aria-valuemin="0"
-                  aria-valuemax="100"
-                  aria-valuenow="0"
-                ></div>
-              </div>
-            </div>
-
-            <div class="release-health-row">
-              <span>자동 앱 자가진단</span>
-
-              <strong
-                class="release-health-status"
-                id="releaseHealthStatus"
-                data-state="pending"
-              >
-                실행 전
-              </strong>
-            </div>
           </div>
-
-          <div
-            class="release-checklist"
-            id="releaseChecklist"
-            aria-live="polite"
-          ></div>
-
-          <div class="release-readiness-actions">
-            <button
-              class="secondary-btn"
-              id="runReleaseHealthBtn"
-              type="button"
-            >
-              자가진단 다시 실행
-            </button>
-
-            <button
-              class="ghost-btn"
-              id="exportReleaseReportBtn"
-              type="button"
-            >
-              점검 보고서 저장
-            </button>
-
-            <button
-              class="ghost-btn reset-release-btn"
-              id="resetReleaseChecklistBtn"
-              type="button"
-            >
-              수동 결과 초기화
-            </button>
-          </div>
-
-          <p
-            class="release-readiness-message"
-            id="releaseReadinessMessage"
-            role="status"
-            aria-live="polite"
-          >
-            자동 진단과 모든 수동 회귀 테스트를 통과해야 RC 준비가 완료됩니다.
-          </p>
         </div>
       </details>
-
-      <div class="section-title">
-        <h2>앱 정보</h2>
-      </div>
-
-      <div class="settings-list">
-        <div class="setting-row">
-          <div>
-            <p>앱 이름</p>
-            <span>현재 설치된 서비스</span>
-          </div>
-          <strong id="settingsAppName"></strong>
-        </div>
-
-        <div class="setting-row">
-          <div>
-            <p>현재 버전</p>
-            <span>테스트 피드백에 사용</span>
-          </div>
-          <strong id="settingsVersion"></strong>
-        </div>
-
-        <div class="setting-row">
-          <div>
-            <p>업데이트 날짜</p>
-            <span>최근 배포 기준</span>
-          </div>
-          <strong id="settingsUpdated"></strong>
-        </div>
-      </div>
-      <div class="section-title"><h2>프로토타입</h2></div>
-      <button class="ghost-btn full" id="installInfoBtn">PWA 설치 방법 보기</button>
     </section>
   </main>
 
@@ -2624,7 +2477,7 @@
 
         <select id="exerciseTypeInput">
           <option value="load">
-            중량 증가형 · 고정 반복
+            고정 반복형 (중량 증가)
           </option>
 
           <option value="rep-range">
@@ -2643,7 +2496,7 @@
         <label for="exerciseRecommendationMode">다음 운동 추천</label>
         <select id="exerciseRecommendationMode" aria-describedby="exerciseProgressionHelp">
           <option value="legacy">기존 방식</option>
-          <option value="adaptive">자동 추천 · 본세트 기준</option>
+          <option value="adaptive">자동 추천 · 작업 세트 기준</option>
         </select>
         <small
           class="progression-editor-help"
@@ -3151,6 +3004,55 @@
   </div>
 </div>
 
+<div
+  class="navigation-modal app-dialog-modal"
+  id="appDialogModal"
+  data-layer="app-dialog"
+  data-layer-backdrop
+  aria-hidden="true"
+>
+  <div
+    class="navigation-modal-sheet app-dialog-sheet"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="appDialogTitle"
+    aria-describedby="appDialogDescription"
+  >
+    <h2 id="appDialogTitle">확인</h2>
+    <p class="app-dialog-description" id="appDialogDescription"></p>
+
+    <div class="app-dialog-field" id="appDialogField" hidden>
+      <label class="app-dialog-input-label" id="appDialogInputLabel" for="appDialogInput" hidden></label>
+      <input
+        class="app-dialog-input"
+        id="appDialogInput"
+        type="text"
+        autocomplete="off"
+        enterkeyhint="done"
+      />
+      <p class="app-dialog-error" id="appDialogError" role="alert" hidden></p>
+    </div>
+
+    <div class="app-dialog-actions" id="appDialogActions">
+      <button
+        class="ghost-btn full"
+        id="appDialogCancelBtn"
+        type="button"
+      >
+        취소
+      </button>
+
+      <button
+        class="primary-btn full app-dialog-confirm-btn"
+        id="appDialogConfirmBtn"
+        type="button"
+      >
+        확인
+      </button>
+    </div>
+  </div>
+</div>
+
 <dialog id="exerciseGuideDialog" aria-labelledby="exerciseGuideTitle">
   <div class="guide-head">
     <strong id="exerciseGuideTitle"></strong>
@@ -3160,6 +3062,7 @@
 </dialog>
 <script src="./js/config.js?v=v040"></script>
 <script src="./js/layer-manager.js?v=v040"></script>
+<script src="./js/app-dialog.js?v=v051"></script>
 <script src="./js/error-recovery.js?v=v040"></script>
 <script
   type="module"
@@ -3225,10 +3128,6 @@
   src="./js/app-health.js?v=v040"
 ></script>
 
-<script
-  type="module"
-  src="./js/release-readiness.js?v=v040"
-></script>
 
 </body>
 </html>

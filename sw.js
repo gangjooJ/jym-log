@@ -1,4 +1,4 @@
-const CACHE_NAME = "jym-log-v0.5.0";
+const CACHE_NAME = "jym-log-v0.5.1";
 
 const APP_SHELL = [
   "./",
@@ -15,7 +15,7 @@ const APP_SHELL = [
   "./css/sync-diagnostics.css?v=v040",
   "./css/error-recovery.css?v=v040",
   "./css/app-health.css?v=v040",
-  "./css/release-readiness.css?v=v040",
+  "./css/app-dialog.css?v=v051",
   "./css/home-insights.css?v=v040",
   "./css/exercise-analysis.css?v=v040",
   "./css/exercise-catalog.css?v=v040",
@@ -24,6 +24,7 @@ const APP_SHELL = [
 
   "./js/config.js?v=v040",
   "./js/layer-manager.js?v=v040",
+  "./js/app-dialog.js?v=v051",
   "./js/error-recovery.js?v=v040",
   "./js/theme.js?v=v040",
   "./js/viewport.js?v=v040",
@@ -44,7 +45,6 @@ const APP_SHELL = [
   "./js/restore.js?v=v040",
   "./js/sync-diagnostics.js?v=v040",
   "./js/app-health.js?v=v040",
-  "./js/release-readiness.js?v=v040",
   "./js/storage.js",
   "./js/exercise-catalog.js?v=v040",
   "./js/exercise-library-preferences.js?v=v040",

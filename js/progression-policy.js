@@ -6,7 +6,7 @@
     unspecified: "미지정", strength: "근력 향상", hypertrophy: "근비대", powerbuilding: "파워빌딩"
   });
   const setKinds = Object.freeze({
-    work: "본세트", warmup: "워밍업", top: "탑세트", backoff: "백오프"
+    work: "작업 세트", warmup: "워밍업", top: "탑세트", backoff: "백오프"
   });
   const setModes = Object.freeze({
     UNIFORM: "uniform",

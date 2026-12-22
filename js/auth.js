@@ -250,9 +250,12 @@ async function loginWithGoogle() {
 }
 
 async function logout() {
-  const confirmed = window.confirm(
-    "JYM Log에서 로그아웃할까요?"
-  );
+  const confirmed = await window.JYMLog.dialog.confirm({
+    title: "로그아웃",
+    description: "JYM Log에서 로그아웃할까요?",
+    confirmLabel: "로그아웃",
+    tone: "danger"
+  });
 
   if (!confirmed) {
     return;
@@ -266,9 +269,10 @@ async function logout() {
       error
     );
 
-    window.alert(
-      "로그아웃하지 못했습니다. 다시 시도해 주세요."
-    );
+    await window.JYMLog.dialog.alert({
+      title: "로그아웃 실패",
+      description: "로그아웃하지 못했습니다. 다시 시도해 주세요."
+    });
   }
 }
 

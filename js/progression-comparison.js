@@ -147,14 +147,14 @@ export function adaptiveRecommendation({app, userId, exercise, exerciseIndex, se
     "mixed-kinds": "워밍업·탑세트·백오프가 포함되어 일괄 증량을 보류합니다.",
     "unclassified-sets": "세트 유형을 확인할 수 없어 추천을 보류합니다.",
     "incomplete": "미완료 세트가 있어 이번 회차는 판정에서 제외했습니다.",
-    "invalid": "본세트의 중량이나 반복 기록을 확인해 주세요.",
+    "invalid": "작업 세트의 중량이나 반복 기록을 확인해 주세요.",
     "stopped": "중단한 기록은 증량 판정에서 제외했습니다.",
     "deload": "디로딩 세션은 연속 성공·실패 판정과 목표 변경에서 제외됩니다.",
     "below-min": action === "review" ? "3회 이상 연속 미달했습니다. 목표와 회복 상태를 확인해 주세요." : "목표 반복 수에 미달해 같은 목표로 재도전합니다.",
-    "limit": "마지막 본세트의 RIR이 0이라 현재 목표를 유지합니다.",
+    "limit": "마지막 작업 세트의 RIR이 0이라 현재 목표를 유지합니다.",
     "repeat": "전 세트 목표 달성과 마지막 세트 1회 이상 초과 기록이 필요합니다.",
     "keep-reps": "현재 세트별 목표를 먼저 달성해 주세요.",
-    "within-range": "상한에 도달하지 않은 첫 본세트에 1회를 더합니다.",
+    "within-range": "상한에 도달하지 않은 첫 작업 세트에 1회를 더합니다.",
     "confirm": "연속 달성 " + candidate.streak + "/" + snap.policy.requiredSuccesses + "회입니다.",
     "confirmed": "동일 목표에서 " + candidate.streak + "회 연속 증량 조건을 충족했습니다.",
     "large-step": "기구의 다음 간격이 " + (100 * snap.increment / weight).toFixed(1) + "%로 10%를 초과합니다. 더 작은 단위가 가능한지 확인해 주세요.",
@@ -171,7 +171,7 @@ export function adaptiveRecommendation({app, userId, exercise, exerciseIndex, se
     action, reasonCode: reason, evidence: reason === "applied" ? [] : evidence,
     text: nextWeight + "kg · " + next.join(" / ") + "회",
     reason: messages[reason] ?? "저장된 기록을 확인할 수 없어 추천을 보류합니다.",
-    incrementReason: "자동 추천 · " + (target.strategy === "load" ? "고정 반복" : "이중 점진") +
+    incrementReason: "자동 추천 · " + (target.strategy === "load" ? "고정 반복형" : "반복 범위형") +
       (snap.incrementKind === "list" ? " · 중량 목록" + (snap.increment ? " 다음 " + (Math.round((weight+snap.increment)*100)/100) + "kg" : "") :
         " · 조절 간격 " + snap.increment + "kg")
   };

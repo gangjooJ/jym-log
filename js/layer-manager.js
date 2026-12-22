@@ -8,8 +8,14 @@ window.JYMLog.layerManager =
     const layers =
       new Map();
 
-    let activeLayerId =
-      null;
+    const layerStack =
+      [];
+
+    function getActiveLayerId() {
+      return layerStack.length > 0
+        ? layerStack[layerStack.length - 1]
+        : null;
+    }
 
     let lockedScrollY =
       0;
@@ -293,6 +299,11 @@ window.JYMLog.layerManager =
               .closeOnBackdrop ===
             true,
 
+          allowStack:
+            options
+              .allowStack ===
+            true,
+
           canClose:
             typeof options.canClose ===
               "function"
@@ -315,8 +326,7 @@ window.JYMLog.layerManager =
     }
 
     function isOpen(id) {
-      return (
-        activeLayerId ===
+      return layerStack.includes(
         String(id || "")
       );
     }
@@ -333,6 +343,9 @@ window.JYMLog.layerManager =
         return false;
       }
 
+      const activeLayerId =
+        getActiveLayerId();
+
       if (
         activeLayerId ===
         entry.id
@@ -340,12 +353,23 @@ window.JYMLog.layerManager =
         return true;
       }
 
+      if (
+        layerStack.includes(
+          entry.id
+        )
+      ) {
+        return false;
+      }
+
       /*
-       * 한 번에 하나의 레이어만 표시합니다.
-       * 열려 있는 편집창을 다른 모달이
-       * 덮어쓰는 상황을 방지합니다.
+       * 기본적으로 한 번에 하나의 레이어만 표시합니다.
+       * allowStack이 설정된 공통 다이얼로그는
+       * 기존 레이어 위에 안전하게 적층할 수 있습니다.
        */
-      if (activeLayerId) {
+      if (
+        activeLayerId &&
+        !entry.allowStack
+      ) {
         dispatchLayerEvent(
           "jym-log:layer-blocked",
           {
@@ -366,8 +390,9 @@ window.JYMLog.layerManager =
           ? document.activeElement
           : null;
 
-      activeLayerId =
-        entry.id;
+      layerStack.push(
+        entry.id
+      );
 
       lockBodyScroll();
 
@@ -406,7 +431,7 @@ window.JYMLog.layerManager =
 
       if (
         !entry ||
-        activeLayerId !==
+        getActiveLayerId() !==
           entry.id
       ) {
         return false;
@@ -423,10 +448,11 @@ window.JYMLog.layerManager =
         false
       );
 
-      activeLayerId =
-        null;
+      layerStack.pop();
 
-      unlockBodyScroll();
+      if (layerStack.length === 0) {
+        unlockBodyScroll();
+      }
 
       if (
         options.restoreFocus !==
@@ -456,7 +482,7 @@ window.JYMLog.layerManager =
     }
 
     function requestClose(
-      id = activeLayerId,
+      id = getActiveLayerId(),
       reason = "request"
     ) {
       const entry =
@@ -464,7 +490,7 @@ window.JYMLog.layerManager =
 
       if (
         !entry ||
-        activeLayerId !==
+        getActiveLayerId() !==
           entry.id
       ) {
         return false;
@@ -501,7 +527,7 @@ window.JYMLog.layerManager =
        * 관리자가 기본 닫기를 수행합니다.
        */
       if (
-        activeLayerId ===
+        getActiveLayerId() ===
         entry.id
       ) {
         close(
@@ -515,6 +541,9 @@ window.JYMLog.layerManager =
     function closeTop(
       reason = "request"
     ) {
+      const activeLayerId =
+        getActiveLayerId();
+
       if (!activeLayerId) {
         return false;
       }
@@ -530,7 +559,7 @@ window.JYMLog.layerManager =
     ) {
       const entry =
         getLayer(
-          activeLayerId
+          getActiveLayerId()
         );
 
       if (!entry) {
@@ -606,6 +635,9 @@ window.JYMLog.layerManager =
       (event) => {
         // A native modal owns Escape and focus while the editor stays mounted.
         if (event.target?.closest?.("dialog[open]")) return;
+        const activeLayerId =
+          getActiveLayerId();
+
         if (!activeLayerId) {
           return;
         }
@@ -641,6 +673,9 @@ window.JYMLog.layerManager =
     document.addEventListener(
       "click",
       (event) => {
+        const activeLayerId =
+          getActiveLayerId();
+
         if (
           !activeLayerId ||
           !(event.target instanceof
@@ -721,7 +756,7 @@ window.JYMLog.layerManager =
       isOpen,
 
       get activeLayerId() {
-        return activeLayerId;
+        return getActiveLayerId();
       }
     });
   })();
