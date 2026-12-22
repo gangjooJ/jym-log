@@ -329,7 +329,7 @@
 
       event.preventDefault();
       const pixels = Math.max(28, number(input.dataset.scrubberPixelsPerStep, 44));
-      const index = Math.round(dx / pixels);
+      const index = Math.round(-dx / pixels);
       const next = normalize(move(startValue, index));
 
       if (Math.abs(next - preview) > 0.000001) {
@@ -338,8 +338,8 @@
       }
 
       const actualIndex = input.dataset.weights ? index : Math.round((preview - startValue) / step());
-      const remainder = dx - actualIndex * pixels;
-      const offset = -clamp(remainder, -pixels * 0.48, pixels * 0.48);
+      const remainder = dx + actualIndex * pixels;
+      const offset = clamp(remainder, -pixels * 0.48, pixels * 0.48);
       render(preview, offset);
     }, { passive: false });
 

@@ -466,6 +466,10 @@
     const setIdAttr = set?.setId ? `data-set-id="${escapeRecommendationHtml(set.setId)}"` : "";
     const actionsHtml = canEditSets && set?.setId
       ? `<div class="set-detail-actions">
+          <div class="set-detail-move-group">
+            <button type="button" class="ghost-btn set-move-btn set-move-up" data-set-action="up" ${setIdAttr} ${index === 0 ? "disabled" : ""} aria-label="${title}위로 이동">▲</button>
+            <button type="button" class="ghost-btn set-move-btn set-move-down" data-set-action="down" ${setIdAttr} ${index === totalSets - 1 ? "disabled" : ""} aria-label="${title}아래로 이동">▼</button>
+          </div>
           <button type="button" class="ghost-btn routine-delete-btn set-delete-btn" data-set-action="remove" ${setIdAttr} ${totalSets <= 1 ? "disabled" : ""} aria-label="${title}삭제">삭제</button>
         </div>`
       : "";
@@ -741,12 +745,6 @@
 
       const setIdValue = set?.setId ? escapeRecommendationHtml(set.setId) : "";
       const rowEditable = canEditSets && Boolean(set?.setId);
-      const outerMoveUp = rowEditable
-        ? `<button type="button" class="ghost-btn set-move-btn set-move-up" data-set-action="up" data-set-id="${setIdValue}" ${setIndex === 0 ? "disabled" : ""} aria-label="${setIndex + 1}세트 위로 이동">▲</button>`
-        : "";
-      const outerMoveDown = rowEditable
-        ? `<button type="button" class="ghost-btn set-move-btn set-move-down" data-set-action="down" data-set-id="${setIdValue}" ${setIndex === setCount - 1 ? "disabled" : ""} aria-label="${setIndex + 1}세트 아래로 이동">▼</button>`
-        : "";
 
       const dragHandleMarkup = rowEditable
         ? `<div class="set-drag-handle" data-set-drag-handle="true" role="button" tabindex="-1" aria-label="${setIndex + 1}세트 순서 드래그 이동"><span aria-hidden="true">⋮⋮</span></div>`
@@ -779,7 +777,6 @@
           data-set-id="${setIdValue}"
           data-set-editable="${rowEditable ? "true" : "false"}"
         >
-        ${outerMoveUp}
         <div
           class="set-row ${rowEditable ? "has-drag-handle" : ""} ${planMetaMarkup ? "has-plan-meta" : ""} ${set.done ? "done" : ""}"
           data-set="${setIndex}"
@@ -864,7 +861,6 @@
           </button>
           ${setOptions(set, setIndex, exercise, setCount, canEditSets)}
         </div>
-        ${outerMoveDown}
         </div>
       `);
     }

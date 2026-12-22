@@ -18,6 +18,7 @@
   <script src="./js/viewport.js?v=v040"></script>
 
   <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/custom-select.css?v=v052" />
   <link rel="stylesheet" href="./css/progression.css" />
   <link rel="stylesheet" href="./css/progression-history.css" />
   <link rel="stylesheet" href="./css/progression-editor.css" />
@@ -213,7 +214,6 @@
 
     <section class="screen active" id="screen-home">
       <div class="eyebrow" id="todayLabel"></div>
-      <h1 class="home-title">오늘도 한 세트씩 앞으로 갑니다.</h1>
 
       <div class="hero">
         <img
@@ -241,15 +241,11 @@
           <span
             class="pill"
             id="homeScheduleName"
+            hidden
           >
             직접 선택
           </span>
-        </div>
 
-        <div class="hero-routine-head">
-          <h2 id="homeRoutineName">
-            가슴 · 팔
-          </h2>
           <button
             type="button"
             class="hero-routine-change-btn"
@@ -259,6 +255,10 @@
             루틴 변경
           </button>
         </div>
+
+        <h2 id="homeRoutineName">
+          가슴 · 팔
+        </h2>
 
         <p id="homeRoutineDescription">
           벤치프레스 중심 · 총 5개 운동
@@ -826,11 +826,6 @@
     </section>
 
     <section class="screen" id="screen-history">
-        <h1>
-          쌓인 기록이<br>
-          다음 운동을 만듭니다.
-        </h1>
-
         <div class="section-title history-calendar-title">
           <div>
             <h2 id="historyMonthLabel">
@@ -1061,11 +1056,6 @@
     </section>
 
     <section class="screen" id="screen-analysis">
-      <h1>
-        숫자는 적게,<br>
-        변화는 선명하게.
-      </h1>
-
       <div class="section-title">
         <h2>이번 주 요약</h2>
 
@@ -1275,12 +1265,9 @@
     </section>
 
     <section class="screen" id="screen-routine">
-      <h1>규칙은 유연하게,<br>운동은 일관되게.</h1>
-
       <div
         class="card routine-library"
         id="routineLibrary"
-        style="margin-top:18px"
       >
         <div id="workoutRoutineNotice" hidden>
           <p class="routine-library-message" id="workoutRoutineStatus" role="status"></p>
@@ -1465,7 +1452,6 @@
     </section>
 
     <section class="screen" id="screen-settings">
-      <h1 class="screen-title">내 운동 방식에 맞게 조정합니다.</h1>
       <div class="section-title">
   <h2>계정</h2>
   <small>Google 로그인</small>
@@ -2066,8 +2052,8 @@
     <h2 id="cancelWorkoutTitle">이번 운동을 취소할까요?</h2>
     <p class="navigation-sheet-description" id="cancelWorkoutDescription"></p>
     <div class="navigation-sheet-actions">
-      <button type="button" class="ghost-btn routine-delete-btn" id="confirmCancelWorkoutBtn">운동 취소 확정</button>
-      <button type="button" class="primary-btn" id="keepWorkoutBtn">계속 운동</button>
+      <button type="button" class="ghost-btn routine-delete-btn" id="confirmCancelWorkoutBtn">그만할게요</button>
+      <button type="button" class="primary-btn" id="keepWorkoutBtn">계속할게요</button>
     </div>
   </section>
 </div>
@@ -2190,7 +2176,7 @@
         id="stayWorkoutBtn"
         type="button"
       >
-        계속 운동
+        계속할게요
       </button>
 
       <button
@@ -2198,10 +2184,10 @@
         id="leaveWorkoutBtn"
         type="button"
       >
-        나가기
+        홈으로
       </button>
     </div>
-    <button type="button" class="ghost-btn full routine-delete-btn" style="margin-top:10px" id="cancelFromLeaveBtn">이번 운동 취소</button>
+    <button type="button" class="ghost-btn full routine-delete-btn" style="margin-top:10px" id="cancelFromLeaveBtn">그만할게요</button>
   </section>
 </div>
 
@@ -3155,6 +3141,7 @@
 <script src="./js/exercise-guide-ui.js"></script>
 <script src="./js/exercise-catalog-ui.js?v=v040"></script>
 <script src="./js/numeric-scrubber.js?v=v040"></script>
+<script src="./js/custom-select.js?v=v052"></script>
 <script src="./js/progression-policy.js"></script>
 <script src="./js/program-periodization.js?v=v050"></script>
 <script src="./js/workout.js?v=v040"></script>

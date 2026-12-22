@@ -7,6 +7,7 @@ const APP_SHELL = [
   "./js/mobile-sample.js",
 
   "./css/style.css",
+  "./css/custom-select.css?v=v052",
   "./css/app-shell.css?v=v040",
   "./css/progression.css",
   "./css/progression-history.css",
@@ -50,6 +51,7 @@ const APP_SHELL = [
   "./js/exercise-library-preferences.js?v=v040",
   "./js/exercise-catalog-ui.js?v=v040",
   "./js/numeric-scrubber.js?v=v040",
+  "./js/custom-select.js?v=v052",
   "./js/progression-policy.js",
   "./js/program-periodization.js?v=v050",
   "./js/workout.js?v=v040",

@@ -161,3 +161,41 @@ test("schemaVersion remains 1 in firestore.rules and runtime docs", () => {
   assert.match(programJs, /PROGRAM_SCHEMA_VERSION\s*=\s*1/);
   assert.ok(rules.includes("schemaVersion"), "firestore.rules should keep schemaVersion guard");
 });
+
+test("v0.5.2 polish: slogans removed, hero top row deduped, modal copy updated, scrubber reversed, custom-select registered", () => {
+  const html = read("index.html");
+  const sw = read("sw.js");
+  const scrubber = read("js/numeric-scrubber.js");
+  const workoutUI = read("js/workout-ui.js");
+
+  // Top-level slogan h1s removed
+  assert.doesNotMatch(html, /오늘도 한 세트씩 앞으로 갑니다\./);
+  assert.doesNotMatch(html, /쌓인 기록이<br>/);
+  assert.doesNotMatch(html, /숫자는 적게,<br>/);
+  assert.doesNotMatch(html, /규칙은 유연하게,<br>/);
+  assert.doesNotMatch(html, /내 운동 방식에 맞게 조정합니다\./);
+
+  // Home hero dedup: #homeScheduleName hidden, #openHomeRoutineSheetBtn inside .hero-top
+  assert.match(html, /<div class="hero-top">[\s\S]*?id="homeScheduleStatus"[\s\S]*?id="homeScheduleName"[\s\S]*?hidden[\s\S]*?id="openHomeRoutineSheetBtn"[\s\S]*?<\/div>/);
+
+  // Modal copy updated
+  assert.match(html, /id="stayWorkoutBtn"[^>]*>\s*계속할게요\s*<\/button>/);
+  assert.match(html, /id="leaveWorkoutBtn"[^>]*>\s*홈으로\s*<\/button>/);
+  assert.match(html, /id="cancelFromLeaveBtn"[^>]*>그만할게요<\/button>/);
+  assert.match(html, /id="confirmCancelWorkoutBtn"[^>]*>그만할게요<\/button>/);
+  assert.match(html, /id="keepWorkoutBtn"[^>]*>계속할게요<\/button>/);
+
+  // Reversed horizontal swipe direction
+  assert.match(scrubber, /Math\.round\(-dx \/ pixels\)/);
+
+  // Move arrows inside .set-detail-actions
+  assert.match(workoutUI, /set-detail-move-group/);
+  assert.doesNotMatch(workoutUI, /outerMoveUp/);
+  assert.doesNotMatch(workoutUI, /outerMoveDown/);
+
+  // Custom select assets included in index.html & sw.js
+  assert.match(html, /\.\/css\/custom-select\.css\?v=v052/);
+  assert.match(html, /\.\/js\/custom-select\.js\?v=v052/);
+  assert.match(sw, /\.\/css\/custom-select\.css\?v=v052/);
+  assert.match(sw, /\.\/js\/custom-select\.js\?v=v052/);
+});
