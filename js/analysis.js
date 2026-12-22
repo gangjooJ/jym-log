@@ -96,7 +96,12 @@ function getCompletedSets(
             Number(
               set?.reps
             ) || 0
-          )
+          ),
+
+        kind:
+          typeof set?.kind === "string"
+            ? set.kind
+            : "work"
       })
     )
     .filter(
@@ -170,9 +175,23 @@ function createExerciseSessionPoint(
     return null;
   }
 
+  // 워밍업 세트를 제외한 작업 세트 기준으로 강도·추정 1RM·볼륨 집계
+  // (워밍업만 기록된 예외 세션은 기존처럼 전체 세트 폴백)
+  const workingSets = completedSets.filter(
+    (set) => set.kind !== "warmup"
+  );
+  const metricSets =
+    workingSets.length > 0 ? workingSets : completedSets;
+  const warmupSetCount =
+    completedSets.length - workingSets.length;
+  const isDeload = Boolean(
+    session?.programContext?.isDeload === true ||
+    session?.isDeload === true
+  );
+
   const topWeight =
     Math.max(
-      ...completedSets.map(
+      ...metricSets.map(
         (set) =>
           set.weight
       )
@@ -180,7 +199,7 @@ function createExerciseSessionPoint(
 
   const estimatedOneRm =
     Math.max(
-      ...completedSets.map(
+      ...metricSets.map(
         (set) =>
           calculateEstimatedOneRm(
             set.weight,
@@ -191,7 +210,7 @@ function createExerciseSessionPoint(
 
   const volume =
     Math.round(
-      completedSets.reduce(
+      metricSets.reduce(
         (
           total,
           set
@@ -221,7 +240,15 @@ function createExerciseSessionPoint(
     volume,
 
     completedSetCount:
-      completedSets.length
+      metricSets.length,
+
+    totalCompletedSetCount:
+      completedSets.length,
+
+    warmupSetCount,
+    isDeload,
+    programContext:
+      session?.programContext || null
   };
 }
 
@@ -360,16 +387,22 @@ function calculateExerciseAnalysis(
     trend.at(-1) ||
     null;
 
+  const deloadSessionCount =
+    trend.filter((item) => item.isDeload).length;
+
+  // 일반 세션은 직전 비-디로딩 세션과 비교해 디로딩 직후 왜곡된 급등/급락을 방지
+  const previousCandidates =
+    trend.slice(0, -1);
+  const previousNonDeload =
+    [...previousCandidates].reverse().find((item) => !item.isDeload) || null;
   const previous =
-    trend.at(-2) ||
-    null;
+    latest && !latest.isDeload
+      ? (previousNonDeload || previousCandidates.at(-1) || null)
+      : (previousCandidates.at(-1) || null);
 
   const previousBestOneRm =
-    trend
-      .slice(
-        0,
-        -1
-      )
+    previousCandidates
+      .filter((item) => !item.isDeload)
       .reduce(
         (
           highest,
@@ -387,6 +420,7 @@ function calculateExerciseAnalysis(
   const isPersonalRecord =
     Boolean(
       latest &&
+      !latest.isDeload &&
       latest.estimatedOneRm > 0 &&
       latest.estimatedOneRm >
         previousBestOneRm
@@ -400,6 +434,8 @@ function calculateExerciseAnalysis(
 
     sessionCount:
       trend.length,
+
+    deloadSessionCount,
 
     latest,
     previous,

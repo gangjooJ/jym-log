@@ -85,6 +85,30 @@
   color: #b45309;
 }
 
+.analysis-pr-badge[data-state="deload"] {
+  background: rgba(217, 119, 6, 0.18);
+  color: #b45309;
+}
+
+.exercise-analysis-bars
+.analysis-bar-item.is-deload
+.analysis-bar-column {
+  background: var(--warn);
+  opacity: 0.72;
+}
+
+.exercise-analysis-bars
+.analysis-bar-item.is-deload
+.analysis-bar-label {
+  color: var(--warn);
+  font-weight: 800;
+}
+
+:root[data-theme="dark"] .analysis-pr-badge[data-state="deload"] {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde68a;
+}
+
 .exercise-analysis-metrics {
   margin-top: 12px;
 }

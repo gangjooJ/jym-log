@@ -169,6 +169,9 @@
     return [...(Array.isArray(sessions) ? sessions : [])]
       .sort((a, b) => toNumber(a?.completedAtMillis) - toNumber(b?.completedAtMillis))
       .map((session) => {
+        if (session?.programContext?.isDeload === true || session?.isDeload === true) {
+          return null;
+        }
         const result = findSessionExercise(session, exercise, exerciseIndex);
         if (!result) return null;
         const model = buildSessionModel(result, exercise, exerciseIndex);

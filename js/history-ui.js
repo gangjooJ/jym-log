@@ -147,6 +147,71 @@
       "sessionOverrideRoutine"
     );
 
+  const detailProgramBanner =
+    document.getElementById(
+      "sessionProgramBanner"
+    );
+
+  function formatProgramContextMeta(programContext) {
+    if (!programContext || typeof programContext !== "object" || !programContext.programId) {
+      return null;
+    }
+    const blockTypes = window.JYMLog.programPeriodization?.BLOCK_TYPES || {
+      powerbuilding: "파워빌딩",
+      strength: "스트렝스",
+      hypertrophy: "근비대",
+      deload: "디로딩"
+    };
+    const isDeload = programContext.isDeload === true || programContext.blockType === "deload";
+    const blockKey = isDeload ? "deload" : (programContext.blockType || "powerbuilding");
+    const blockLabel = blockTypes[blockKey] || blockKey;
+    const weekLabel = programContext.weekIndex
+      ? `W${programContext.weekIndex}${programContext.totalWeeks ? `/${programContext.totalWeeks}` : ""}`
+      : "";
+    const dayLabel = programContext.dayLabel ||
+      (Number.isInteger(programContext.dayIndex) ? `Day ${programContext.dayIndex + 1}` : "");
+    const name = String(programContext.programName || "프로그램").trim();
+    const deloadLabel = isDeload
+      ? (programContext.deloadSource === "manual" ? "디로딩(수동)" : "디로딩(계획)")
+      : "";
+    return {
+      isDeload,
+      blockKey,
+      blockLabel,
+      name,
+      weekLabel,
+      dayLabel,
+      deloadLabel,
+      summary: [name, weekLabel, dayLabel].filter(Boolean).join(" · ")
+    };
+  }
+
+  function formatSetTargetComparison(set) {
+    const hasTargetWeight = Number.isFinite(Number(set?.targetWeight)) && Number(set.targetWeight) >= 0;
+    const hasMinReps = Number.isFinite(Number(set?.minReps)) && Number(set.minReps) > 0;
+    if (!hasTargetWeight && !hasMinReps) return "";
+    const minR = Number(set.minReps) || 0;
+    const maxR = Number(set.maxReps) || minR;
+    const repsText = minR > 0
+      ? (maxR > minR ? `${minR}–${maxR}회` : `${minR}회`)
+      : "";
+    const weightText = hasTargetWeight ? `${Number(set.targetWeight)}kg` : "";
+    const rirText = window.JYMLog.progressionPolicy?.isRir?.(set?.targetRir)
+      ? `RIR ${set.targetRir === 4 ? "4+" : set.targetRir}`
+      : "";
+    const parts = [
+      weightText && repsText ? `${weightText} × ${repsText}` : (weightText || repsText),
+      rirText
+    ].filter(Boolean);
+    return parts.length > 0 ? `목표 ${parts.join(" · ")}` : "";
+  }
+
+  function renderSetRoleBadge(kind) {
+    const kinds = window.JYMLog.progressionPolicy?.setKinds || {};
+    if (!kind || !Object.hasOwn(kinds, kind)) return "";
+    return `<span class="set-role-badge is-${escapeHtml(kind)}">${escapeHtml(kinds[kind])}</span>`;
+  }
+
   function escapeHtml(value) {
     return String(value)
       .replaceAll("&", "&amp;")
@@ -432,6 +497,18 @@
               getSessionScheduleContext(
                 session
               );
+            const programMeta =
+              formatProgramContextMeta(
+                session.programContext
+              );
+            const programRowHtml = programMeta
+              ? `
+                <div class="history-program-row">
+                  <span class="program-block-badge is-${escapeHtml(programMeta.blockKey)}">${escapeHtml(programMeta.blockLabel)}</span>
+                  <span class="history-program-text">${escapeHtml(programMeta.summary)}</span>
+                </div>
+              `
+              : "";
 
             return `
               <button
@@ -460,10 +537,12 @@
                     </p>
                   </div>
 
-                  <span class="tag">
-                    완료
+                  <span class="tag ${programMeta?.isDeload ? "is-deload" : ""}">
+                    ${programMeta?.isDeload ? "디로딩" : "완료"}
                   </span>
                 </div>
+
+                ${programRowHtml}
 
                 <div
                   class="history-schedule-line"
@@ -1580,6 +1659,24 @@
       session
     );
 
+    if (detailProgramBanner) {
+      const programMeta = formatProgramContextMeta(session.programContext);
+      if (programMeta) {
+        detailProgramBanner.hidden = false;
+        detailProgramBanner.className = `session-program-banner${programMeta.isDeload ? " is-deload" : ""}`;
+        detailProgramBanner.innerHTML = `
+          <span class="program-block-badge is-${escapeHtml(programMeta.blockKey)}">${escapeHtml(programMeta.blockLabel)}</span>
+          <div class="session-program-copy">
+            <strong>${escapeHtml(programMeta.summary)}</strong>
+            ${programMeta.isDeload ? `<small>${escapeHtml(programMeta.deloadLabel)} · 증량 판정 및 PR 집계에서 제외됨</small>` : ""}
+          </div>
+        `;
+      } else {
+        detailProgramBanner.hidden = true;
+        detailProgramBanner.innerHTML = "";
+      }
+    }
+
     const recordedExercises =
       Array.isArray(
         session.exercises
@@ -1677,7 +1774,15 @@
                 <div class="session-set-list">
                   ${sets
                     .map(
-                      (set) => `
+                      (set) => {
+                        const roleBadge = renderSetRoleBadge(set.kind);
+                        const targetText = formatSetTargetComparison(set);
+                        const metaParts = [
+                          set.maxEffort === true && set.rir === 0 && set.kind === "work" ? "최대 반복 평가" : "",
+                          window.JYMLog.progressionPolicy.isRir(set.rir) ? "RIR " + (set.rir === 4 ? "4+" : set.rir) : "",
+                          targetText
+                        ].filter(Boolean);
+                        return `
                         <div
                           class="session-set-row ${
                             set.done
@@ -1685,10 +1790,11 @@
                               : "not-done"
                           }"
                         >
-                          <span>
+                          <span class="session-set-index">
                             ${Number(
                               set.setNumber
                             ) || 0}세트
+                            ${roleBadge}
                           </span>
 
                           <strong>
@@ -1699,12 +1805,7 @@
                                 set.reps
                               ) || 0
                             }회
-                            <small class="history-set-detail">${escapeHtml([
-                              Object.hasOwn(window.JYMLog.progressionPolicy.setKinds, set.kind)
-                                ? window.JYMLog.progressionPolicy.setKinds[set.kind] : "",
-                              set.maxEffort === true && set.rir===0 && set.kind==="work" ? "최대 반복 평가" : "",
-                              window.JYMLog.progressionPolicy.isRir(set.rir) ? "RIR " + (set.rir === 4 ? "4+" : set.rir) : ""
-                            ].filter(Boolean).join(" · "))}</small>
+                            ${metaParts.length > 0 ? `<small class="history-set-detail">${escapeHtml(metaParts.join(" · "))}</small>` : ""}
                           </strong>
 
                           <em class="session-set-status">
@@ -1715,7 +1816,8 @@
                             }
                           </em>
                         </div>
-                      `
+                      `;
+                      }
                     )
                     .join("")}
                 </div>
@@ -1767,6 +1869,10 @@
       "—";
 
     resetScheduleDetail();
+    if (detailProgramBanner) {
+      detailProgramBanner.hidden = true;
+      detailProgramBanner.innerHTML = "";
+    }
 
     detailExerciseCount.textContent =
       "불러오는 중";
