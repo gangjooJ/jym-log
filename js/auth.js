@@ -73,6 +73,7 @@ const nicknameMessage =
   );
 
 let signedInUser = null;
+let authTransitionSeq = 0;
 
 const googleProvider =
   new GoogleAuthProvider();
@@ -384,9 +385,17 @@ async function initializeAuth() {
   onAuthStateChanged(
   auth,
   async (user) => {
+    const seq = ++authTransitionSeq;
+    const isStale = () =>
+      seq !== authTransitionSeq ||
+      (user ? auth.currentUser?.uid !== user.uid : Boolean(auth.currentUser));
+
     if (!user) {
       stopWorkoutSync();
       workout.deactivateUser();
+      window.dispatchEvent(
+        new CustomEvent("jym-log:user-signed-out")
+      );
 
       showSignedOut();
       return;
@@ -410,9 +419,12 @@ async function initializeAuth() {
       const profileResult =
         await ensureUserProfile(user);
 
+      if (isStale()) return;
+
       userProfile =
         profileResult.profile;
     } catch (error) {
+      if (isStale()) return;
       console.error(
         "[JYM Log] 사용자 프로필 저장 실패",
         error
@@ -423,7 +435,9 @@ async function initializeAuth() {
       await ensureActiveRoutine(
         user.uid
       );
+      if (isStale()) return;
     } catch (error) {
+      if (isStale()) return;
       console.error(
         "[JYM Log] 사용자 루틴 준비 실패",
         error
@@ -434,7 +448,9 @@ async function initializeAuth() {
       await initializeWorkoutSync(
         user.uid
       );
+      if (isStale()) return;
     } catch (error) {
+      if (isStale()) return;
       console.error(
         "[JYM Log] 운동 기록 동기화 초기화 실패",
         error
@@ -470,7 +486,9 @@ async function initializeAuth() {
       await alignRoutineWithWorkoutState(
         user.uid
       );
+      if (isStale()) return;
     } catch (error) {
+      if (isStale()) return;
       console.error(
         "[JYM Log] 동기화 운동 루틴 연결 실패",
         error
@@ -491,6 +509,8 @@ async function initializeAuth() {
         )
       );
     }
+
+    if (isStale()) return;
 
     window.dispatchEvent(
       new CustomEvent(

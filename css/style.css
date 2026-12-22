@@ -3504,17 +3504,39 @@ html[data-theme="dark"] .set-row.done .set-number {
 .set-detail-actions {
   grid-column: 1 / -1;
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 6px;
   margin-top: 2px;
 }
 .set-detail-actions button {
   min-height: 44px;
   min-width: 44px;
-  padding: 0 10px;
+  padding: 0 12px;
   border-radius: 10px;
   font-size: 13px;
   font-weight: 600;
 }
 .set-detail-actions .set-delete-btn {
-  margin-left: auto;
+  margin-left: 0;
+}
+.set-row[data-set-editable="true"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.set-row.is-set-dragging {
+  transform: scale(1.02);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+  border-color: var(--accent);
+  background: var(--surface);
+  z-index: 5;
+  position: relative;
+  touch-action: none;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.set-row.is-set-drop-before {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+.set-row.is-set-drop-after {
+  box-shadow: inset 0 -3px 0 var(--accent);
 }

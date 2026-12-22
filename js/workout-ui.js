@@ -437,8 +437,8 @@
     const actionsHtml = canEditSets && set?.setId
       ? `<div class="set-detail-actions">
           <button type="button" class="ghost-btn" data-set-action="up" ${setIdAttr} ${index === 0 ? "disabled" : ""} aria-label="${title}위로 이동">▲</button>
-          <button type="button" class="ghost-btn" data-set-action="down" ${setIdAttr} ${index === totalSets - 1 ? "disabled" : ""} aria-label="${title}아래로 이동">▼</button>
           <button type="button" class="ghost-btn routine-delete-btn set-delete-btn" data-set-action="remove" ${setIdAttr} ${totalSets <= 1 ? "disabled" : ""} aria-label="${title}삭제">삭제</button>
+          <button type="button" class="ghost-btn" data-set-action="down" ${setIdAttr} ${index === totalSets - 1 ? "disabled" : ""} aria-label="${title}아래로 이동">▼</button>
         </div>`
       : "";
     return `
@@ -680,6 +680,8 @@
         <div
           class="set-row ${set.done ? "done" : ""}"
           data-set="${setIndex}"
+          data-set-id="${set?.setId ? escapeRecommendationHtml(set.setId) : ""}"
+          data-set-editable="${canEditSets && set?.setId ? "true" : "false"}"
         >
           <div class="set-number">
             ${setIndex + 1}
@@ -4270,6 +4272,193 @@
         updatePendingSessionBanner();
       }
     );
+
+    window.addEventListener(
+      "jym-log:user-signed-out",
+      () => {
+        pendingRoutineUpdatePayload = null;
+        pendingSetDeleteTarget = null;
+        updatePendingRoutineUpdateBanner();
+        if (pendingSessionBanner) {
+          pendingSessionBanner.hidden = true;
+        }
+        setRestTimerVisible(false);
+        layerManager?.closeTop?.("sign-out");
+      }
+    );
+
+    window.addEventListener(
+      "online",
+      () => {
+        if (
+          pendingRoutineUpdatePayload &&
+          !String(pendingRoutineUpdatePayload.message || "").includes("다른 기기에서 원본 루틴이 변경")
+        ) {
+          void handleRetryRoutineUpdate();
+        }
+      }
+    );
+
+    // v0.4.1 RC: 세트 카드 롱프레스(350ms) 드래그 앤 드롭 순서 변경
+    let setDrag = null;
+    const LONG_PRESS_MS = 350;
+    const CANCEL_MOVE_PX = 8;
+
+    function clearSetDragVisuals() {
+      setList?.querySelectorAll(".set-row").forEach((el) => {
+        el.classList.remove(
+          "is-set-dragging",
+          "is-set-drop-before",
+          "is-set-drop-after"
+        );
+      });
+    }
+
+    function cancelSetDrag() {
+      if (!setDrag) return;
+      if (setDrag.timerId !== null) {
+        window.clearTimeout(setDrag.timerId);
+      }
+      try {
+        if (setDrag.active && setDrag.row?.hasPointerCapture?.(setDrag.pointerId)) {
+          setDrag.row.releasePointerCapture(setDrag.pointerId);
+        }
+      } catch {
+        // Pointer capture 미지원 환경 무시
+      }
+      clearSetDragVisuals();
+      setDrag = null;
+    }
+
+    function updateSetDropIndicator(clientY) {
+      if (!setDrag || !setList) return;
+      const rows = [...setList.querySelectorAll(".set-row")];
+      clearSetDragVisuals();
+      setDrag.row.classList.add("is-set-dragging");
+
+      let rawInsertIndex = rows.length;
+      for (let i = 0; i < rows.length; i += 1) {
+        const rect = rows[i].getBoundingClientRect();
+        const midY = rect.top + rect.height / 2;
+        if (clientY < midY) {
+          rawInsertIndex = i;
+          break;
+        }
+      }
+
+      if (rawInsertIndex < rows.length) {
+        if (rawInsertIndex !== setDrag.sourceIndex) {
+          rows[rawInsertIndex].classList.add("is-set-drop-before");
+        }
+      } else if (rows.length > 0 && rows.length - 1 !== setDrag.sourceIndex) {
+        rows[rows.length - 1].classList.add("is-set-drop-after");
+      }
+
+      let targetIndex = rawInsertIndex > setDrag.sourceIndex
+        ? rawInsertIndex - 1
+        : rawInsertIndex;
+      targetIndex = Math.max(0, Math.min(rows.length - 1, targetIndex));
+      setDrag.targetIndex = targetIndex;
+    }
+
+    setList?.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) {
+        return;
+      }
+      const target = event.target;
+      if (
+        target.closest(
+          "input, select, button, label, .numeric-scrubber, .set-done-btn, [data-set-action], [data-detail]"
+        )
+      ) {
+        return;
+      }
+      const row = target.closest('.set-row[data-set-editable="true"]');
+      if (!row) {
+        return;
+      }
+      const setId = row.dataset.setId;
+      const sourceIndex = Number(row.dataset.set);
+      if (!setId || !Number.isInteger(sourceIndex) || sourceIndex < 0) {
+        return;
+      }
+      cancelSetDrag();
+      const dragState = {
+        pointerId: event.pointerId,
+        row,
+        setId,
+        sourceIndex,
+        targetIndex: sourceIndex,
+        startX: event.clientX,
+        startY: event.clientY,
+        active: false,
+        timerId: null
+      };
+      dragState.timerId = window.setTimeout(() => {
+        if (setDrag !== dragState) return;
+        dragState.timerId = null;
+        dragState.active = true;
+        row.classList.add("is-set-dragging");
+        try {
+          navigator.vibrate?.(30);
+        } catch {
+          // 진동 미지원 환경 무시
+        }
+        try {
+          row.setPointerCapture?.(dragState.pointerId);
+        } catch {
+          // Pointer capture 미지원 환경 무시
+        }
+      }, LONG_PRESS_MS);
+      setDrag = dragState;
+    });
+
+    setList?.addEventListener("pointermove", (event) => {
+      if (!setDrag || event.pointerId !== setDrag.pointerId) {
+        return;
+      }
+      if (!setDrag.active) {
+        const dist = Math.hypot(
+          event.clientX - setDrag.startX,
+          event.clientY - setDrag.startY
+        );
+        if (dist > CANCEL_MOVE_PX) {
+          cancelSetDrag();
+        }
+        return;
+      }
+      event.preventDefault();
+      updateSetDropIndicator(event.clientY);
+    }, { passive: false });
+
+    const finishSetDrag = (event, cancelled = false) => {
+      if (!setDrag || event.pointerId !== setDrag.pointerId) {
+        return;
+      }
+      const shouldCommit =
+        !cancelled &&
+        setDrag.active &&
+        setDrag.targetIndex !== setDrag.sourceIndex;
+      const { setId, targetIndex } = setDrag;
+      cancelSetDrag();
+      if (!shouldCommit) {
+        return;
+      }
+      const entry = workout.getActiveEntry?.();
+      if (!entry || entry.status !== "active") {
+        return;
+      }
+      try {
+        if (workout.reorderSessionSet?.(entry.entryId, setId, targetIndex)) {
+          renderWorkout();
+        }
+      } catch (error) {
+        showToast(error?.message || "세트 순서 변경에 실패했습니다.");
+      }
+    };
+
+    setList?.addEventListener("pointerup", (event) => finishSetDrag(event, false));
+    setList?.addEventListener("pointercancel", (event) => finishSetDrag(event, true));
 
     const resumeActiveTimersOnForeground = () => {
       syncState();
