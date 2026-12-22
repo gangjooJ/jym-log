@@ -55,8 +55,12 @@ def check(browser, root):
         else:
             dialog.accept()
     page.on("dialog", confirm)
-    with page.expect_navigation(wait_until="load"):
+    # WebKit reports the safety download as an interrupted navigation.
+    with page.expect_download() as safety:
         el("#restoreBackupBtn").tap()
+    before = json.loads(safety.value.path().read_text(encoding="utf-8-sig"))
+    assert before["cloud"]["workoutSessions"] == backup["cloud"]["workoutSessions"]
+    expect(el("#backupMessage")).to_contain_text("백업 복원 완료")
     expect(el("#mainApp")).to_be_visible()
     result = page.evaluate("async () => (await JYMLog.backup.buildUserBackup()).cloud")
     assert result["workoutSessions"] == backup["cloud"]["workoutSessions"]
