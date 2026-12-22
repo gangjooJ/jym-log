@@ -478,6 +478,7 @@ window.JYMLog.workout = (() => {
   let restTimerId = null;
   let elapsedTimerId = null;
   let restTimerEndsAt = 0;
+  let lastFinishedRestEndsAt = 0;
 
   function getRestTimerStorageKey() {
     const baseKey =
@@ -1349,6 +1350,102 @@ window.JYMLog.workout = (() => {
     };
   }
 
+  function addSessionSet(entryId, options = {}) {
+    assertEditableWorkout();
+    const entries = state.sessionPlan.entries;
+    const entry = entries.find((item) => item.entryId === entryId);
+    if (!entry) {
+      throw new Error("세트를 추가할 운동을 찾을 수 없습니다.");
+    }
+    if (entry.status !== "active") {
+      throw new Error("활성 상태의 운동에만 세트를 추가할 수 있습니다.");
+    }
+    if (!Array.isArray(entry.sets)) {
+      entry.sets = [];
+    }
+    if (entry.sets.length >= 20) {
+      throw new Error("세트는 운동당 최대 20개까지 추가할 수 있습니다.");
+    }
+    const lastSet = entry.sets[entry.sets.length - 1] || null;
+    const nextIndex = entry.sets.length;
+    const newSet = buildSessionSet(entry.exercise, nextIndex, {
+      weight: options.weight ?? lastSet?.weight ?? entry.exercise?.weight ?? 0,
+      reps: options.reps ?? lastSet?.reps ?? entry.exercise?.min ?? 1,
+      kind: options.kind ?? lastSet?.kind ?? "work",
+      rir: null,
+      done: false
+    });
+    entry.sets.push(newSet);
+    if (entry.exercise) {
+      entry.exercise.sets = entry.sets.length;
+    }
+    state.sessionPlan.modified = true;
+    syncLegacyStateFromSessionPlan();
+    saveState();
+    return newSet;
+  }
+
+  function removeSessionSet(entryId, setId, options = {}) {
+    assertEditableWorkout();
+    const entries = state.sessionPlan.entries;
+    const entry = entries.find((item) => item.entryId === entryId);
+    if (!entry) {
+      throw new Error("세트를 삭제할 운동을 찾을 수 없습니다.");
+    }
+    if (entry.status !== "active") {
+      throw new Error("보존되거나 건너뛴 종목의 세트는 삭제할 수 없습니다.");
+    }
+    if (!Array.isArray(entry.sets) || entry.sets.length <= 1) {
+      throw new Error("최소 1세트는 남겨 두어야 합니다.");
+    }
+    const setIndex = entry.sets.findIndex((item) => item.setId === setId);
+    if (setIndex < 0) {
+      throw new Error("삭제할 세트를 찾을 수 없습니다.");
+    }
+    const targetSet = entry.sets[setIndex];
+    if (targetSet.done && !options.force) {
+      return {
+        changed: false,
+        needsConfirm: true,
+        set: cloneData(targetSet),
+        setNumber: setIndex + 1
+      };
+    }
+    entry.sets.splice(setIndex, 1);
+    if (entry.exercise) {
+      entry.exercise.sets = entry.sets.length;
+    }
+    state.sessionPlan.modified = true;
+    syncLegacyStateFromSessionPlan();
+    saveState();
+    return {
+      changed: true,
+      removedSetId: setId,
+      remainingCount: entry.sets.length
+    };
+  }
+
+  function moveSessionSet(entryId, setId, direction) {
+    assertEditableWorkout();
+    const entries = state.sessionPlan.entries;
+    const entry = entries.find((item) => item.entryId === entryId);
+    if (!entry || entry.status !== "active" || !Array.isArray(entry.sets)) {
+      return false;
+    }
+    const index = entry.sets.findIndex((item) => item.setId === setId);
+    const step = direction < 0 ? -1 : 1;
+    const targetIndex = index + step;
+    if (index < 0 || targetIndex < 0 || targetIndex >= entry.sets.length) {
+      return false;
+    }
+    const [moved] = entry.sets.splice(index, 1);
+    entry.sets.splice(targetIndex, 0, moved);
+    state.sessionPlan.modified = true;
+    syncLegacyStateFromSessionPlan();
+    saveState();
+    return true;
+  }
+
   function sanitizeExerciseForRoutinePlan(exercise, targetSets, orderIndex) {
     const clean = cloneData(exercise || {});
     const safeSets = Math.max(1, Math.floor(Number(targetSets) || 1));
@@ -1482,6 +1579,18 @@ window.JYMLog.workout = (() => {
           before: `${plannedExercise.name}`,
           after: "유지 (오늘 건너뜀)"
         });
+      } else if (entry.origin === "planned" && entry.status === "active") {
+        const originEx = entry.originExerciseId
+          ? originalById.get(String(entry.originExerciseId))
+          : null;
+        if (originEx && Number(originEx.sets) !== Number(plannedExercise.sets)) {
+          changes.push({
+            type: "sets-changed",
+            entryId: entry.entryId,
+            before: `${plannedExercise.name} · ${originEx.sets}세트`,
+            after: `${plannedExercise.name} · ${plannedExercise.sets}세트`
+          });
+        }
       }
     });
 
@@ -1925,8 +2034,10 @@ window.JYMLog.workout = (() => {
         return;
       }
 
+      const expiredEndsAt =
+        restTimerEndsAt;
       const hadActiveTimer =
-        restTimerEndsAt > 0;
+        expiredEndsAt > 0;
 
       clearRestTimerInterval();
 
@@ -1936,9 +2047,12 @@ window.JYMLog.workout = (() => {
 
       if (
         hadActiveTimer &&
+        expiredEndsAt !== lastFinishedRestEndsAt &&
         typeof onFinish ===
           "function"
       ) {
+        lastFinishedRestEndsAt =
+          expiredEndsAt;
         onFinish();
       }
     };
@@ -1994,6 +2108,7 @@ window.JYMLog.workout = (() => {
     restTimerEndsAt =
       Date.now() +
       safeSeconds * 1000;
+    lastFinishedRestEndsAt = 0;
 
     writeRestTimerSnapshot(
       restTimerEndsAt
@@ -2016,6 +2131,37 @@ window.JYMLog.workout = (() => {
     const snapshot =
       readRestTimerSnapshot();
 
+    const snapshotStartedAt =
+      Number(snapshot?.workoutStartedAt) || 0;
+    const currentStartedAt =
+      Number(state.startedAt) || 0;
+    const snapshotEndsAt =
+      Number(snapshot?.endsAt) || 0;
+
+    if (
+      snapshot &&
+      state.started &&
+      !state.completed &&
+      snapshotStartedAt > 0 &&
+      snapshotStartedAt === currentStartedAt &&
+      snapshotEndsAt > 0 &&
+      snapshotEndsAt <= Date.now()
+    ) {
+      restTimerEndsAt = 0;
+      clearRestTimerSnapshot();
+      if (typeof onTick === "function") {
+        onTick(0);
+      }
+      if (
+        snapshotEndsAt !== lastFinishedRestEndsAt &&
+        typeof onFinish === "function"
+      ) {
+        lastFinishedRestEndsAt = snapshotEndsAt;
+        onFinish();
+      }
+      return false;
+    }
+
     if (
       !isRestTimerSnapshotValid(
         snapshot
@@ -2036,9 +2182,7 @@ window.JYMLog.workout = (() => {
     }
 
     restTimerEndsAt =
-      Number(
-        snapshot.endsAt
-      ) || 0;
+      snapshotEndsAt;
 
     runRestTimer(
       onTick,
@@ -2097,6 +2241,7 @@ window.JYMLog.workout = (() => {
     clearRestTimerInterval();
 
     restTimerEndsAt = 0;
+    lastFinishedRestEndsAt = 0;
 
     clearRestTimerSnapshot();
 
@@ -2228,6 +2373,9 @@ window.JYMLog.workout = (() => {
     addSessionEntry,
     removeSessionEntry,
     replaceSessionEntry,
+    addSessionSet,
+    removeSessionSet,
+    moveSessionSet,
     buildRoutineUpdatePreview,
     computeRoutineFingerprint,
     getRoutineUpdatedAtMillis,

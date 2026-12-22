@@ -3496,3 +3496,25 @@ html[data-theme="dark"] .set-row.done .set-number {
   min-height: 44px;
   flex: 1;
 }
+
+/* v0.4.1 dev.3~5 set actions & mobile input touch polish */
+.numeric-scrubber-step {
+  touch-action: manipulation;
+}
+.set-detail-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+.set-detail-actions button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.set-detail-actions .set-delete-btn {
+  margin-left: auto;
+}

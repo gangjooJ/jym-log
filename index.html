@@ -715,6 +715,7 @@
       </div>
       <p id="setOptionsHelp" class="hidden">RIR은 세트를 마친 뒤 더 할 수 있었던 횟수예요. 입력은 선택 사항입니다.</p>
       <div class="sets" id="setList"></div>
+      <button type="button" class="secondary-btn full" id="addSessionSetBtn" style="margin-top:8px;min-height:44px">+ 세트 추가</button>
 
       <div class="action-row">
         <button class="ghost-btn" id="prevExerciseBtn">이전 운동</button>
@@ -2241,6 +2242,21 @@
     <div class="navigation-sheet-actions">
       <button type="button" class="ghost-btn routine-delete-btn" id="confirmCancelWorkoutBtn">운동 취소 확정</button>
       <button type="button" class="primary-btn" id="keepWorkoutBtn">계속 운동</button>
+    </div>
+  </section>
+</div>
+
+<div class="navigation-modal" id="confirmSetDeleteModal" data-layer="confirm-set-delete"
+     role="alertdialog" aria-modal="true" aria-hidden="true"
+     aria-labelledby="confirmSetDeleteTitle" aria-describedby="confirmSetDeleteDescription">
+  <div class="navigation-modal-backdrop" data-layer-backdrop></div>
+  <section class="navigation-sheet" style="max-height:90dvh;overflow:auto;overflow-wrap:anywhere">
+    <p class="eyebrow">세트 삭제</p>
+    <h2 id="confirmSetDeleteTitle">완료한 세트를 삭제할까요?</h2>
+    <p class="navigation-sheet-description" id="confirmSetDeleteDescription"></p>
+    <div class="navigation-sheet-actions">
+      <button type="button" class="ghost-btn routine-delete-btn" id="confirmSetDeleteBtn">삭제 확정</button>
+      <button type="button" class="primary-btn" id="cancelSetDeleteBtn">유지</button>
     </div>
   </section>
 </div>

@@ -238,17 +238,40 @@
       }
     }
 
+    function selectInputSafely() {
+      const doSelect = () => {
+        try {
+          if (document.activeElement === input) {
+            input.select();
+          }
+        } catch {
+          // 일부 모바일 브라우저에서 select()가 제한될 수 있습니다.
+        }
+      };
+      if (typeof window.requestAnimationFrame === "function") {
+        window.requestAnimationFrame(doSelect);
+      } else {
+        doSelect();
+      }
+      try {
+        input.scrollIntoView?.({ block: "center", behavior: "smooth" });
+      } catch {
+        // 구형 브라우저 호환
+      }
+    }
+
     function openInput() {
       if (input.disabled) {
         return;
       }
       wrapper.classList.add("is-editing");
       input.focus({ preventScroll: true });
-      input.select();
+      selectInputSafely();
     }
 
     function closeInput() {
-      const parsed = Number(input.value);
+      const raw = String(input.value ?? "").trim();
+      const parsed = raw === "" ? NaN : Number(raw);
       if (Number.isFinite(parsed)) {
         committed = normalize(parsed);
       }
@@ -360,10 +383,24 @@
       }
     });
 
-    input.addEventListener("focus", () => wrapper.classList.add("is-editing"));
+    input.addEventListener("focus", () => {
+      wrapper.classList.add("is-editing");
+      selectInputSafely();
+    });
     input.addEventListener("change", closeInput);
     input.addEventListener("blur", closeInput);
     input.addEventListener("keydown", (event) => {
+      if (min() >= 0 && ["e", "E", "+", "-"].includes(event.key)) {
+        event.preventDefault();
+        return;
+      }
+      const isIntegerInput =
+        input.getAttribute("inputmode") === "numeric" ||
+        input.step === "1";
+      if (isIntegerInput && (event.key === "." || event.key === ",")) {
+        event.preventDefault();
+        return;
+      }
       if (event.key === "Enter") {
         event.preventDefault();
         input.blur();
