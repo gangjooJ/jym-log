@@ -8,6 +8,338 @@
   const setKinds = Object.freeze({
     work: "본세트", warmup: "워밍업", top: "탑세트", backoff: "백오프"
   });
+  const setModes = Object.freeze({
+    UNIFORM: "uniform",
+    PER_SET: "per-set"
+  });
+  const progressionRoles = Object.freeze({
+    DRIVER: "driver",
+    FOLLOW: "follow",
+    INDEPENDENT: "independent",
+    EXCLUDED: "excluded"
+  });
+  const VALID_PROGRESSION_ROLES = new Set(Object.values(progressionRoles));
+
+  function roundWeight(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return 0;
+    const clamped = Math.min(1000, Math.max(0, number));
+    return Math.round(clamped * 100) / 100;
+  }
+
+  function snapWeightToEquipment(rawWeight, exercise = {}) {
+    const numeric = Math.max(0, toFiniteNumber(rawWeight, 0));
+    const targetCents = Math.round(Math.min(1000, numeric) * 100);
+
+    if (
+      exercise?.incrementKind === "list" &&
+      Array.isArray(exercise?.availableWeights) &&
+      exercise.availableWeights.length >= 2
+    ) {
+      const sorted = [...new Set(
+        exercise.availableWeights
+          .map(Number)
+          .filter((v) => Number.isFinite(v) && v > 0 && v <= 1000)
+      )].sort((a, b) => a - b);
+      if (sorted.length > 0) {
+        let best = sorted[0];
+        let bestDiff = Math.abs(Math.round(best * 100) - targetCents);
+        for (let i = 1; i < sorted.length; i += 1) {
+          const candidate = sorted[i];
+          const diff = Math.abs(Math.round(candidate * 100) - targetCents);
+          // 동거리 시 보수적으로 낮은 중량 우선 (strict <)
+          if (diff < bestDiff) {
+            best = candidate;
+            bestDiff = diff;
+          }
+        }
+        return roundWeight(best);
+      }
+    }
+
+    const rawStep = Number(exercise?.increment);
+    const step = Number.isFinite(rawStep) && rawStep > 0 ? rawStep : 2.5;
+    const stepCents = Math.max(1, Math.round(step * 100));
+    const snappedCents = Math.round(targetCents / stepCents) * stepCents;
+    return roundWeight(snappedCents / 100);
+  }
+
+  function computeLinkedWeight(baseWeight, link, exercise = {}) {
+    const base = Math.max(0, toFiniteNumber(baseWeight, 0));
+    if (!link || typeof link !== "object") {
+      return snapWeightToEquipment(base, exercise);
+    }
+    const value = toFiniteNumber(link.value, 0);
+    const raw =
+      link.mode === "offset"
+        ? base + value
+        : base * (1 + value / 100);
+    return snapWeightToEquipment(Math.max(0, raw), exercise);
+  }
+
+  function normalizeLink(rawLink) {
+    if (!rawLink || typeof rawLink !== "object") {
+      return null;
+    }
+    const sourceSetId = String(rawLink.sourceSetId || "").trim();
+    if (!sourceSetId) {
+      return null;
+    }
+    const mode = rawLink.mode === "offset" ? "offset" : "percent";
+    const rawValue = toFiniteNumber(rawLink.value, mode === "percent" ? -10 : -5);
+    const clampedValue =
+      mode === "offset"
+        ? Math.min(500, Math.max(-500, Math.round(rawValue * 100) / 100))
+        : Math.min(200, Math.max(-95, Math.round(rawValue * 100) / 100));
+    const basis = rawLink.basis === "actual" ? "actual" : "planned";
+    return {
+      sourceSetId,
+      mode,
+      value: clampedValue,
+      basis
+    };
+  }
+
+  function resolveLinkedSetPlans(setPlans, exercise = {}, actualWeightByPlanSetId = null) {
+    if (!Array.isArray(setPlans) || setPlans.length === 0) {
+      return [];
+    }
+    const cloned = setPlans.map((plan) => ({
+      ...plan,
+      link: plan?.link ? { ...plan.link } : null
+    }));
+    const byId = new Map();
+    cloned.forEach((plan) => {
+      if (plan.planSetId) {
+        byId.set(plan.planSetId, plan);
+      }
+    });
+
+    // 순환/자기 참조 및 follow/excluded 참조 차단
+    cloned.forEach((plan) => {
+      if (!plan.link) return;
+      const source = byId.get(plan.link.sourceSetId);
+      if (
+        !source ||
+        source.planSetId === plan.planSetId ||
+        source.progressionRole === progressionRoles.FOLLOW ||
+        source.progressionRole === progressionRoles.EXCLUDED ||
+        Boolean(source.link)
+      ) {
+        plan.link = null;
+        if (plan.progressionRole === progressionRoles.FOLLOW) {
+          plan.progressionRole =
+            plan.kind === "warmup"
+              ? progressionRoles.EXCLUDED
+              : progressionRoles.INDEPENDENT;
+        }
+        return;
+      }
+
+      const actualWeight =
+        plan.link.basis === "actual" && actualWeightByPlanSetId
+          ? (actualWeightByPlanSetId instanceof Map
+              ? actualWeightByPlanSetId.get(source.planSetId)
+              : actualWeightByPlanSetId[source.planSetId])
+          : null;
+      const baseWeight =
+        Number.isFinite(Number(actualWeight)) && Number(actualWeight) > 0
+          ? Number(actualWeight)
+          : Number(source.targetWeight);
+      plan.targetWeight = computeLinkedWeight(baseWeight, plan.link, exercise);
+    });
+
+    return cloned;
+  }
+
+  function defaultProgressionRoleForKind(kind, hasLink) {
+    if (kind === "warmup") return progressionRoles.EXCLUDED;
+    if (kind === "top") return progressionRoles.DRIVER;
+    if (kind === "backoff") {
+      return hasLink ? progressionRoles.FOLLOW : progressionRoles.INDEPENDENT;
+    }
+    return hasLink ? progressionRoles.FOLLOW : progressionRoles.INDEPENDENT;
+  }
+
+  function normalizeSetPlans(rawSetPlans, exercise = {}) {
+    if (!Array.isArray(rawSetPlans) || rawSetPlans.length === 0) {
+      return [];
+    }
+    const fallbackWeight = Math.max(0, toFiniteNumber(exercise?.weight, 0));
+    const fallbackMin = toPositiveInteger(exercise?.min, 1);
+    const fallbackMax = Math.max(fallbackMin, toPositiveInteger(exercise?.max, fallbackMin));
+    const seenIds = new Set();
+
+    const normalized = rawSetPlans.slice(0, 20).map((raw, index) => {
+      let planSetId = normalizeIdentifier(raw?.planSetId, `pset-${index + 1}`);
+      if (seenIds.has(planSetId)) {
+        let suffix = 2;
+        while (seenIds.has(`${planSetId}-${suffix}`)) {
+          suffix += 1;
+        }
+        planSetId = `${planSetId}-${suffix}`;
+      }
+      seenIds.add(planSetId);
+
+      const kind =
+        typeof raw?.kind === "string" && Object.hasOwn(setKinds, raw.kind)
+          ? raw.kind
+          : "work";
+      const link = normalizeLink(raw?.link);
+      const requestedRole = String(raw?.progressionRole || "").trim();
+      const progressionRole = VALID_PROGRESSION_ROLES.has(requestedRole)
+        ? requestedRole
+        : defaultProgressionRoleForKind(kind, Boolean(link));
+      const minReps = clampInteger(raw?.minReps, 1, 100, fallbackMin);
+      const maxReps = clampInteger(raw?.maxReps, minReps, 100, Math.max(minReps, fallbackMax));
+      const targetRir = isRir(raw?.targetRir) ? raw.targetRir : null;
+      const targetWeight = roundWeight(
+        raw?.targetWeight !== undefined && raw?.targetWeight !== null && raw?.targetWeight !== ""
+          ? toFiniteNumber(raw.targetWeight, fallbackWeight)
+          : fallbackWeight
+      );
+
+      return {
+        planSetId,
+        kind,
+        progressionRole:
+          kind === "warmup"
+            ? progressionRoles.EXCLUDED
+            : progressionRole,
+        targetWeight,
+        minReps,
+        maxReps,
+        targetRir,
+        link
+      };
+    });
+
+    return resolveLinkedSetPlans(normalized, exercise);
+  }
+
+  function buildSetPlanPreset(presetName, exercise = {}, options = {}) {
+    const basis = options.basis === "actual" ? "actual" : "planned";
+    const baseWeight = roundWeight(Math.max(0, toFiniteNumber(exercise?.weight, 0)));
+    const minReps = clampInteger(exercise?.min, 1, 100, 5);
+    const maxReps = clampInteger(exercise?.max, minReps, 100, minReps);
+    const totalSets = clampInteger(exercise?.sets, 1, 20, 4);
+    const backoffMin = Math.min(100, minReps + 2);
+    const backoffMax = Math.min(100, Math.max(backoffMin, maxReps + 2));
+
+    let rawPlans = [];
+    if (presetName === "top-backoff-10") {
+      const backoffCount = Math.max(1, totalSets - 1);
+      rawPlans = [
+        {
+          planSetId: "pset-top-1",
+          kind: "top",
+          progressionRole: progressionRoles.DRIVER,
+          targetWeight: baseWeight,
+          minReps,
+          maxReps,
+          targetRir: 2,
+          link: null
+        },
+        ...Array.from({ length: backoffCount }, (_, i) => ({
+          planSetId: `pset-backoff-${i + 1}`,
+          kind: "backoff",
+          progressionRole: progressionRoles.FOLLOW,
+          targetWeight: baseWeight,
+          minReps: backoffMin,
+          maxReps: backoffMax,
+          targetRir: 2,
+          link: {
+            sourceSetId: "pset-top-1",
+            mode: "percent",
+            value: -10,
+            basis
+          }
+        }))
+      ];
+    } else if (presetName === "warmup-top-backoff-15") {
+      const backoffCount = Math.max(2, totalSets - 3);
+      rawPlans = [
+        {
+          planSetId: "pset-warmup-1",
+          kind: "warmup",
+          progressionRole: progressionRoles.EXCLUDED,
+          targetWeight: baseWeight,
+          minReps: 5,
+          maxReps: 5,
+          targetRir: null,
+          link: {
+            sourceSetId: "pset-top-1",
+            mode: "percent",
+            value: -50,
+            basis: "planned"
+          }
+        },
+        {
+          planSetId: "pset-warmup-2",
+          kind: "warmup",
+          progressionRole: progressionRoles.EXCLUDED,
+          targetWeight: baseWeight,
+          minReps: 3,
+          maxReps: 3,
+          targetRir: null,
+          link: {
+            sourceSetId: "pset-top-1",
+            mode: "percent",
+            value: -25,
+            basis: "planned"
+          }
+        },
+        {
+          planSetId: "pset-top-1",
+          kind: "top",
+          progressionRole: progressionRoles.DRIVER,
+          targetWeight: baseWeight,
+          minReps,
+          maxReps,
+          targetRir: 2,
+          link: null
+        },
+        ...Array.from({ length: backoffCount }, (_, i) => ({
+          planSetId: `pset-backoff-${i + 1}`,
+          kind: "backoff",
+          progressionRole: progressionRoles.FOLLOW,
+          targetWeight: baseWeight,
+          minReps: backoffMin,
+          maxReps: backoffMax,
+          targetRir: 2,
+          link: {
+            sourceSetId: "pset-top-1",
+            mode: "percent",
+            value: -15,
+            basis
+          }
+        }))
+      ];
+    } else {
+      rawPlans = Array.from({ length: totalSets }, (_, i) => ({
+        planSetId: `pset-work-${i + 1}`,
+        kind: "work",
+        progressionRole: progressionRoles.INDEPENDENT,
+        targetWeight: baseWeight,
+        minReps,
+        maxReps,
+        targetRir: null,
+        link: null
+      }));
+    }
+
+    return normalizeSetPlans(rawPlans, exercise);
+  }
+
+  function getRepresentativeSetPlan(setPlans) {
+    if (!Array.isArray(setPlans) || setPlans.length === 0) return null;
+    return (
+      setPlans.find((p) => p.progressionRole === progressionRoles.DRIVER) ||
+      setPlans.find((p) => p.kind === "top") ||
+      setPlans.find((p) => p.kind !== "warmup" && p.progressionRole !== progressionRoles.EXCLUDED) ||
+      setPlans[0]
+    );
+  }
   function normalizeGoal(value) {
     return Object.hasOwn(goals, value) ? value : "unspecified";
   }
@@ -416,6 +748,42 @@
     } else {
       delete baseExercise.availableWeights;
     }
+    const isPerSet =
+      exercise?.setMode === setModes.PER_SET &&
+      Array.isArray(exercise?.setPlans) &&
+      exercise.setPlans.length > 0;
+
+    if (isPerSet) {
+      const setPlans = normalizeSetPlans(exercise.setPlans, baseExercise);
+      const rep = getRepresentativeSetPlan(setPlans);
+      if (rep) {
+        baseExercise.weight = rep.targetWeight;
+        baseExercise.sets = setPlans.length;
+        baseExercise.min = rep.minReps;
+        baseExercise.max = rep.maxReps;
+      }
+      const progressionPolicy = normalizePolicy(
+        baseExercise,
+        exercise?.progressionPolicy
+      );
+      const progressionState = normalizeState(
+        progressionPolicy,
+        exercise?.progressionState
+      );
+      return {
+        ...baseExercise,
+        setMode: setModes.PER_SET,
+        setPlans,
+        sets: setPlans.length,
+        min: rep ? rep.minReps : baseExercise.min,
+        max: rep ? rep.maxReps : baseExercise.max,
+        progressionPolicy,
+        progressionState,
+        setTargets: setPlans.map((p) => p.minReps),
+        successSetTargets: setPlans.map((p) => p.maxReps)
+      };
+    }
+
     const progressionPolicy = normalizePolicy(
       baseExercise,
       exercise?.progressionPolicy
@@ -430,8 +798,9 @@
       progressionState
     );
 
-    return {
+    const normalizedResult = {
       ...baseExercise,
+      setMode: setModes.UNIFORM,
       sets: target.setCount,
       min: target.minReps,
       max: target.maxReps,
@@ -440,6 +809,8 @@
       setTargets: [...target.inputSetTargets],
       successSetTargets: [...target.successSetTargets]
     };
+    delete normalizedResult.setPlans;
+    return normalizedResult;
   }
 
   function evaluateSets(sets, target, minimumWeight = target?.weight) {
@@ -612,6 +983,12 @@
       increment: normalizedExercise.increment,
       ...(normalizedExercise.incrementKind === "list" ? {availableWeights:normalizedExercise.availableWeights} : {}),
       incrementKind: normalizedExercise.incrementKind || "direct",
+      ...(normalizedExercise.setMode === setModes.PER_SET
+        ? {
+            setMode: setModes.PER_SET,
+            setPlans: cloneValue(normalizedExercise.setPlans)
+          }
+        : {}),
       policy: cloneValue(normalizedExercise.progressionPolicy),
       state: cloneValue(normalizedExercise.progressionState),
       target: cloneValue(target)
@@ -622,15 +999,26 @@
     const snapshot = createSnapshot(exercise);
     return JSON.stringify([snapshot.routineId, snapshot.routineExerciseId, snapshot.exerciseId,
       snapshot.goal, exercise.equipment, snapshot.incrementKind, snapshot.increment,
-      snapshot.policy, snapshot.target, ...(snapshot.availableWeights ? [snapshot.availableWeights] : [])]);
+      snapshot.policy, snapshot.target,
+      ...(snapshot.setMode === setModes.PER_SET ? [snapshot.setMode, snapshot.setPlans] : []),
+      ...(snapshot.availableWeights ? [snapshot.availableWeights] : [])]);
   }
 
   window.JYMLog.progressionPolicy = Object.freeze({
     recommendationKey,
     schemaVersion: POLICY_SCHEMA_VERSION,
     strategies: STRATEGIES,
+    setModes,
+    progressionRoles,
     goals, setKinds, normalizeGoal, isRir,
     equipmentStep, weightOptions,
+    roundWeight,
+    snapWeightToEquipment,
+    computeLinkedWeight,
+    resolveLinkedSetPlans,
+    normalizeSetPlans,
+    buildSetPlanPreset,
+    getRepresentativeSetPlan,
     buildRepeatedTargets,
     normalizeSetTargets,
     normalizePolicy,

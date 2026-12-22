@@ -3844,3 +3844,146 @@ html[data-theme="dark"] .set-row-wrap.is-set-dragging .set-row.done {
     font-size: 18px;
   }
 }
+
+/* v0.5.0 묶음 1: 세트별 독립 목표 / 탑세트·백오프 UI */
+.set-plans-section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.set-plans-editor {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.set-plan-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.set-plan-preset-btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.set-plan-list {
+  display: grid;
+  gap: 8px;
+}
+.set-plan-row {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-soft, #f8fafc);
+}
+.set-plan-row-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.set-plan-index {
+  flex: 0 0 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--surface);
+  color: var(--muted);
+}
+.set-plan-row-head select {
+  flex: 0 1 92px;
+  min-height: 36px;
+  font-size: 16px;
+  padding: 0 6px;
+}
+.set-plan-link-badge {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.set-plan-remove-btn {
+  margin-left: auto;
+  flex: 0 0 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  font-size: 16px;
+}
+.set-plan-row-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.set-plan-row-grid label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.set-plan-row-grid span {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.set-plan-row-grid input,
+.set-plan-row-grid select {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 6px;
+  font-size: 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+}
+.set-plan-meta {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.set-plan-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--surface-soft, #f1f5f9);
+  color: var(--text);
+}
+.set-plan-badge.is-top {
+  background: rgba(37, 99, 235, 0.14);
+  color: var(--accent);
+}
+.set-plan-badge.is-backoff {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+.set-plan-badge.is-warmup {
+  background: rgba(148, 163, 184, 0.2);
+  color: var(--muted);
+}
+html[data-theme="dark"] .set-plan-badge.is-backoff {
+  color: #6ee7b7;
+}
+.set-plan-target-text {
+  font-weight: 700;
+}

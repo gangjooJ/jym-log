@@ -515,8 +515,22 @@ function buildSetsFromSessionEntry(entry, normalizedExercise, target) {
 
   for (let setIndex = 0; setIndex < totalCount; setIndex += 1) {
     const savedSet = planSets[setIndex];
+    const hasPlanMeta = Boolean(savedSet?.planSetId || normalizedExercise.setMode === "per-set");
     sets.push({
       ...(savedSet?.setId ? { setId: savedSet.setId } : {}),
+      ...(hasPlanMeta
+        ? {
+            planSetId: savedSet?.planSetId || normalizedExercise.setPlans?.[setIndex]?.planSetId || null,
+            progressionRole: savedSet?.progressionRole || normalizedExercise.setPlans?.[setIndex]?.progressionRole || null,
+            targetWeight: Number(savedSet?.targetWeight ?? normalizedExercise.setPlans?.[setIndex]?.targetWeight ?? normalizedExercise.weight) || 0,
+            minReps: Number(savedSet?.minReps ?? normalizedExercise.setPlans?.[setIndex]?.minReps ?? normalizedExercise.min) || 1,
+            maxReps: Number(savedSet?.maxReps ?? normalizedExercise.setPlans?.[setIndex]?.maxReps ?? normalizedExercise.max) || 1,
+            targetRir: progressionPolicy.isRir(savedSet?.targetRir)
+              ? savedSet.targetRir
+              : (progressionPolicy.isRir(normalizedExercise.setPlans?.[setIndex]?.targetRir) ? normalizedExercise.setPlans[setIndex].targetRir : null),
+            ...(savedSet?.link ? { link: JSON.parse(JSON.stringify(savedSet.link)) } : {})
+          }
+        : {}),
       setNumber: setIndex + 1,
       weight:
         Number(

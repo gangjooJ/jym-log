@@ -598,6 +598,32 @@ function validateExerciseInput(
     }
   };
 
+  if (
+    input.setMode === "per-set" &&
+    Array.isArray(input.setPlans) &&
+    input.setPlans.length > 0
+  ) {
+    if (input.setPlans.length > 20) {
+      throw new Error("세트별 목표는 최대 20세트까지 설정할 수 있습니다.");
+    }
+    const normalizedPlans = progressionPolicy.normalizeSetPlans(
+      input.setPlans,
+      baseExercise
+    );
+    const rep = progressionPolicy.getRepresentativeSetPlan(normalizedPlans);
+    baseExercise.setMode = "per-set";
+    baseExercise.setPlans = normalizedPlans;
+    if (rep) {
+      baseExercise.weight = rep.targetWeight;
+      baseExercise.sets = normalizedPlans.length;
+      baseExercise.min = rep.minReps;
+      baseExercise.max = rep.maxReps;
+    }
+  } else {
+    baseExercise.setMode = "uniform";
+    delete baseExercise.setPlans;
+  }
+
   const currentNormalized =
     normalizeRoutineExercise(
       routineId,
@@ -1942,11 +1968,69 @@ async function applyActiveRoutineProgressionTransition(
     );
   }
 
+  const isPerSet =
+    currentExercise.setMode === "per-set" &&
+    Array.isArray(currentExercise.setPlans) &&
+    currentExercise.setPlans.length > 0;
   const adaptive = policy.recommendationMode === "adaptive";
-  if ((adaptive || transitionInput.recommendationKey) &&
-      (!adaptive || transitionInput.recommendationKey !== progressionPolicy.recommendationKey(currentExercise) ||
-       !transitionInput.sessionId || currentExercise.lastRecommendationSession === transitionInput.sessionId)) {
+  if (
+    adaptive &&
+    !isPerSet &&
+    (transitionInput.recommendationKey !== progressionPolicy.recommendationKey(currentExercise) ||
+      !transitionInput.sessionId ||
+      currentExercise.lastRecommendationSession === transitionInput.sessionId)
+  ) {
     throw new Error("이미 반영했거나 설정이 바뀐 추천입니다. 현재 목표를 확인해 주세요.");
+  }
+  if (isPerSet) {
+    if (
+      transitionInput.recommendationKey &&
+      transitionInput.recommendationKey !== progressionPolicy.recommendationKey(currentExercise)
+    ) {
+      throw new Error("추천 계산 후 세트별 목표가 변경되었습니다. 현재 목표를 확인해 주세요.");
+    }
+    if (
+      transitionInput.sessionId &&
+      currentExercise.lastRecommendationSession === transitionInput.sessionId
+    ) {
+      throw new Error("이미 반영한 추천입니다. 현재 목표를 확인해 주세요.");
+    }
+    if (
+      transitionInput.action !== "increase" ||
+      !Array.isArray(transitionInput.nextSetPlans) ||
+      transitionInput.nextSetPlans.length === 0
+    ) {
+      throw new Error("적용할 수 없는 세트별 진행 추천입니다.");
+    }
+    const nextSetPlans = progressionPolicy.normalizeSetPlans(
+      transitionInput.nextSetPlans,
+      currentExercise
+    );
+    const nextRep = progressionPolicy.getRepresentativeSetPlan(nextSetPlans) || nextSetPlans[0];
+    const nextPerSetExercise = normalizeRoutineExercise(
+      targetRoutine.id,
+      {
+        ...currentExercise,
+        setMode: "per-set",
+        setPlans: nextSetPlans,
+        weight: nextRep.targetWeight,
+        sets: nextSetPlans.length,
+        min: nextRep.minReps,
+        max: nextRep.maxReps,
+        lastRecommendationSession: transitionInput.sessionId || null,
+        progressionState: {
+          currentStageIndex: policy.resetStageIndex,
+          successStreak: 0,
+          failureStreak: 0
+        }
+      },
+      exerciseIndex
+    );
+    const nextExercises = targetRoutine.exercises.map((ex, idx) =>
+      idx === exerciseIndex ? nextPerSetExercise : ex
+    );
+    await saveActiveRoutineExercises(nextExercises, targetRoutine);
+    return nextPerSetExercise;
   }
   let plannedReps = null;
   let nextWeight =

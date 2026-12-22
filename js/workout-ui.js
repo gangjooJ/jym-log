@@ -687,6 +687,26 @@
         ? `<div class="set-drag-handle" data-set-drag-handle="true" role="button" tabindex="-1" aria-label="${setIndex + 1}세트 순서 드래그 이동"><span aria-hidden="true">⋮⋮</span></div>`
         : "";
 
+      let planMetaMarkup = "";
+      if (exercise?.setMode === "per-set" || set?.planSetId) {
+        const kindLabels = { warmup: "워밍업", top: "탑세트", backoff: "백오프", work: "본세트" };
+        const kindLabel = kindLabels[set.kind] || "본세트";
+        const linkText = set.link
+          ? ` ${Number(set.link.value) > 0 ? "+" : ""}${set.link.value}${set.link.mode === "offset" ? "kg" : "%"}${set.link.basis === "actual" ? "·실시간" : ""}`
+          : "";
+        const repsLabel = set.minReps != null && set.maxReps != null
+          ? (set.minReps === set.maxReps ? `${set.minReps}회` : `${set.minReps}–${set.maxReps}회`)
+          : "";
+        const rirLabel = set.targetRir != null ? ` · RIR ${set.targetRir === 4 ? "4+" : set.targetRir}` : "";
+        const overrideLabel = set.manualWeightOverride ? " · 수동" : "";
+        planMetaMarkup = `
+          <div class="set-plan-meta">
+            <span class="set-plan-badge is-${escapeRecommendationHtml(set.kind || "work")}">${escapeRecommendationHtml(kindLabel + linkText)}</span>
+            <span class="set-plan-target-text">목표 ${Number(set.targetWeight ?? set.weight ?? 0)}kg × ${escapeRecommendationHtml(repsLabel)}${escapeRecommendationHtml(rirLabel + overrideLabel)}</span>
+          </div>
+        `;
+      }
+
       rows.push(`
         <div
           class="set-row-wrap"
@@ -696,11 +716,12 @@
         >
         ${outerMoveUp}
         <div
-          class="set-row ${rowEditable ? "has-drag-handle" : ""} ${set.done ? "done" : ""}"
+          class="set-row ${rowEditable ? "has-drag-handle" : ""} ${planMetaMarkup ? "has-plan-meta" : ""} ${set.done ? "done" : ""}"
           data-set="${setIndex}"
           data-set-id="${setIdValue}"
           data-set-editable="${rowEditable ? "true" : "false"}"
         >
+          ${planMetaMarkup}
           ${dragHandleMarkup}
           <div class="set-number">
             ${setIndex + 1}
@@ -1009,6 +1030,9 @@
   function getRecommendationTransitionText(
     recommendation
   ) {
+    if (recommendation?.setMode === "per-set" && recommendation.transitionSummary) {
+      return recommendation.transitionSummary + (recommendation.backoffNotice ? `\n${recommendation.backoffNotice}` : "");
+    }
     const current =
       `${formatWeight(
         recommendation.currentWeight
@@ -1245,7 +1269,7 @@
       ) || 0;
 
     const alreadyApplied = recommendation.recommendationKey
-      ? matched.exercise.lastRecommendationSession === recommendation.sessionId
+      ? Boolean(recommendation.sessionId && matched.exercise.lastRecommendationSession === recommendation.sessionId)
       : recommendation.action ===
         "increase"
         ? areWeightsEqual(
@@ -1974,6 +1998,9 @@
             sessionId: recommendation.sessionId,
             recommendationKey: recommendation.recommendationKey,
             nextSetTargets: recommendation.nextSetTargets,
+            ...(recommendation.setMode === "per-set" && Array.isArray(recommendation.nextSetPlans)
+              ? { nextSetPlans: recommendation.nextSetPlans }
+              : {}),
             action:
               recommendation.action,
             routineExerciseId:
