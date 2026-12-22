@@ -306,6 +306,22 @@
       "sessionPickerRepsInput"
     );
 
+  const addSessionSetBtn =
+    document.getElementById(
+      "addSessionSetBtn"
+    );
+
+  const confirmSetDeleteModal =
+    document.getElementById(
+      "confirmSetDeleteModal"
+    );
+
+  const confirmSetDeleteDescription =
+    document.getElementById(
+      "confirmSetDeleteDescription"
+    );
+
+  let pendingSetDeleteTarget = null;
   let pendingRoutineUpdatePayload = null;
   let pickerContext = null;
   let pickerSelectedTemplate = null;
@@ -411,12 +427,20 @@
     return [kind === "본세트" ? "" : kind, rir, set.maxEffort===true ? "최대 반복 평가" : ""].filter(Boolean).join(" · ");
   }
 
-  function setOptions(set, index, exercise) {
-    const lastAdaptive = index === exercise.sets-1 && exercise.progressionPolicy?.recommendationMode === "adaptive";
+  function setOptions(set, index, exercise, totalSets = exercise.sets, canEditSets = false) {
+    const lastAdaptive = index === totalSets-1 && exercise.progressionPolicy?.recommendationMode === "adaptive";
     const options = (labels, value) => Object.entries(labels).map(([id, label]) =>
       `<option value="${id}" ${id === String(value) ? "selected" : ""}>${label}</option>`
     ).join("");
     const title = (index + 1) + "세트 ";
+    const setIdAttr = set?.setId ? `data-set-id="${escapeRecommendationHtml(set.setId)}"` : "";
+    const actionsHtml = canEditSets && set?.setId
+      ? `<div class="set-detail-actions">
+          <button type="button" class="ghost-btn" data-set-action="up" ${setIdAttr} ${index === 0 ? "disabled" : ""} aria-label="${title}위로 이동">▲</button>
+          <button type="button" class="ghost-btn" data-set-action="down" ${setIdAttr} ${index === totalSets - 1 ? "disabled" : ""} aria-label="${title}아래로 이동">▼</button>
+          <button type="button" class="ghost-btn routine-delete-btn set-delete-btn" data-set-action="remove" ${setIdAttr} ${totalSets <= 1 ? "disabled" : ""} aria-label="${title}삭제">삭제</button>
+        </div>`
+      : "";
     return `
       <small class="set-detail-summary">${detailText(set)}</small>
       <div class="set-detail-fields">
@@ -432,6 +456,7 @@
           <input type="checkbox" data-detail="maxEffort" ${set.maxEffort===true?"checked":""}>
           최대 반복 평가로 기록 (선택)
         </label>` : ""}
+        ${actionsHtml}
       </div>`;
   }
 
@@ -482,6 +507,9 @@
     }
     if (setList) {
       setList.hidden = !visible;
+    }
+    if (addSessionSetBtn) {
+      addSessionSetBtn.hidden = !visible;
     }
     if (!visible) {
       document.getElementById("setOptionsHelp")?.classList.add("hidden");
@@ -617,6 +645,14 @@
         : "다음 운동";
 
     const rows = [];
+    const canEditSets = Boolean(
+      usingPlan &&
+      currentEntry &&
+      currentEntry.status === "active"
+    );
+    if (addSessionSetBtn) {
+      addSessionSetBtn.hidden = !canEditSets && usingPlan;
+    }
 
     for (
       let setIndex = 0;
@@ -660,6 +696,7 @@
             <input
               type="number"
               inputmode="decimal"
+              enterkeyhint="done"
               min="0"
               max="1000"
               step="any"
@@ -687,6 +724,7 @@
             <input
               type="number"
               inputmode="numeric"
+              enterkeyhint="done"
               min="0"
               max="100"
               step="1"
@@ -717,7 +755,7 @@
           >
             ${set.done ? "✓" : "완료"}
           </button>
-          ${setOptions(set, setIndex, exercise)}
+          ${setOptions(set, setIndex, exercise, setCount, canEditSets)}
         </div>
       `);
     }
@@ -805,6 +843,12 @@
     setRestTimerVisible(
       false
     );
+
+    try {
+      navigator.vibrate?.([120, 60, 120]);
+    } catch {
+      // 진동 미지원 환경은 무시합니다.
+    }
 
     showToast(
       "휴식 시간이 끝났습니다."
@@ -3189,6 +3233,9 @@
         if (change.type === "skipped-kept") {
           return `<li>${escapeRecommendationHtml(change.before)}: ${escapeRecommendationHtml(change.after)}</li>`;
         }
+        if (change.type === "sets-changed") {
+          return `<li>${escapeRecommendationHtml(change.before)} → <strong>${escapeRecommendationHtml(change.after)}</strong></li>`;
+        }
         return `<li>순서 변경: ${escapeRecommendationHtml(change.after)}</li>`;
       })
       .join("");
@@ -3364,6 +3411,46 @@
     setList?.addEventListener(
       "click",
       (event) => {
+        const setActionButton =
+          event.target.closest(
+            "[data-set-action]"
+          );
+
+        if (setActionButton) {
+          const action = setActionButton.dataset.setAction;
+          const setId = setActionButton.dataset.setId;
+          const entry = workout.getActiveEntry?.();
+          if (!entry || !setId) return;
+          try {
+            if (action === "up") {
+              workout.moveSessionSet(entry.entryId, setId, -1);
+              renderWorkout();
+            } else if (action === "down") {
+              workout.moveSessionSet(entry.entryId, setId, 1);
+              renderWorkout();
+            } else if (action === "remove") {
+              const result = workout.removeSessionSet(entry.entryId, setId);
+              if (result.needsConfirm) {
+                pendingSetDeleteTarget = {
+                  entryId: entry.entryId,
+                  setId
+                };
+                if (confirmSetDeleteDescription) {
+                  confirmSetDeleteDescription.textContent =
+                    `완료한 ${result.setNumber}세트(${result.set.weight}kg × ${result.set.reps}회)를 삭제할까요? 삭제 후에는 되돌릴 수 없습니다.`;
+                }
+                layerManager?.open("confirm-set-delete");
+                return;
+              }
+              renderWorkout();
+              showToast("세트를 삭제했습니다.");
+            }
+          } catch (error) {
+            showToast(error?.message || "세트 변경 중 오류가 발생했습니다.");
+          }
+          return;
+        }
+
         const actionButton =
           event.target.closest(
             "[data-action]"
@@ -3376,6 +3463,53 @@
         }
       }
     );
+
+    const closeConfirmSetDelete = () => {
+      pendingSetDeleteTarget = null;
+      layerManager?.close("confirm-set-delete");
+    };
+
+    layerManager?.register({
+      id: "confirm-set-delete",
+      element: confirmSetDeleteModal,
+      showClass: "show",
+      initialFocus: "#cancelSetDeleteBtn",
+      closeOnBackdrop: true,
+      onRequestClose: closeConfirmSetDelete
+    });
+
+    document.getElementById("cancelSetDeleteBtn")?.addEventListener("click", closeConfirmSetDelete);
+    document.getElementById("confirmSetDeleteBtn")?.addEventListener("click", () => {
+      const target = pendingSetDeleteTarget;
+      closeConfirmSetDelete();
+      if (!target) return;
+      try {
+        workout.removeSessionSet(target.entryId, target.setId, { force: true });
+        renderWorkout();
+        showToast("완료한 세트를 삭제했습니다.");
+      } catch (error) {
+        showToast(error?.message || "세트 삭제에 실패했습니다.");
+      }
+    });
+
+    addSessionSetBtn?.addEventListener("click", () => {
+      syncState();
+      if (!state.started || state.completed) {
+        return showToast("진행 중인 운동이 없습니다.");
+      }
+      workout.ensureSessionPlan?.();
+      const entry = workout.getActiveEntry?.();
+      if (!entry || entry.status !== "active") {
+        return showToast("현재 종목에는 세트를 추가할 수 없습니다.");
+      }
+      try {
+        workout.addSessionSet(entry.entryId);
+        renderWorkout();
+        showToast("세트를 추가했습니다.");
+      } catch (error) {
+        showToast(error?.message || "세트를 추가하지 못했습니다.");
+      }
+    });
 
     optionsToggle?.addEventListener("click", () => {
       const open = setList.classList.toggle("show-set-details");
@@ -4137,9 +4271,27 @@
       }
     );
 
+    const resumeActiveTimersOnForeground = () => {
+      syncState();
+      if (state.started && !state.completed) {
+        startElapsed();
+        restoreRestTimer();
+      }
+    };
+
     window.addEventListener(
       "pagehide",
       flushFocusedSetInput
+    );
+
+    window.addEventListener(
+      "pageshow",
+      resumeActiveTimersOnForeground
+    );
+
+    window.addEventListener(
+      "focus",
+      resumeActiveTimersOnForeground
     );
 
     document.addEventListener(
@@ -4149,16 +4301,7 @@
           flushFocusedSetInput();
           return;
         }
-
-        syncState();
-
-        if (
-          state.started &&
-          !state.completed
-        ) {
-          startElapsed();
-          restoreRestTimer();
-        }
+        resumeActiveTimersOnForeground();
       }
     );
 
