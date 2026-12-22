@@ -829,6 +829,20 @@ async function buildUserBackup() {
           []
         ),
 
+      activeProgramId:
+        window.JYMLog
+          .routines
+          ?.activeProgramId ||
+        null,
+
+      programs:
+        cloneValue(
+          window.JYMLog
+            .routines
+            ?.programs ||
+          []
+        ),
+
       themePreference:
         window.JYMLog
           .theme

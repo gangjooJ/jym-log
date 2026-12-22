@@ -587,6 +587,16 @@ workoutSessions/{sessionId}
   - **진행 중 `sessionPlan.entries[].sets[]` 확장**: `planSetId`, `targetWeight`, `minReps`, `maxReps`, `targetRir`, `progressionRole`, `link`, `manualWeightOverride`.
   - **완료 세션 `workoutSessions/{sessionId}.exercises[]` 확장**: `progressionSnapshot.setMode`, `progressionSnapshot.setPlans[]`, 세트별 `planSetId`·`progressionRole`·`targetWeight`·`minReps`·`maxReps`·`targetRir`·`link` 보존.
   - **정책**: 워밍업 세트는 판정 제외(`excluded`)하되 탑세트 비율 연동(50%/75%)으로 목표 중량이 함께 재계산되며, 백오프 연동 기준은 `planned`(기본) 및 `actual`(실시간, 미완료·미수정 세트만) 모두 지원한다. 탑세트 성공·백오프 일부 미달 시 탑세트 증량 추천과 백오프 미달 참고 안내(A안)를 함께 제공한다.
+- **`v0.5.0` 묶음 2 (프로그램·주기화·디로딩)**:
+  - **최상위 `schemaVersion: 1` 유지**: 프로덕션 `firestore.rules`를 수정하지 않고 모든 기존 문서(`currentWorkout`, `routinePreferences`, `routines/{id}`, `workoutSessions/{id}`)의 최상위 `schemaVersion: 1`을 유지한다.
+  - **`users/{uid}/appData/routinePreferences` 확장 (옵셔널)**:
+    - `activeProgramId`: `string | null` (단일 루틴 모드일 때 `null`)
+    - `programs[]`: 각 프로그램 객체 `{ schemaVersion: 1, id, name, templateId, blockType: "powerbuilding"|"strength"|"hypertrophy"|"deload", totalWeeks, currentWeek, currentDayIndex, cycleCount, deloadWeeks[], manualDeload, deloadConfig: { mode: "intensity"|"volume"|"both", intensityReductionPct, volumeReductionSets }, days: [{ dayIndex, label, routineId, routineName }], completedSlots: [{ weekIndex, dayIndex, sessionId, completedAtMillis }], createdAtMillis, updatedAtMillis }`
+  - **LocalStorage 보조 캐시**: `jym-log:program-state:{uid}` (`{ schemaVersion: 1, activeProgramId, programs }`).
+  - **`programContext` 스냅샷 (옵셔널, 단일 루틴은 `null`)**:
+    - `routines/{routineId}.programContext`, `currentWorkout.state.sessionPlan.programContext`, `workoutSessions/{sessionId}.programContext`에 `{ programId, programName, templateId, blockType, baseBlockType, weekIndex, totalWeeks, dayIndex, dayLabel, totalDays, isDeload, deloadSource: "scheduled"|"manual"|null, deloadConfig }`를 저장한다.
+  - **디로딩 보호 정책**: `isDeload === true`이면 운동 시작 시 오늘 `sessionPlan` 스냅샷에만 강도(-10~-15%, 장비 단위 스냅) 및/또는 볼륨(세트 수 축소, 최소 1개 작업 세트 유지) 완화를 적용하고 원본 루틴은 보존한다. 디로딩 세션은 `progression-engine.js` 및 `progression-comparison.js`에서 증량·연속 성공/실패 판정에서 제외된다.
+  - **하위 호환**: `programs`나 `programContext`가 없는 v0.4.x 데이터·백업 파일은 단일 루틴(`programContext: null`)으로 그대로 동작하며 복원 시에도 유실되지 않는다.
 
 ---
 

@@ -759,6 +759,21 @@ async function restoreSelectedBackup() {
         `jym-log:active-routine:${userId}`,
         activeRoutineId
       );
+      const restoredPrograms = Array.isArray(backupPreferences.programs)
+        ? backupPreferences.programs
+        : (Array.isArray(backup.local?.programs) ? backup.local.programs : []);
+      const restoredActiveProgramId =
+        backupPreferences.activeProgramId ??
+        backup.local?.activeProgramId ??
+        null;
+      localStorage.setItem(
+        `jym-log:program-state:${userId}`,
+        JSON.stringify({
+          schemaVersion: 1,
+          activeProgramId: restoredActiveProgramId || null,
+          programs: restoredPrograms
+        })
+      );
     } catch (error) {
       console.warn(
         "[JYM Log] 복원 활성 루틴 로컬 저장 실패",

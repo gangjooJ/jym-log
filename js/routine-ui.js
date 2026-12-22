@@ -222,6 +222,12 @@ const exerciseBackoffBasisInput = document.getElementById("exerciseBackoffBasisI
 const exerciseSetPlanList = document.getElementById("exerciseSetPlanList");
 const addSetPlanRowBtn = document.getElementById("addSetPlanRowBtn");
 
+const homeProgramCard = document.getElementById("homeProgramCard");
+const programPanel = document.getElementById("programPanel");
+
+let programPanelBusy = false;
+let programPanelMessage = "";
+
 const layerManager =
   window.JYMLog.layerManager;
 
@@ -865,8 +871,14 @@ function renderRoutineMetadata(
   }
 
   const home = window.JYMLog.routines?.activeRoutine || routine;
+  const programApi = window.JYMLog.programPeriodization;
+  const homeProgramCtx = window.JYMLog.routines?.getProgramContextForRoutine?.(home.id) || null;
+  const homeDisplayExercises =
+    homeProgramCtx?.isDeload && programApi?.applyDeloadToExercises
+      ? programApi.applyDeloadToExercises(workout.exercises, homeProgramCtx.deloadConfig)
+      : workout.exercises;
   const totalSets =
-    workout.exercises.reduce(
+    homeDisplayExercises.reduce(
       (total, exercise) =>
         total +
         (
@@ -877,15 +889,16 @@ function renderRoutineMetadata(
     );
 
   const firstExercise =
-    workout.exercises[0];
+    homeDisplayExercises[0];
 
   if (homeRoutineName) {
     homeRoutineName.textContent = home.name;
   }
 
   if (homeRoutineDescription) {
+    const deloadTag = homeProgramCtx?.isDeload ? " · 디로딩 적용" : "";
     homeRoutineDescription.textContent =
-      `${home.description} · 총 ${workout.exercises.length}개 운동`;
+      `${home.description} · 총 ${homeDisplayExercises.length}개 운동${deloadTag}`;
   }
 
   if (homeRoutineSets) {
@@ -2645,6 +2658,286 @@ function handleRoutinePointerDown(
   );
 }
 
+function escapeProgramHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderHomeProgramCard() {
+  if (!homeProgramCard) return;
+  const routinesApi = window.JYMLog.routines;
+  const programApi = window.JYMLog.programPeriodization;
+  const activeProgram = routinesApi?.activeProgram || null;
+  if (!activeProgram || !programApi) {
+    homeProgramCard.hidden = true;
+    homeProgramCard.innerHTML = "";
+    return;
+  }
+
+  const progress = programApi.getProgramProgress(activeProgram);
+  if (!progress) {
+    homeProgramCard.hidden = true;
+    homeProgramCard.innerHTML = "";
+    return;
+  }
+
+  const blockKey = progress.isDeload ? "deload" : activeProgram.blockType;
+  const blockLabel = programApi.BLOCK_TYPES[blockKey] || blockKey;
+  const nextDay = progress.nextDay;
+  const deloadSummary = programApi.getDeloadSummaryText(activeProgram.deloadConfig);
+  const deloadBanner = progress.isDeload
+    ? `<div class="program-deload-banner" role="status">
+        <strong>${progress.deloadSource === "manual" ? "수동 디로딩 활성" : `디로딩 주차 (W${progress.currentWeek})`}</strong> · ${escapeProgramHtml(deloadSummary)}<br>
+        이번 세션은 증량 연속 성공·실패 판정에서 제외됩니다.
+      </div>`
+    : "";
+  const isDifferentRoutine = Boolean(nextDay?.routineId && routinesApi.activeRoutineId !== nextDay.routineId);
+  const running = workout.state.started && !workout.state.completed;
+
+  homeProgramCard.hidden = false;
+  homeProgramCard.innerHTML = `
+    <div class="home-program-head">
+      <div>
+        <strong>${escapeProgramHtml(activeProgram.name)}</strong>
+        <p class="home-program-meta">사이클 ${progress.cycleCount} · W${progress.currentWeek}/${progress.totalWeeks} · ${escapeProgramHtml(nextDay?.label || `Day ${progress.currentDayIndex + 1}`)}</p>
+      </div>
+      <span class="program-block-badge is-${escapeProgramHtml(blockKey)}">${escapeProgramHtml(blockLabel)}</span>
+    </div>
+    <div class="program-progress-row">
+      <span>다음 운동: ${escapeProgramHtml(nextDay?.routineName || "루틴 확인")}</span>
+      <strong>${progress.completedCount}/${progress.totalSlots} (${progress.percent}%)</strong>
+    </div>
+    <div class="program-progress-track" role="progressbar" aria-valuenow="${progress.percent}" aria-valuemin="0" aria-valuemax="100">
+      <div class="program-progress-fill ${progress.isDeload ? "is-deload" : ""}" style="width:${progress.percent}%"></div>
+    </div>
+    ${deloadBanner}
+    <div class="program-card-actions">
+      ${isDifferentRoutine ? `<button type="button" class="secondary-btn" data-program-action="go-next-day" ${programPanelBusy || running ? "disabled" : ""}>다음 일차 루틴 열기</button>` : ""}
+      <button type="button" class="ghost-btn" data-program-action="toggle-deload" data-program-id="${escapeProgramHtml(activeProgram.id)}" ${programPanelBusy || running ? "disabled" : ""}>
+        ${activeProgram.manualDeload ? "수동 디로딩 해제" : "디로딩 전환"}
+      </button>
+    </div>
+  `;
+}
+
+function renderProgramPanel() {
+  if (!programPanel) return;
+  const routinesApi = window.JYMLog.routines;
+  const programApi = window.JYMLog.programPeriodization;
+  if (!routinesApi || !programApi) {
+    programPanel.innerHTML = "";
+    return;
+  }
+
+  const allPrograms = routinesApi.programs || [];
+  const activeProgram = routinesApi.activeProgram || null;
+  const templates = programApi.getTemplates();
+  const running = workout.state.started && !workout.state.completed;
+
+  const templateCardsHtml = templates.map((tpl) => {
+    const blockLabel = programApi.BLOCK_TYPES[tpl.blockType] || tpl.blockType;
+    return `
+      <div class="program-template-item">
+        <div class="program-template-top">
+          <strong>${escapeProgramHtml(tpl.name)}</strong>
+          <span class="program-block-badge is-${escapeProgramHtml(tpl.blockType)}">${escapeProgramHtml(blockLabel)}</span>
+        </div>
+        <p class="program-template-desc">${escapeProgramHtml(tpl.summary)}</p>
+        <button
+          type="button"
+          class="secondary-btn program-template-btn"
+          data-program-action="create-template"
+          data-template-id="${escapeProgramHtml(tpl.id)}"
+          ${programPanelBusy || running ? "disabled" : ""}
+        >
+          이 템플릿으로 시작
+        </button>
+      </div>
+    `;
+  }).join("");
+
+  let activeCardHtml = "";
+  if (activeProgram) {
+    const progress = programApi.getProgramProgress(activeProgram);
+    const blockKey = progress.isDeload ? "deload" : activeProgram.blockType;
+    const blockLabel = programApi.BLOCK_TYPES[blockKey] || blockKey;
+    const deloadSummary = programApi.getDeloadSummaryText(activeProgram.deloadConfig);
+    const weekOptions = Array.from({ length: activeProgram.totalWeeks }, (_, i) => {
+      const w = i + 1;
+      const isScheduledDeload = (activeProgram.deloadWeeks || []).includes(w);
+      return `<option value="${w}" ${w === activeProgram.currentWeek ? "selected" : ""}>${w}주차${isScheduledDeload ? " (디로딩)" : ""}</option>`;
+    }).join("");
+    const dayOptions = (activeProgram.days || []).map((d) =>
+      `<option value="${d.dayIndex}" ${d.dayIndex === activeProgram.currentDayIndex ? "selected" : ""}>${escapeProgramHtml(d.label)}</option>`
+    ).join("");
+
+    activeCardHtml = `
+      <div class="card program-panel-details">
+        <div class="home-program-head">
+          <div>
+            <strong>${escapeProgramHtml(activeProgram.name)}</strong>
+            <p class="home-program-meta">진행률 ${progress.completedCount}/${progress.totalSlots} (${progress.percent}%) · 사이클 ${progress.cycleCount}</p>
+          </div>
+          <span class="program-block-badge is-${escapeProgramHtml(blockKey)}">${escapeProgramHtml(blockLabel)}</span>
+        </div>
+        <div class="program-progress-track" style="margin:10px 0">
+          <div class="program-progress-fill ${progress.isDeload ? "is-deload" : ""}" style="width:${progress.percent}%"></div>
+        </div>
+        <div class="program-position-grid">
+          <div class="program-field">
+            <label for="programWeekSelect">현재 주차</label>
+            <select id="programWeekSelect" data-program-id="${escapeProgramHtml(activeProgram.id)}" ${programPanelBusy || running ? "disabled" : ""}>
+              ${weekOptions}
+            </select>
+          </div>
+          <div class="program-field">
+            <label for="programDaySelect">현재 일차</label>
+            <select id="programDaySelect" data-program-id="${escapeProgramHtml(activeProgram.id)}" ${programPanelBusy || running ? "disabled" : ""}>
+              ${dayOptions}
+            </select>
+          </div>
+        </div>
+        ${progress.isDeload ? `<div class="program-deload-banner" style="margin-top:10px">
+          <strong>${progress.deloadSource === "manual" ? "수동 디로딩 활성" : "계획된 디로딩 주차"}</strong> · ${escapeProgramHtml(deloadSummary)}<br>
+          증량 연속 성공·실패 판정이 자동으로 보호됩니다.
+        </div>` : `<p class="program-panel-meta home-program-meta" style="margin-top:8px">디로딩 주차: ${(activeProgram.deloadWeeks || []).map((w) => `${w}주차`).join(", ") || "없음"} (${escapeProgramHtml(deloadSummary)})</p>`}
+        <div class="program-card-actions" style="margin-top:10px">
+          <button type="button" class="ghost-btn" data-program-action="toggle-deload" data-program-id="${escapeProgramHtml(activeProgram.id)}" ${programPanelBusy || running ? "disabled" : ""}>
+            ${activeProgram.manualDeload ? "수동 디로딩 해제" : "디로딩 전환"}
+          </button>
+          <button type="button" class="ghost-btn" data-program-action="deactivate-program" ${programPanelBusy ? "disabled" : ""}>
+            단일 루틴 모드
+          </button>
+          <button type="button" class="ghost-btn routine-delete-btn" data-program-action="delete-program" data-program-id="${escapeProgramHtml(activeProgram.id)}" ${programPanelBusy || running ? "disabled" : ""}>
+            프로그램 삭제
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  const inactivePrograms = allPrograms.filter((p) => p.id !== activeProgram?.id);
+  const savedListHtml = inactivePrograms.length > 0
+    ? `<div class="program-saved-list">
+        ${inactivePrograms.map((p) => `
+          <div class="program-saved-row">
+            <div class="program-saved-row-info">
+              <strong>${escapeProgramHtml(p.name)}</strong>
+              <small>W${p.currentWeek}/${p.totalWeeks} · Day ${p.currentDayIndex + 1}/${p.days.length}</small>
+            </div>
+            <button type="button" class="secondary-btn" data-program-action="activate-program" data-program-id="${escapeProgramHtml(p.id)}" ${programPanelBusy || running ? "disabled" : ""}>활성화</button>
+          </div>
+        `).join("")}
+      </div>`
+    : "";
+
+  const messageHtml = programPanelMessage
+    ? `<p class="program-panel-message" role="status" aria-live="polite">${escapeProgramHtml(programPanelMessage)}</p>`
+    : "";
+
+  programPanel.innerHTML = `
+    ${activeCardHtml}
+    <details class="program-panel-details" ${activeProgram ? "" : ""}>
+      <summary>프로그램 · 주기화 템플릿 (${templates.length}종)</summary>
+      <p class="program-panel-subtitle">
+        여러 분할 루틴을 4주 블록으로 묶고 탑세트·백오프와 디로딩 자동 전환을 함께 관리합니다. 기존 단일 루틴은 그대로 유지됩니다.
+      </p>
+      <div class="program-template-list">
+        ${templateCardsHtml}
+      </div>
+      ${savedListHtml}
+    </details>
+    ${messageHtml}
+  `;
+}
+
+async function handleProgramAction(event) {
+  const button = event.target.closest("[data-program-action]");
+  if (!button || programPanelBusy) return;
+  const action = button.dataset.programAction;
+  const routinesApi = window.JYMLog.routines;
+  if (!routinesApi) return;
+
+  programPanelBusy = true;
+  renderHomeProgramCard();
+  renderProgramPanel();
+  try {
+    if (action === "create-template") {
+      const templateId = button.dataset.templateId;
+      const result = await routinesApi.createProgramFromTemplate(templateId);
+      programPanelMessage = `"${result.program.name}" 프로그램을 생성했습니다 (${result.routines.length}개 루틴).`;
+      showToast(`"${result.program.name}" 시작 준비 완료`);
+    } else if (action === "toggle-deload") {
+      const programId = button.dataset.programId;
+      const updated = await routinesApi.toggleProgramManualDeload(programId);
+      const label = updated.manualDeload ? "수동 디로딩을 켰습니다." : "수동 디로딩을 해제했습니다.";
+      programPanelMessage = label;
+      showToast(label);
+    } else if (action === "deactivate-program") {
+      await routinesApi.setActiveProgram(null);
+      programPanelMessage = "단일 루틴 모드로 전환했습니다.";
+      showToast("단일 루틴 모드로 전환했습니다.");
+    } else if (action === "activate-program") {
+      const programId = button.dataset.programId;
+      const updated = await routinesApi.setActiveProgram(programId);
+      programPanelMessage = `"${updated.name}" 프로그램을 활성화했습니다.`;
+      showToast(`"${updated.name}" 활성화`);
+    } else if (action === "go-next-day") {
+      const prog = routinesApi.activeProgram;
+      const nextDay = prog?.days?.[prog.currentDayIndex];
+      if (nextDay?.routineId) {
+        await routinesApi.switchActiveRoutine(nextDay.routineId);
+        showToast(`${nextDay.label} 루틴으로 전환했습니다.`);
+      }
+    } else if (action === "delete-program") {
+      const programId = button.dataset.programId;
+      const confirmed = window.confirm("이 프로그램을 삭제할까요? (생성된 루틴은 내 루틴 목록에 남겨둘 수 있도록 유지됩니다.)");
+      if (confirmed) {
+        await routinesApi.deleteProgram(programId, { deleteRoutines: false });
+        programPanelMessage = "프로그램을 삭제했습니다.";
+        showToast("프로그램을 삭제했습니다.");
+      }
+    }
+  } catch (error) {
+    console.error("[JYM Log] 프로그램 작업 실패", error);
+    const msg = error?.message || "프로그램 작업을 완료하지 못했습니다.";
+    programPanelMessage = msg;
+    showToast(msg);
+  } finally {
+    programPanelBusy = false;
+    refresh();
+  }
+}
+
+async function handleProgramPositionChange(event) {
+  const weekSelect = event.target.closest("#programWeekSelect");
+  const daySelect = event.target.closest("#programDaySelect");
+  if (!weekSelect && !daySelect) return;
+  const routinesApi = window.JYMLog.routines;
+  const activeProgram = routinesApi?.activeProgram;
+  if (!activeProgram || programPanelBusy) return;
+
+  const nextWeek = Number(document.getElementById("programWeekSelect")?.value || activeProgram.currentWeek);
+  const nextDayIndex = Number(document.getElementById("programDaySelect")?.value ?? activeProgram.currentDayIndex);
+
+  programPanelBusy = true;
+  try {
+    await routinesApi.updateProgramPosition(activeProgram.id, nextWeek, nextDayIndex);
+    programPanelMessage = `W${nextWeek} · Day ${nextDayIndex + 1}로 이동했습니다.`;
+    showToast(programPanelMessage);
+  } catch (error) {
+    console.error("[JYM Log] 프로그램 위치 변경 실패", error);
+    showToast(error?.message || "주차·일차를 변경하지 못했습니다.");
+  } finally {
+    programPanelBusy = false;
+    refresh();
+  }
+}
+
 function refresh(
   routine =
     window.JYMLog.routines
@@ -2680,6 +2973,8 @@ function refresh(
   );
 
   renderRoutine();
+  renderHomeProgramCard();
+  renderProgramPanel();
   if (locked) routineListElement?.querySelectorAll("button").forEach(button => button.disabled = true);
 }
 
@@ -3109,6 +3404,22 @@ function initialize(options = {}) {
       deleteExerciseFromRoutine
     );
   }
+
+  if (homeProgramCard) {
+    homeProgramCard.addEventListener("click", handleProgramAction);
+  }
+
+  if (programPanel) {
+    programPanel.addEventListener("click", handleProgramAction);
+    programPanel.addEventListener("change", handleProgramPositionChange);
+  }
+
+  window.addEventListener(
+    "jym-log:program-changed",
+    () => {
+      refresh();
+    }
+  );
 
   window.addEventListener(
     "jym-log:routine-ready",

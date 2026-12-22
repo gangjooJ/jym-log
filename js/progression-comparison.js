@@ -39,6 +39,9 @@ export function compareSession({ userId, sessionId, exercise, sessions, app, tru
   if (!current || current.routineId !== exercise.routineId ||
       !time(current.startedAtMillis) || !time(current.completedAtMillis))
     return decline("missing-session");
+  if (current.programContext?.isDeload === true || current.isDeload === true) {
+    return decline("deload");
+  }
   const live = app.progressionPolicy.createSnapshot(exercise, { routineId: exercise.routineId });
   const plan = planFrom(live, exercise.equipment);
   const selected = [];
@@ -48,6 +51,7 @@ export function compareSession({ userId, sessionId, exercise, sessions, app, tru
   for (const session of ordered) {
     if (!time(session.completedAtMillis)) return decline("invalid-time");
     if (session.completedAtMillis > current.completedAtMillis) continue;
+    if (session !== current && (session.programContext?.isDeload === true || session.isDeload === true)) continue;
     if (!Array.isArray(session.exercises)) return decline("invalid-session");
     const matches = session.exercises.filter(e => e?.routineExerciseId === exercise.routineExerciseId);
     if (!matches.length) {
@@ -145,6 +149,7 @@ export function adaptiveRecommendation({app, userId, exercise, exerciseIndex, se
     "incomplete": "미완료 세트가 있어 이번 회차는 판정에서 제외했습니다.",
     "invalid": "본세트의 중량이나 반복 기록을 확인해 주세요.",
     "stopped": "중단한 기록은 증량 판정에서 제외했습니다.",
+    "deload": "디로딩 세션은 연속 성공·실패 판정과 목표 변경에서 제외됩니다.",
     "below-min": action === "review" ? "3회 이상 연속 미달했습니다. 목표와 회복 상태를 확인해 주세요." : "목표 반복 수에 미달해 같은 목표로 재도전합니다.",
     "limit": "마지막 본세트의 RIR이 0이라 현재 목표를 유지합니다.",
     "repeat": "전 세트 목표 달성과 마지막 세트 1회 이상 초과 기록이 필요합니다.",

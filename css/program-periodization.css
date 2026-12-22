@@ -1,0 +1,311 @@
+/* Program Periodization & Deload UI (v0.5.0 Bundle 2) */
+
+.home-program-card {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-program-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-program-head strong {
+  display: block;
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.home-program-meta {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+
+.program-block-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--primary-soft);
+  color: var(--accent);
+}
+
+.program-block-badge.is-powerbuilding {
+  background: rgba(79, 70, 229, 0.12);
+  color: #4f46e5;
+}
+
+.program-block-badge.is-strength {
+  background: rgba(15, 118, 110, 0.12);
+  color: #0f766e;
+}
+
+.program-block-badge.is-hypertrophy {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0284c7;
+}
+
+.program-block-badge.is-deload {
+  background: rgba(217, 119, 6, 0.16);
+  color: #b45309;
+}
+
+.program-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 8px;
+}
+
+.program-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.program-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.program-progress-fill.is-deload {
+  background: var(--warn);
+}
+
+.program-deload-banner {
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  background: rgba(217, 119, 6, 0.12);
+  color: var(--text);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+}
+
+.program-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.program-card-actions button {
+  flex: 1 1 120px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.program-panel {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.program-panel-details {
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+}
+
+.program-panel-details summary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+}
+
+.program-panel-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.program-panel-details summary::after {
+  content: "▾";
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.program-panel-details[open] summary::after {
+  content: "▴";
+}
+
+.program-panel-subtitle {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.program-template-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.program-template-item {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.program-template-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.program-template-top strong {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.program-template-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.program-template-btn {
+  min-height: 44px;
+  width: 100%;
+  font-size: 14px;
+}
+
+.program-position-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 10px;
+}
+
+.program-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.program-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.program-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 16px;
+}
+
+.program-saved-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.program-saved-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.program-saved-row-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.program-saved-row-info strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.program-saved-row-info small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.program-saved-row button {
+  min-height: 44px;
+  flex-shrink: 0;
+}
+
+.program-panel-message {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+#workoutPlanStatus.is-deload {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+:root[data-theme="dark"] .program-block-badge.is-powerbuilding {
+  background: rgba(129, 140, 248, 0.22);
+  color: #c7d2fe;
+}
+
+:root[data-theme="dark"] .program-block-badge.is-strength {
+  background: rgba(45, 212, 191, 0.2);
+  color: #99f6e4;
+}
+
+:root[data-theme="dark"] .program-block-badge.is-hypertrophy {
+  background: rgba(56, 189, 248, 0.2);
+  color: #bae6fd;
+}
+
+:root[data-theme="dark"] .program-block-badge.is-deload {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fde68a;
+}
+
+:root[data-theme="dark"] .program-deload-banner {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.4);
+}

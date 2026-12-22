@@ -529,10 +529,26 @@
 
     if (workoutPlanStatus) {
       const skippedCount = planEntries.filter((e) => e.status === "skipped").length;
-      const modified = Boolean(workout.getSessionPlan?.()?.modified);
-      workoutPlanStatus.textContent = modified
-        ? `오늘 변경됨${skippedCount > 0 ? ` · 건너뜀 ${skippedCount}개` : ""}`
-        : "오늘 운동 구성";
+      const plan = workout.getSessionPlan?.();
+      const modified = Boolean(plan?.modified);
+      const progCtx = plan?.programContext;
+      const parts = [];
+      if (progCtx?.isDeload) {
+        parts.push(
+          progCtx.deloadSource === "manual"
+            ? "디로딩(수동) · 증량 보호"
+            : `디로딩(W${progCtx.weekIndex}) · 증량 보호`
+        );
+      } else if (progCtx?.programId) {
+        parts.push(`W${progCtx.weekIndex} D${progCtx.dayIndex + 1}`);
+      }
+      if (modified) {
+        parts.push(`오늘 변경됨${skippedCount > 0 ? ` · 건너뜀 ${skippedCount}개` : ""}`);
+      } else if (parts.length === 0) {
+        parts.push("오늘 운동 구성");
+      }
+      workoutPlanStatus.textContent = parts.join(" · ");
+      workoutPlanStatus.classList.toggle("is-deload", Boolean(progCtx?.isDeload));
     }
 
     if (usingPlan && navigableEntries.length === 0) {
@@ -962,10 +978,18 @@
         .routineOverride
         ?.getWorkoutContext?.() ||
       {};
+    const activeRoutineId =
+      workoutContext.overrideRoutineId ||
+      window.JYMLog.routines?.activeRoutineId ||
+      workout.state.routineId;
+    const programContext =
+      window.JYMLog.routines?.getProgramContextForRoutine?.(activeRoutineId) ||
+      null;
 
-    workout.beginWorkout(
-      workoutContext
-    );
+    workout.beginWorkout({
+      ...workoutContext,
+      programContext
+    });
     window.JYMLog.routineUI?.refresh();
 
     syncState();
@@ -1600,27 +1624,35 @@
       repeatCount -
       manualCount;
 
+    const allDeload =
+      list.length > 0 &&
+      list.every((recommendation) => recommendation.reasonCode === "deload");
+
     if (recommendTitle) {
-      recommendTitle.textContent =
-        "루틴 전체 추천";
+      recommendTitle.textContent = allDeload
+        ? "디로딩 세션 보호"
+        : "루틴 전체 추천";
     }
 
     if (recommendText) {
-      recommendText.textContent =
-        `증량 ${increaseCount}개 · ` +
-        `반복 증가 ${advanceCount}개 · ` +
-        `한 번 더 ${repeatCount}개 · ` +
-        `유지·검토 등 ${maintainCount + manualCount}개`;
+      recommendText.textContent = allDeload
+        ? "디로딩 · 기존 목표 중량 유지"
+        : `증량 ${increaseCount}개 · ` +
+          `반복 증가 ${advanceCount}개 · ` +
+          `한 번 더 ${repeatCount}개 · ` +
+          `유지·검토 등 ${maintainCount + manualCount}개`;
     }
 
     if (recommendReason1) {
-      recommendReason1.textContent =
-        "종목별 추천 근거와 판정 보류 사유를 아래에서 확인하세요.";
+      recommendReason1.textContent = allDeload
+        ? "디로딩 세션은 연속 성공·실패 기록을 오염시키지 않습니다."
+        : "종목별 추천 근거와 판정 보류 사유를 아래에서 확인하세요.";
     }
 
     if (recommendReason2) {
-      recommendReason2.textContent =
-        increaseCount + advanceCount > 0
+      recommendReason2.textContent = allDeload
+        ? "다음 일반 주차에서 원래 목표 중량으로 자동 복귀합니다."
+        : increaseCount + advanceCount > 0
           ? `적용 가능한 다음 목표 ${increaseCount + advanceCount}개는 개별 또는 선택 일괄 적용할 수 있습니다.`
           : "이번 세션에는 자동 적용할 다음 목표가 없습니다.";
     }
@@ -2558,6 +2590,20 @@
             ?.classList.contains("active")
         ) {
           await renderProgressionRecommendations();
+
+          const completedProgramContext = state.sessionPlan?.programContext || null;
+          if (completedProgramContext && window.JYMLog.routines?.recordProgramSessionCompletion) {
+            try {
+              const completedSessionId = window.JYMLog.sessions?.getCompletedWorkoutSessionId?.(state) || null;
+              await window.JYMLog.routines.recordProgramSessionCompletion(
+                completedProgramContext,
+                completedSessionId,
+                state.completedAt || Date.now()
+              );
+            } catch (progError) {
+              console.warn("[JYM Log] 프로그램 진행 상태 갱신 실패", progError);
+            }
+          }
         }
 
         showToast(
@@ -2728,6 +2774,20 @@
        * 추천 적용 버튼을 안전하게 활성화할 수 있습니다.
        */
       await renderProgressionRecommendations();
+
+      const completedProgramContext = state.sessionPlan?.programContext || null;
+      if (completedProgramContext && window.JYMLog.routines?.recordProgramSessionCompletion) {
+        try {
+          const completedSessionId = window.JYMLog.sessions?.getCompletedWorkoutSessionId?.(state) || null;
+          await window.JYMLog.routines.recordProgramSessionCompletion(
+            completedProgramContext,
+            completedSessionId,
+            state.completedAt || Date.now()
+          );
+        } catch (progError) {
+          console.warn("[JYM Log] 프로그램 진행 상태 갱신 실패", progError);
+        }
+      }
     } catch (error) {
       console.error(
         "[JYM Log] 완료 운동 세션 저장 실패",
