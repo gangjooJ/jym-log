@@ -96,6 +96,20 @@ const NAVIGATION_STATE_MARKER =
 const ROOT_SCREEN =
   "home";
 
+const TOP_LEVEL_TABS = [
+  "home",
+  "history",
+  "analysis",
+  "routine",
+  "settings"
+];
+
+const TOP_LEVEL_TAB_SET =
+  new Set(TOP_LEVEL_TABS);
+
+let screenMotionTimerId = null;
+let tabSwipeState = null;
+
 const VALID_SCREENS =
   new Set([
     "home",
@@ -386,10 +400,19 @@ function updateBackButton() {
       "navBackBtn"
     );
 
+  const isTopLevel =
+    TOP_LEVEL_TAB_SET.has(
+      currentScreen
+    );
+
   navBackBtn?.classList.toggle(
     "hidden",
-    currentScreen ===
-      ROOT_SCREEN
+    isTopLevel
+  );
+
+  navBackBtn?.setAttribute(
+    "aria-hidden",
+    isTopLevel ? "true" : "false"
   );
 }
 
@@ -453,6 +476,8 @@ function cleanupScreenMotion(
     "screen-enter-forward",
     "screen-enter-back",
     "screen-enter-tab",
+    "screen-enter-tab-next",
+    "screen-enter-tab-prev",
     "is-swipe-back",
     "is-swipe-canceling"
   );
@@ -468,6 +493,11 @@ function commitScreenChange(
   shouldAnimate,
   targetScrollTop = 0
 ) {
+  if (screenMotionTimerId !== null) {
+    window.clearTimeout(screenMotionTimerId);
+    screenMotionTimerId = null;
+  }
+
   /*
    * 기존 활성 화면을 먼저 숨기고
    * 전환용 클래스를 모두 정리합니다.
@@ -532,23 +562,31 @@ function commitScreenChange(
   }
 
   const motionClass =
-    direction === "tab"
-      ? "screen-enter-tab"
-      : direction === "back"
-        ? "screen-enter-back"
-        : "screen-enter-forward";
+    direction === "tab-next"
+      ? "screen-enter-tab-next"
+      : direction === "tab-prev"
+        ? "screen-enter-tab-prev"
+        : direction === "tab"
+          ? "screen-enter-tab"
+          : direction === "back"
+            ? "screen-enter-back"
+            : "screen-enter-forward";
+
+  // 빠른 연속 전환 시 애니메이션이 멈추지 않도록 리플로우로 재시작 보장
+  void targetScreen.offsetWidth;
 
   targetScreen.classList.add(
     motionClass
   );
 
-  window.setTimeout(
+  screenMotionTimerId = window.setTimeout(
     () => {
+      screenMotionTimerId = null;
       cleanupScreenMotion(
         targetScreen
       );
     },
-    320
+    270
   );
 }
 
@@ -1153,10 +1191,25 @@ document.addEventListener(
         return;
       }
 
+      let tabDirection = "tab";
+      if (
+        TOP_LEVEL_TAB_SET.has(currentScreen) &&
+        TOP_LEVEL_TAB_SET.has(targetScreen)
+      ) {
+        const prevIdx = TOP_LEVEL_TABS.indexOf(currentScreen);
+        const nextIdx = TOP_LEVEL_TABS.indexOf(targetScreen);
+        tabDirection =
+          nextIdx > prevIdx
+            ? "tab-next"
+            : nextIdx < prevIdx
+              ? "tab-prev"
+              : "tab";
+      }
+
       navigate(
         targetScreen,
         {
-          direction: "tab",
+          direction: tabDirection,
           scrollMode: "top"
         }
       );
@@ -1534,8 +1587,9 @@ function initializeEdgeSwipeBack() {
       if (
         event.touches.length !==
           1 ||
-        currentScreen ===
-          ROOT_SCREEN ||
+        TOP_LEVEL_TAB_SET.has(
+          currentScreen
+        ) ||
         hasOpenModal()
       ) {
         return;
@@ -1803,9 +1857,191 @@ if (syncConflictUI) {
   );
 }
 
+function hasHorizontalScrollableAncestor(element) {
+  let node = element;
+  while (node && node !== document.body) {
+    if (node.classList?.contains("screen")) {
+      break;
+    }
+    if (node.scrollWidth > node.clientWidth + 2) {
+      const style = window.getComputedStyle(node);
+      if (style.overflowX === "auto" || style.overflowX === "scroll") {
+        return true;
+      }
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
+
+function initializeTabSwipeNavigation() {
+  const EDGE_GUARD_PX = 24;
+  const SWIPE_COMMIT_PX = 56;
+  const SWIPE_AXIS_RATIO = 1.4;
+  const VERTICAL_CANCEL_PX = 14;
+  const EXCLUDE_SELECTOR = [
+    "input",
+    "select",
+    "textarea",
+    "canvas",
+    "[data-chart]",
+    "[data-no-tab-swipe]",
+    '[role="slider"]',
+    ".numeric-scrubber",
+    ".routine-drag-handle",
+    "[data-drag-exercise-index]",
+    ".set-drag-handle",
+    ".switch"
+  ].join(",");
+
+  const findTouchById = (touchList, id) => {
+    if (!touchList) return null;
+    for (let i = 0; i < touchList.length; i += 1) {
+      if (touchList[i].identifier === id) {
+        return touchList[i];
+      }
+    }
+    return null;
+  };
+
+  document.addEventListener(
+    "touchstart",
+    (event) => {
+      if (
+        event.touches.length !== 1 ||
+        !TOP_LEVEL_TAB_SET.has(currentScreen) ||
+        hasOpenModal() ||
+        document.documentElement.classList.contains("is-set-reordering")
+      ) {
+        tabSwipeState = null;
+        return;
+      }
+
+      const touch = event.touches[0];
+      if (
+        touch.clientX <= EDGE_GUARD_PX ||
+        touch.clientX >= window.innerWidth - EDGE_GUARD_PX
+      ) {
+        tabSwipeState = null;
+        return;
+      }
+
+      const target = event.target;
+      if (
+        !target?.closest ||
+        target.closest(EXCLUDE_SELECTOR) ||
+        hasHorizontalScrollableAncestor(target)
+      ) {
+        tabSwipeState = null;
+        return;
+      }
+
+      tabSwipeState = {
+        touchId: touch.identifier,
+        startScreen: currentScreen,
+        startX: touch.clientX,
+        startY: touch.clientY,
+        currentX: touch.clientX,
+        currentY: touch.clientY
+      };
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    "touchmove",
+    (event) => {
+      if (!tabSwipeState) {
+        return;
+      }
+      if (
+        event.touches.length !== 1 ||
+        currentScreen !== tabSwipeState.startScreen ||
+        hasOpenModal() ||
+        document.documentElement.classList.contains("is-set-reordering")
+      ) {
+        tabSwipeState = null;
+        return;
+      }
+
+      const touch = findTouchById(event.touches, tabSwipeState.touchId);
+      if (!touch) {
+        return;
+      }
+
+      const dx = touch.clientX - tabSwipeState.startX;
+      const dy = touch.clientY - tabSwipeState.startY;
+      tabSwipeState.currentX = touch.clientX;
+      tabSwipeState.currentY = touch.clientY;
+
+      if (Math.abs(dy) > VERTICAL_CANCEL_PX && Math.abs(dy) >= Math.abs(dx)) {
+        tabSwipeState = null;
+      }
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    "touchend",
+    (event) => {
+      if (!tabSwipeState) {
+        return;
+      }
+      const state = tabSwipeState;
+      const touch = findTouchById(event.changedTouches, state.touchId);
+      tabSwipeState = null;
+
+      if (
+        !touch ||
+        currentScreen !== state.startScreen ||
+        !TOP_LEVEL_TAB_SET.has(currentScreen) ||
+        hasOpenModal() ||
+        document.documentElement.classList.contains("is-set-reordering")
+      ) {
+        return;
+      }
+
+      const dx = touch.clientX - state.startX;
+      const dy = touch.clientY - state.startY;
+      if (
+        Math.abs(dx) < SWIPE_COMMIT_PX ||
+        Math.abs(dx) <= Math.abs(dy) * SWIPE_AXIS_RATIO
+      ) {
+        return;
+      }
+
+      const currentIdx = TOP_LEVEL_TABS.indexOf(currentScreen);
+      if (currentIdx === -1) {
+        return;
+      }
+
+      const targetIdx = dx < 0 ? currentIdx + 1 : currentIdx - 1;
+      const targetTab = TOP_LEVEL_TABS[targetIdx];
+      if (!targetTab) {
+        return;
+      }
+
+      navigate(targetTab, {
+        direction: dx < 0 ? "tab-next" : "tab-prev",
+        scrollMode: "top"
+      });
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    "touchcancel",
+    () => {
+      tabSwipeState = null;
+    },
+    { passive: true }
+  );
+}
+
 applyAppMetadata();
 initializeNavigation();
 initializeEdgeSwipeBack();
+initializeTabSwipeNavigation();
 renderHome();
 
 const settingsAppName =

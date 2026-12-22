@@ -1853,84 +1853,115 @@ main {
 .screen-enter-forward {
   animation:
     screen-enter-forward
-    var(--motion-standard)
-    var(--ease-enter)
+    240ms
+    cubic-bezier(0.22, 1, 0.36, 1)
     both;
+  will-change: transform, opacity;
 }
 
 .screen-enter-back {
   animation:
     screen-enter-back
-    var(--motion-standard)
-    var(--ease-enter)
+    240ms
+    cubic-bezier(0.22, 1, 0.36, 1)
     both;
+  will-change: transform, opacity;
 }
 
 .screen-enter-tab {
   animation:
     screen-enter-tab
-    var(--motion-fast)
-    var(--ease-enter)
+    220ms
+    cubic-bezier(0.22, 1, 0.36, 1)
     both;
+  will-change: transform, opacity;
+}
+
+.screen-enter-tab-next {
+  animation:
+    screen-enter-tab-next
+    240ms
+    cubic-bezier(0.22, 1, 0.36, 1)
+    both;
+  will-change: transform, opacity;
+}
+
+.screen-enter-tab-prev {
+  animation:
+    screen-enter-tab-prev
+    240ms
+    cubic-bezier(0.22, 1, 0.36, 1)
+    both;
+  will-change: transform, opacity;
 }
 
 @keyframes screen-enter-forward {
   from {
-    transform:
-      translate3d(
-        8px,
-        0,
-        0
-      );
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
   }
 
   to {
-    transform:
-      translate3d(
-        0,
-        0,
-        0
-      );
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes screen-enter-back {
   from {
-    transform:
-      translate3d(
-        -8px,
-        0,
-        0
-      );
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
   }
 
   to {
-    transform:
-      translate3d(
-        0,
-        0,
-        0
-      );
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes screen-enter-tab {
   from {
-    transform:
-      translate3d(
-        0,
-        4px,
-        0
-      );
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
   }
 
   to {
-    transform:
-      translate3d(
-        0,
-        0,
-        0
-      );
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes screen-enter-tab-next {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes screen-enter-tab-prev {
+  from {
+    opacity: 0;
+    transform: translate3d(-24px, 0, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-enter-forward,
+  .screen-enter-back,
+  .screen-enter-tab,
+  .screen-enter-tab-next,
+  .screen-enter-tab-prev {
+    animation: none !important;
   }
 }
 
@@ -3658,4 +3689,158 @@ html[data-theme="dark"] .set-row-wrap.is-set-dragging .set-row.done {
   z-index: 1;
   transition: top 180ms cubic-bezier(0.2, 0, 0, 1);
   box-sizing: border-box;
+}
+
+/* v0.4.3: 세트 카드 좌측 즉시 드래그 손잡이(⋮⋮) & 360px 반응형 레이아웃 */
+.set-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -1px;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.set-drag-handle:active,
+.set-row-wrap.is-set-dragging .set-drag-handle {
+  cursor: grabbing;
+  color: var(--accent);
+}
+.set-row.has-drag-handle {
+  grid-template-columns: 20px 30px minmax(0, 1fr) minmax(0, 1fr) 42px;
+  gap: 6px;
+  padding: 8px 8px 8px 4px;
+}
+.set-row.has-drag-handle .set-number {
+  width: 30px;
+  height: 34px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+@media (max-width: 420px) {
+  .set-row.has-drag-handle {
+    grid-template-columns: 18px 26px minmax(0, 1fr) minmax(0, 1fr) 38px;
+    gap: 4px;
+    padding: 8px 6px 8px 4px;
+  }
+  .set-row.has-drag-handle .set-number {
+    width: 26px;
+    height: 32px;
+    font-size: 12px;
+    border-radius: 9px;
+  }
+  .set-row.has-drag-handle .set-done-btn {
+    width: 38px;
+    min-width: 0;
+    height: 44px;
+    padding: 0;
+    font-size: 12px;
+    border-radius: 10px;
+  }
+  #setList.show-set-details .set-move-btn {
+    flex: 0 0 26px;
+    width: 26px;
+  }
+  #setList.show-set-details .set-row.has-drag-handle {
+    grid-template-columns: 16px 22px minmax(0, 1fr) minmax(0, 1fr) 34px;
+    gap: 3px;
+    padding: 6px 4px;
+  }
+  #setList.show-set-details .set-row.has-drag-handle .set-drag-handle {
+    font-size: 12px;
+    letter-spacing: -1.5px;
+  }
+  #setList.show-set-details .set-row.has-drag-handle .set-number {
+    width: 22px;
+    height: 30px;
+    font-size: 11px;
+    border-radius: 8px;
+  }
+  #setList.show-set-details .set-row.has-drag-handle .set-done-btn {
+    width: 34px;
+    min-width: 0;
+    height: 44px;
+    padding: 0;
+    font-size: 11px;
+    border-radius: 9px;
+  }
+  #setList.show-set-details .set-row.has-drag-handle .numeric-scrubber {
+    grid-template-columns: 18px minmax(0, 1fr) 18px;
+    padding: 1px;
+  }
+  #setList.show-set-details .set-row.has-drag-handle .numeric-scrubber-step {
+    width: 18px;
+    height: 30px;
+    font-size: 12px;
+  }
+  #setList.show-set-details .set-row.has-drag-handle .numeric-scrubber-picker,
+  #setList.show-set-details .set-row.has-drag-handle .numeric-scrubber-item {
+    height: 30px;
+  }
+  #setList.show-set-details .set-row.has-drag-handle .numeric-scrubber-native {
+    left: 19px;
+    right: 19px;
+    height: 30px;
+    font-size: 12px;
+  }
+}
+
+/* v0.4.3: 상단 헤더 현재 화면 제목 통합 및 360px 말줄임 보호 */
+.topbar {
+  gap: 8px;
+}
+.topbar-leading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.brand {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 10px;
+}
+.brand-mark {
+  flex: 0 0 auto;
+}
+.topbar-actions {
+  flex: 0 0 auto;
+}
+.header-screen-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  color: var(--text);
+}
+@media (max-width: 420px) {
+  .topbar {
+    gap: 6px;
+  }
+  .topbar-leading {
+    gap: 6px;
+  }
+  .brand {
+    gap: 8px;
+  }
+  .brand-mark {
+    width: 34px;
+    height: 24px;
+  }
+  .header-screen-title {
+    font-size: 18px;
+  }
 }
