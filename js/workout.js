@@ -502,6 +502,41 @@ window.JYMLog.workout = (() => {
     ) || 1;
   }
 
+  function createDefaultSet(
+    exercise,
+    setIndex
+  ) {
+    return {
+      weight:
+        exercise?.weight || 0,
+      reps:
+        getDefaultSetReps(
+          exercise,
+          setIndex
+        ),
+      kind: "work",
+      rir: null,
+      done: false
+    };
+  }
+
+  function readSet(
+    exerciseIndex,
+    setIndex
+  ) {
+    const key =
+      `${exerciseIndex}-${setIndex}`;
+
+    if (state.sets?.[key]) {
+      return state.sets[key];
+    }
+
+    return createDefaultSet(
+      exercises[exerciseIndex],
+      setIndex
+    );
+  }
+
   function getSet(
     exerciseIndex,
     setIndex
@@ -510,21 +545,11 @@ window.JYMLog.workout = (() => {
       `${exerciseIndex}-${setIndex}`;
 
     if (!state.sets[key]) {
-      const exercise =
-        exercises[exerciseIndex];
-
-      state.sets[key] = {
-        weight:
-          exercise?.weight || 0,
-        reps:
-          getDefaultSetReps(
-            exercise,
-            setIndex
-          ),
-        kind: "work",
-        rir: null,
-        done: false
-      };
+      state.sets[key] =
+        createDefaultSet(
+          exercises[exerciseIndex],
+          setIndex
+        );
 
       saveState();
     }
@@ -730,13 +755,6 @@ window.JYMLog.workout = (() => {
       return state;
     }
 
-    if (
-      state.started &&
-      !state.completed
-    ) {
-      return state;
-    }
-
     stopRestTimer();
     stopElapsedTimer();
 
@@ -864,18 +882,82 @@ window.JYMLog.workout = (() => {
     saveState();
   }
 
-  function getCompletedSetCount() {
-    return Object.values(
-      state.sets
+  function getTotalPlannedSetCount() {
+    return exercises.reduce(
+      (total, exercise) =>
+        total +
+        Math.max(
+          0,
+          Math.floor(
+            Number(exercise?.sets) || 0
+          )
+        ),
+      0
+    );
+  }
+
+  function getActiveSetEntries(
+    targetState = state
+  ) {
+    const setsMap =
+      targetState?.sets || {};
+
+    if (
+      !Array.isArray(exercises) ||
+      exercises.length === 0
+    ) {
+      return Object.values(setsMap);
+    }
+
+    const activeEntries = [];
+
+    exercises.forEach(
+      (exercise, exerciseIndex) => {
+        const setCount = Math.max(
+          0,
+          Math.floor(
+            Number(exercise?.sets) || 0
+          )
+        );
+
+        for (
+          let setIndex = 0;
+          setIndex < setCount;
+          setIndex += 1
+        ) {
+          const entry =
+            setsMap[
+              `${exerciseIndex}-${setIndex}`
+            ];
+
+          if (entry) {
+            activeEntries.push(entry);
+          }
+        }
+      }
+    );
+
+    return activeEntries;
+  }
+
+  function getCompletedSetCount(
+    targetState = state
+  ) {
+    return getActiveSetEntries(
+      targetState
     ).filter(
-      (set) => set.done
+      (set) => Boolean(set?.done)
     ).length;
   }
 
-  function getTotalVolume() {
+  function getTotalVolume(
+    targetState = state
+  ) {
     return Math.round(
-      Object.values(state.sets)
-        .filter((set) => set.done)
+      getActiveSetEntries(targetState)
+        .filter((set) =>
+          Boolean(set?.done)
+        )
         .reduce(
           (total, set) => {
             const weight =
@@ -913,8 +995,8 @@ window.JYMLog.workout = (() => {
     }
 
     const completedSets =
-      Object.values(
-        targetState?.sets || {}
+      getActiveSetEntries(
+        targetState
       ).filter(
         (set) =>
           Boolean(set?.done)
@@ -1279,14 +1361,27 @@ window.JYMLog.workout = (() => {
     elapsedTimerId = null;
   }
 
-  function resetWorkout() {
+  function resetWorkout(options = {}) {
     stopRestTimer();
     stopElapsedTimer();
 
+    const nextRoutineId = String(
+      options?.routineId ||
+      window.JYMLog.routines
+        ?.activeRoutine?.id ||
+      exercises[0]?.routineId ||
+      "main"
+    );
+
     window.JYMLog.storage.clear();
 
+    const nextState =
+      createDefaultState();
+    nextState.routineId =
+      nextRoutineId;
+
     replaceState(
-      createDefaultState(),
+      nextState,
       false
     );
   }
@@ -1302,6 +1397,7 @@ window.JYMLog.workout = (() => {
     activateUser,
     deactivateUser,
     formatTime,
+    readSet,
     getSet,
     updateSet,
     updateSetDetail,
@@ -1312,6 +1408,7 @@ window.JYMLog.workout = (() => {
     beginWorkout,
     finishWorkout,
     setFatigue,
+    getTotalPlannedSetCount,
     getCompletedSetCount,
     getTotalVolume,
     isBenchPressSuccess,

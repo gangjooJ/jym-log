@@ -1727,6 +1727,17 @@ window.addEventListener(
     historyUI?.reset();
     analysisUI?.reset();
     workoutUI?.handleUserStateReady();
+
+    if (
+      currentScreen === "workout" &&
+      !isWorkoutInProgress()
+    ) {
+      navigate(ROOT_SCREEN, {
+        historyMode: "replace",
+        animate: false,
+        force: true
+      });
+    }
   }
 );
 

@@ -536,7 +536,37 @@ workoutSessions/{sessionId}
 
 ---
 
-## 11. 추가 확장 후보
+## 11. 로컬 복구 큐 및 향후 확장 방향
+
+### 미전송 완료 세션 로컬 복구 큐 (`v0.4.1 dev.1`)
+
+완료 운동 세션(`users/{uid}/workoutSessions/{sessionId}`)을 Firestore에 쓰기 직전에 사용자별 LocalStorage에 임시 보관해, 네트워크 장애나 앱 종료 이후에도 기록 유실 없이 자동·수동 재전송한다.
+
+- **저장 키**: `{storageKey}:pending-session:{uid}`
+- **구조** (`schemaVersion: 1`):
+  ```javascript
+  {
+    schemaVersion: 1,
+    userId: "firebase-user-uid",
+    sessions: {
+      "session-{startedAtMillis}": {
+        sessionId: "session-{startedAtMillis}",
+        queuedAt: 1784012500000,
+        payload: { /* Timestamp/serverTimestamp 제외 직렬화 완료 세션 스냅샷 */ }
+      }
+    }
+  }
+  ```
+- **수명주기**: `saveCompletedWorkoutSession()` 직전 upsert → Firestore 저장 성공 및 계정 일치 확인 후 해당 `sessionId` 삭제(마지막 항목이면 키 삭제). 앱 재실행(`user-state-ready`), `online`, `visibilitychange`(복귀) 시 자동 재전송하며 실패 시 상단 재시도 배너로 수동 재시도를 제공한다.
+
+### `v0.4.1 dev.2~3 → v0.5.0` 확장 경계 (예정)
+
+- **`v0.4.1 dev.2~3`**: `currentWorkout.state`에 `sessionPlan` (종목별 `entryId`, 세트별 `setId` 기반 스냅샷)을 추가해 원본 루틴과 오늘 수행 계획을 분리한다. 기존 `v1`의 `{exerciseIndex}-{setIndex}` 키는 자동 정규화해 하위 호환성을 유지한다.
+- **`v0.5.0`**: 세트 객체에 세트별 목표(`target: { weight, minReps, maxReps, rir }`)와 증량 연동 속성(`progression: { role, linkedTo, rule }`), 루틴·세션에 프로그램 메타데이터 슬롯(`programContext: { programId, weekIndex, dayIndex, blockType, deload }`)을 확장한다.
+
+---
+
+## 12. 추가 확장 후보
 
 - Firebase Emulator 기반 보안 규칙 자동 테스트
 - 계정 삭제 시 하위 컬렉션 일괄 삭제

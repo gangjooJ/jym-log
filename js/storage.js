@@ -8,6 +8,9 @@ window.JYMLog.storage = (() => {
   const SYNC_CONFLICT_SCHEMA_VERSION =
     1;
 
+  const PENDING_SESSION_SCHEMA_VERSION =
+    1;
+
   let activeUserId = null;
 
   const legacyKey =
@@ -55,6 +58,16 @@ window.JYMLog.storage = (() => {
     return [
       getBaseKey(),
       "sync-conflict",
+      userId
+    ].join(":");
+  }
+
+  function getPendingSessionKey(
+    userId
+  ) {
+    return [
+      getBaseKey(),
+      "pending-session",
       userId
     ].join(":");
   }
@@ -558,6 +571,198 @@ window.JYMLog.storage = (() => {
     return true;
   }
 
+  function readPendingSessionStore(
+    userId
+  ) {
+    const resolvedUserId =
+      resolveUserId(userId);
+
+    if (!resolvedUserId) {
+      return null;
+    }
+
+    const store =
+      readValue(
+        getPendingSessionKey(
+          resolvedUserId
+        ),
+        null
+      );
+
+    if (
+      !store ||
+      store.userId !==
+        resolvedUserId ||
+      !store.sessions ||
+      typeof store.sessions !==
+        "object" ||
+      Array.isArray(store.sessions)
+    ) {
+      return {
+        schemaVersion:
+          PENDING_SESSION_SCHEMA_VERSION,
+        userId: resolvedUserId,
+        sessions: {}
+      };
+    }
+
+    return store;
+  }
+
+  function savePendingSession(
+    userId,
+    sessionId,
+    payload
+  ) {
+    const resolvedUserId =
+      resolveUserId(userId);
+    const resolvedSessionId =
+      String(sessionId || "").trim();
+
+    if (
+      !resolvedUserId ||
+      !resolvedSessionId ||
+      !payload ||
+      typeof payload !== "object"
+    ) {
+      return null;
+    }
+
+    const store =
+      readPendingSessionStore(
+        resolvedUserId
+      );
+
+    const entry = {
+      sessionId: resolvedSessionId,
+      queuedAt: Date.now(),
+      payload: cloneValue(payload)
+    };
+
+    const nextStore = {
+      schemaVersion:
+        PENDING_SESSION_SCHEMA_VERSION,
+      userId: resolvedUserId,
+      sessions: {
+        ...store.sessions,
+        [resolvedSessionId]: entry
+      }
+    };
+
+    const saved = writeValue(
+      getPendingSessionKey(
+        resolvedUserId
+      ),
+      nextStore
+    );
+
+    return saved ? entry : null;
+  }
+
+  function loadPendingSessions(
+    userId
+  ) {
+    const resolvedUserId =
+      resolveUserId(userId);
+
+    if (!resolvedUserId) {
+      return [];
+    }
+
+    const store =
+      readPendingSessionStore(
+        resolvedUserId
+      );
+
+    return Object.values(
+      store.sessions || {}
+    )
+      .filter(
+        (entry) =>
+          entry &&
+          typeof entry.sessionId ===
+            "string" &&
+          entry.sessionId.trim() &&
+          entry.payload &&
+          typeof entry.payload ===
+            "object"
+      )
+      .sort(
+        (first, second) =>
+          (Number(first.queuedAt) ||
+            0) -
+          (Number(second.queuedAt) ||
+            0)
+      )
+      .map((entry) => ({
+        sessionId: entry.sessionId,
+        queuedAt:
+          Number(entry.queuedAt) || 0,
+        payload: cloneValue(
+          entry.payload
+        )
+      }));
+  }
+
+  function clearPendingSession(
+    userId,
+    sessionId
+  ) {
+    const resolvedUserId =
+      resolveUserId(userId);
+    const resolvedSessionId =
+      String(sessionId || "").trim();
+
+    if (
+      !resolvedUserId ||
+      !resolvedSessionId
+    ) {
+      return false;
+    }
+
+    const storageKey =
+      getPendingSessionKey(
+        resolvedUserId
+      );
+    const store =
+      readPendingSessionStore(
+        resolvedUserId
+      );
+
+    if (
+      !Object.prototype.hasOwnProperty.call(
+        store.sessions,
+        resolvedSessionId
+      )
+    ) {
+      return false;
+    }
+
+    const nextSessions = {
+      ...store.sessions
+    };
+    delete nextSessions[
+      resolvedSessionId
+    ];
+
+    if (
+      Object.keys(nextSessions)
+        .length === 0
+    ) {
+      localStorage.removeItem(
+        storageKey
+      );
+      return true;
+    }
+
+    return writeValue(storageKey, {
+      schemaVersion:
+        PENDING_SESSION_SCHEMA_VERSION,
+      userId: resolvedUserId,
+      sessions: nextSessions
+    });
+  }
+
   return {
     load,
     save,
@@ -571,6 +776,9 @@ window.JYMLog.storage = (() => {
     saveSyncConflict,
     loadSyncConflict,
     clearSyncConflict,
+    savePendingSession,
+    loadPendingSessions,
+    clearPendingSession,
 
     get activeUserId() {
       return activeUserId;
