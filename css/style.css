@@ -3505,7 +3505,7 @@ html[data-theme="dark"] .set-row.done .set-number {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 6px;
   margin-top: 2px;
 }
@@ -3520,23 +3520,129 @@ html[data-theme="dark"] .set-row.done .set-number {
 .set-detail-actions .set-delete-btn {
   margin-left: 0;
 }
+
+/* v0.4.1 RC: 카드 바깥 좌/우 세트 이동 버튼 & 실제 플로팅 롱프레스 드래그 */
+#setList {
+  position: relative;
+}
+.set-row-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.set-row-wrap > .set-row {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.set-move-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 32px;
+  width: 32px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+#setList.show-set-details .set-move-btn {
+  display: inline-flex;
+}
+@media (max-width: 420px) {
+  #setList.show-set-details .set-row-wrap {
+    gap: 4px;
+  }
+  #setList.show-set-details .set-move-btn {
+    flex: 0 0 28px;
+    width: 28px;
+    font-size: 12px;
+    border-radius: 10px;
+  }
+  #setList.show-set-details .set-row {
+    grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 38px;
+    gap: 4px;
+    padding: 6px;
+  }
+  #setList.show-set-details .set-number {
+    width: 26px;
+    height: 32px;
+    font-size: 12px;
+    border-radius: 9px;
+  }
+  #setList.show-set-details .set-done-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 12px;
+    border-radius: 10px;
+  }
+  #setList.show-set-details .set-row .numeric-scrubber {
+    --numeric-scrubber-slot: 36px;
+    grid-template-columns: 20px minmax(0, 1fr) 20px;
+    padding: 2px;
+  }
+  #setList.show-set-details .set-row .numeric-scrubber-step {
+    width: 20px;
+    height: 32px;
+    font-size: 13px;
+    border-radius: 7px;
+  }
+  #setList.show-set-details .set-row .numeric-scrubber-picker,
+  #setList.show-set-details .set-row .numeric-scrubber-item {
+    height: 32px;
+  }
+  #setList.show-set-details .set-row .numeric-scrubber-item.is-selected {
+    font-size: 12px;
+  }
+  #setList.show-set-details .set-row .numeric-scrubber-native {
+    top: 2px;
+    bottom: 2px;
+    left: 22px;
+    right: 22px;
+    height: 32px;
+    font-size: 13px;
+  }
+}
 .set-row[data-set-editable="true"] {
   user-select: none;
   -webkit-user-select: none;
 }
-.set-row.is-set-dragging {
-  transform: scale(1.02);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+#setList.is-reordering-sets .set-row-wrap:not(.is-set-dragging) {
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+  will-change: transform;
+}
+.set-row-wrap.is-set-dragging {
+  position: relative;
+  z-index: 20;
+  transition: none !important;
+  touch-action: none;
+  will-change: transform;
+}
+.set-row-wrap.is-set-dragging .set-row {
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.24);
   border-color: var(--accent);
   background: var(--surface);
-  z-index: 5;
-  position: relative;
-  touch-action: none;
-  transition: transform 120ms ease, box-shadow 120ms ease;
 }
-.set-row.is-set-drop-before {
-  box-shadow: inset 0 3px 0 var(--accent);
+.set-row-wrap.is-set-dragging .set-row.done {
+  background: #f0fdf4;
+  border-color: var(--accent);
 }
-.set-row.is-set-drop-after {
-  box-shadow: inset 0 -3px 0 var(--accent);
+html[data-theme="dark"] .set-row-wrap.is-set-dragging .set-row.done {
+  background: #10291f;
+  border-color: var(--accent);
+}
+.set-drag-placeholder {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border: 2px dashed var(--accent);
+  border-radius: 18px;
+  background: rgba(37, 99, 235, 0.06);
+  pointer-events: none;
+  z-index: 1;
+  transition: top 180ms cubic-bezier(0.2, 0, 0, 1);
+  box-sizing: border-box;
 }

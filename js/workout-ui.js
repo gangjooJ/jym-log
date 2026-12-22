@@ -436,9 +436,7 @@
     const setIdAttr = set?.setId ? `data-set-id="${escapeRecommendationHtml(set.setId)}"` : "";
     const actionsHtml = canEditSets && set?.setId
       ? `<div class="set-detail-actions">
-          <button type="button" class="ghost-btn" data-set-action="up" ${setIdAttr} ${index === 0 ? "disabled" : ""} aria-label="${title}위로 이동">▲</button>
           <button type="button" class="ghost-btn routine-delete-btn set-delete-btn" data-set-action="remove" ${setIdAttr} ${totalSets <= 1 ? "disabled" : ""} aria-label="${title}삭제">삭제</button>
-          <button type="button" class="ghost-btn" data-set-action="down" ${setIdAttr} ${index === totalSets - 1 ? "disabled" : ""} aria-label="${title}아래로 이동">▼</button>
         </div>`
       : "";
     return `
@@ -676,12 +674,28 @@
           ) || 1
         );
 
+      const setIdValue = set?.setId ? escapeRecommendationHtml(set.setId) : "";
+      const rowEditable = canEditSets && Boolean(set?.setId);
+      const outerMoveUp = rowEditable
+        ? `<button type="button" class="ghost-btn set-move-btn set-move-up" data-set-action="up" data-set-id="${setIdValue}" ${setIndex === 0 ? "disabled" : ""} aria-label="${setIndex + 1}세트 위로 이동">▲</button>`
+        : "";
+      const outerMoveDown = rowEditable
+        ? `<button type="button" class="ghost-btn set-move-btn set-move-down" data-set-action="down" data-set-id="${setIdValue}" ${setIndex === setCount - 1 ? "disabled" : ""} aria-label="${setIndex + 1}세트 아래로 이동">▼</button>`
+        : "";
+
       rows.push(`
+        <div
+          class="set-row-wrap"
+          data-set="${setIndex}"
+          data-set-id="${setIdValue}"
+          data-set-editable="${rowEditable ? "true" : "false"}"
+        >
+        ${outerMoveUp}
         <div
           class="set-row ${set.done ? "done" : ""}"
           data-set="${setIndex}"
-          data-set-id="${set?.setId ? escapeRecommendationHtml(set.setId) : ""}"
-          data-set-editable="${canEditSets && set?.setId ? "true" : "false"}"
+          data-set-id="${setIdValue}"
+          data-set-editable="${rowEditable ? "true" : "false"}"
         >
           <div class="set-number">
             ${setIndex + 1}
@@ -758,6 +772,8 @@
             ${set.done ? "✓" : "완료"}
           </button>
           ${setOptions(set, setIndex, exercise, setCount, canEditSets)}
+        </div>
+        ${outerMoveDown}
         </div>
       `);
     }
@@ -4305,12 +4321,11 @@
     const CANCEL_MOVE_PX = 8;
 
     function clearSetDragVisuals() {
-      setList?.querySelectorAll(".set-row").forEach((el) => {
-        el.classList.remove(
-          "is-set-dragging",
-          "is-set-drop-before",
-          "is-set-drop-after"
-        );
+      setList?.classList.remove("is-reordering-sets");
+      setList?.querySelectorAll(".set-drag-placeholder").forEach((el) => el.remove());
+      setList?.querySelectorAll(".set-row-wrap").forEach((el) => {
+        el.classList.remove("is-set-dragging");
+        el.style.transform = "";
       });
     }
 
@@ -4320,8 +4335,8 @@
         window.clearTimeout(setDrag.timerId);
       }
       try {
-        if (setDrag.active && setDrag.row?.hasPointerCapture?.(setDrag.pointerId)) {
-          setDrag.row.releasePointerCapture(setDrag.pointerId);
+        if (setDrag.active && setDrag.wrap?.hasPointerCapture?.(setDrag.pointerId)) {
+          setDrag.wrap.releasePointerCapture(setDrag.pointerId);
         }
       } catch {
         // Pointer capture 미지원 환경 무시
@@ -4330,35 +4345,94 @@
       setDrag = null;
     }
 
-    function updateSetDropIndicator(clientY) {
-      if (!setDrag || !setList) return;
-      const rows = [...setList.querySelectorAll(".set-row")];
-      clearSetDragVisuals();
-      setDrag.row.classList.add("is-set-dragging");
+    function activateFloatingSetDrag(dragState) {
+      if (!setList) return;
+      const wraps = [...setList.querySelectorAll(".set-row-wrap")];
+      const rects = wraps.map((el) => el.getBoundingClientRect());
+      const offsetTops = wraps.map((el) => el.offsetTop);
+      const heights = rects.map((r) => r.height);
+      const sourceHeight = heights[dragState.sourceIndex] || 64;
+      const gap =
+        wraps.length >= 2
+          ? Math.max(0, offsetTops[1] - (offsetTops[0] + heights[0]))
+          : 10;
 
-      let rawInsertIndex = rows.length;
-      for (let i = 0; i < rows.length; i += 1) {
-        const rect = rows[i].getBoundingClientRect();
-        const midY = rect.top + rect.height / 2;
-        if (clientY < midY) {
-          rawInsertIndex = i;
-          break;
+      dragState.wraps = wraps;
+      dragState.initialMidYs = rects.map((r) => r.top + r.height / 2);
+      dragState.initialOffsetTops = offsetTops;
+      dragState.initialHeights = heights;
+      dragState.sourceHeight = sourceHeight;
+      dragState.shiftAmount = sourceHeight + gap;
+      dragState.sourceMidY = dragState.initialMidYs[dragState.sourceIndex];
+
+      const placeholder = document.createElement("div");
+      placeholder.className = "set-drag-placeholder";
+      placeholder.setAttribute("aria-hidden", "true");
+      placeholder.style.top = `${offsetTops[dragState.sourceIndex]}px`;
+      placeholder.style.height = `${sourceHeight}px`;
+      setList.appendChild(placeholder);
+      dragState.placeholder = placeholder;
+
+      setList.classList.add("is-reordering-sets");
+      dragState.wrap.classList.add("is-set-dragging");
+      dragState.wrap.style.transform = "translate3d(0, 0px, 0) scale(1.03)";
+
+      try {
+        navigator.vibrate?.(30);
+      } catch {
+        // 진동 미지원 환경 무시
+      }
+      try {
+        dragState.wrap.setPointerCapture?.(dragState.pointerId);
+      } catch {
+        // Pointer capture 미지원 환경 무시
+      }
+    }
+
+    function updateSetDropPosition(clientY) {
+      if (!setDrag || !setDrag.active || !setList) return;
+      const dy = clientY - setDrag.startY;
+      setDrag.wrap.style.transform = `translate3d(0, ${dy}px, 0) scale(1.03)`;
+
+      const currentMidY = setDrag.sourceMidY + dy;
+      const { wraps, initialMidYs, initialOffsetTops, initialHeights, sourceIndex, sourceHeight, shiftAmount } = setDrag;
+
+      let targetIndex = sourceIndex;
+      if (dy > 0) {
+        for (let i = sourceIndex + 1; i < initialMidYs.length; i += 1) {
+          if (currentMidY >= initialMidYs[i]) {
+            targetIndex = i;
+          }
+        }
+      } else if (dy < 0) {
+        for (let i = sourceIndex - 1; i >= 0; i -= 1) {
+          if (currentMidY <= initialMidYs[i]) {
+            targetIndex = i;
+          }
         }
       }
-
-      if (rawInsertIndex < rows.length) {
-        if (rawInsertIndex !== setDrag.sourceIndex) {
-          rows[rawInsertIndex].classList.add("is-set-drop-before");
-        }
-      } else if (rows.length > 0 && rows.length - 1 !== setDrag.sourceIndex) {
-        rows[rows.length - 1].classList.add("is-set-drop-after");
-      }
-
-      let targetIndex = rawInsertIndex > setDrag.sourceIndex
-        ? rawInsertIndex - 1
-        : rawInsertIndex;
-      targetIndex = Math.max(0, Math.min(rows.length - 1, targetIndex));
       setDrag.targetIndex = targetIndex;
+
+      if (setDrag.placeholder) {
+        let placeholderTop = initialOffsetTops[sourceIndex];
+        if (targetIndex > sourceIndex) {
+          placeholderTop = initialOffsetTops[targetIndex] + initialHeights[targetIndex] - sourceHeight;
+        } else if (targetIndex < sourceIndex) {
+          placeholderTop = initialOffsetTops[targetIndex];
+        }
+        setDrag.placeholder.style.top = `${placeholderTop}px`;
+      }
+
+      wraps.forEach((el, i) => {
+        if (i === sourceIndex) return;
+        if (sourceIndex < targetIndex && i > sourceIndex && i <= targetIndex) {
+          el.style.transform = `translate3d(0, ${-shiftAmount}px, 0)`;
+        } else if (sourceIndex > targetIndex && i >= targetIndex && i < sourceIndex) {
+          el.style.transform = `translate3d(0, ${shiftAmount}px, 0)`;
+        } else {
+          el.style.transform = "translate3d(0, 0, 0)";
+        }
+      });
     }
 
     setList?.addEventListener("pointerdown", (event) => {
@@ -4373,42 +4447,40 @@
       ) {
         return;
       }
-      const row = target.closest('.set-row[data-set-editable="true"]');
-      if (!row) {
+      const wrap = target.closest('.set-row-wrap[data-set-editable="true"]');
+      if (!wrap) {
         return;
       }
-      const setId = row.dataset.setId;
-      const sourceIndex = Number(row.dataset.set);
+      const setId = wrap.dataset.setId;
+      const sourceIndex = Number(wrap.dataset.set);
       if (!setId || !Number.isInteger(sourceIndex) || sourceIndex < 0) {
         return;
       }
       cancelSetDrag();
       const dragState = {
         pointerId: event.pointerId,
-        row,
+        wrap,
         setId,
         sourceIndex,
         targetIndex: sourceIndex,
         startX: event.clientX,
         startY: event.clientY,
         active: false,
-        timerId: null
+        timerId: null,
+        placeholder: null,
+        wraps: [],
+        initialMidYs: [],
+        initialOffsetTops: [],
+        initialHeights: [],
+        sourceHeight: 0,
+        shiftAmount: 0,
+        sourceMidY: 0
       };
       dragState.timerId = window.setTimeout(() => {
         if (setDrag !== dragState) return;
         dragState.timerId = null;
         dragState.active = true;
-        row.classList.add("is-set-dragging");
-        try {
-          navigator.vibrate?.(30);
-        } catch {
-          // 진동 미지원 환경 무시
-        }
-        try {
-          row.setPointerCapture?.(dragState.pointerId);
-        } catch {
-          // Pointer capture 미지원 환경 무시
-        }
+        activateFloatingSetDrag(dragState);
       }, LONG_PRESS_MS);
       setDrag = dragState;
     });
@@ -4428,7 +4500,7 @@
         return;
       }
       event.preventDefault();
-      updateSetDropIndicator(event.clientY);
+      updateSetDropPosition(event.clientY);
     }, { passive: false });
 
     const finishSetDrag = (event, cancelled = false) => {
