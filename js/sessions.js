@@ -27,22 +27,435 @@ const SESSION_SCHEMA_VERSION = 1;
 const pendingSessionSaves =
   new Map();
 
-function getCompletedSetCount(state) {
-  return Object.values(
-    state.sets || {}
-  ).filter((set) => set.done).length;
+function summarizeExerciseResults(
+  exerciseResults
+) {
+  let completedSets = 0;
+  let totalVolume = 0;
+
+  (exerciseResults || []).forEach(
+    (exercise) => {
+      (exercise?.sets || []).forEach(
+        (set) => {
+          if (!set?.done) {
+            return;
+          }
+
+          completedSets += 1;
+          totalVolume +=
+            (Number(set.weight) ||
+              0) *
+            (Number(set.reps) || 0);
+        }
+      );
+    }
+  );
+
+  return {
+    completedSets,
+    totalVolume:
+      Math.round(totalVolume)
+  };
 }
 
-function getTotalVolume(state) {
-  return Math.round(
-    Object.values(state.sets || {})
-      .filter((set) => set.done)
-      .reduce((total, set) => {
-        const weight = Number(set.weight) || 0;
-        const reps = Number(set.reps) || 0;
-        return total + weight * reps;
-      }, 0)
+function dispatchSessionEvent(
+  eventName,
+  detail
+) {
+  if (
+    typeof window === "undefined" ||
+    typeof window.dispatchEvent !==
+      "function" ||
+    typeof CustomEvent !== "function"
+  ) {
+    return;
+  }
+
+  window.dispatchEvent(
+    new CustomEvent(eventName, {
+      detail
+    })
   );
+}
+
+function buildCompletedWorkoutSessionPayload(
+  state,
+  userId
+) {
+  const startedAtMillis =
+    Number(state.startedAt);
+
+  const completedAtMillis =
+    Number(
+      state.completedAt || Date.now()
+    );
+
+  const durationSeconds =
+    Math.max(
+      0,
+      Math.floor(
+        (
+          completedAtMillis -
+          startedAtMillis
+        ) / 1000
+      )
+    );
+
+  const routineApi =
+    window.JYMLog.routines;
+
+  const activeRoutine =
+    routineApi?.activeRoutine;
+
+  const routineId =
+    String(
+      state.routineId ||
+      activeRoutine?.id ||
+      "main"
+    );
+
+  const sessionRoutine =
+    routineApi?.routines
+      ?.find(
+        (routine) =>
+          routine.id ===
+          routineId
+      ) ||
+    activeRoutine;
+
+  const routineName =
+    String(
+      state.routineName ||
+      sessionRoutine?.name ||
+      "운동 루틴"
+    );
+
+  const routineCode =
+    String(
+      state.routineCode ||
+      sessionRoutine?.code ||
+      routineId
+    );
+
+  const exerciseResults =
+    buildExerciseResults(
+      state,
+      routineId
+    );
+
+  const {
+    completedSets,
+    totalVolume
+  } = summarizeExerciseResults(
+    exerciseResults
+  );
+
+  return {
+    userId,
+    schemaVersion:
+      SESSION_SCHEMA_VERSION,
+    routineId,
+    routineName,
+    routineCode,
+
+    scheduledDate:
+      state.scheduledDate ||
+      null,
+
+    scheduleSource:
+      state.scheduleSource ||
+      "manual",
+
+    scheduledType:
+      state.scheduledType ||
+      "manual",
+
+    scheduledRoutineId:
+      state.scheduledRoutineId ||
+      null,
+
+    scheduledRoutineName:
+      state.scheduledRoutineName ||
+      null,
+
+    overrideRoutineId:
+      state.overrideRoutineId ||
+      null,
+
+    overrideRoutineName:
+      state.overrideRoutineName ||
+      null,
+
+    startedAtMillis,
+    completedAtMillis,
+    durationSeconds,
+    completedSets,
+    totalVolume,
+    stopReason: state.stopReason || null,
+    fatigue:
+      Number(state.fatigue) || 3,
+    benchPressSuccess:
+      isBenchPressSuccess(
+        state,
+        routineId
+      ),
+    exercises: exerciseResults
+  };
+}
+
+async function writeSessionPayloadToFirestore(
+  userId,
+  sessionId,
+  payload
+) {
+  const sessionDocument = doc(
+    db,
+    "users",
+    userId,
+    "workoutSessions",
+    sessionId
+  );
+
+  const startedAtMillis =
+    Number(payload?.startedAtMillis);
+  const completedAtMillis =
+    Number(payload?.completedAtMillis);
+
+  await setDoc(
+    sessionDocument,
+    {
+      ...payload,
+      userId,
+      startedAt:
+        Timestamp.fromMillis(
+          startedAtMillis
+        ),
+      completedAt:
+        Timestamp.fromMillis(
+          completedAtMillis
+        ),
+      savedAt:
+        serverTimestamp()
+    },
+    {
+      merge: true
+    }
+  );
+
+  // The write belongs to the original account even if it finished after sign-out.
+  if (auth.currentUser?.uid !== userId) {
+    const accountError = new Error(
+      "로그인 계정이 변경되었습니다."
+    );
+    accountError.code =
+      "session/account-changed";
+    throw accountError;
+  }
+
+  window.JYMLog.storage
+    ?.clearPendingSession?.(
+      userId,
+      sessionId
+    );
+
+  dispatchSessionEvent(
+    "jym-log:workout-session-saved",
+    {
+      sessionId,
+      completedAtMillis
+    }
+  );
+
+  return sessionId;
+}
+
+async function persistCompletedWorkoutSession(
+  state = workout.state
+) {
+  const user = auth.currentUser;
+
+  if (!user?.uid) {
+    throw new Error(
+      "로그인 사용자를 확인할 수 없습니다."
+    );
+  }
+
+  if (
+    !state?.started ||
+    !state?.completed ||
+    !state?.startedAt
+  ) {
+    throw new Error(
+      "완료된 운동 상태가 아닙니다."
+    );
+  }
+
+  if (
+    typeof workout
+      .validateWorkoutCompletion !==
+    "function"
+  ) {
+    throw new Error(
+      "운동 완료 검증 기능을 불러오지 못했습니다."
+    );
+  }
+
+  const completionValidation =
+    workout
+      .validateWorkoutCompletion(
+        state
+      );
+
+  if (
+    !completionValidation.valid
+  ) {
+    throw new Error(
+      completionValidation.message
+    );
+  }
+
+  const sessionId =
+    getCompletedWorkoutSessionId(
+      state
+    );
+
+  const payload =
+    buildCompletedWorkoutSessionPayload(
+      state,
+      user.uid
+    );
+
+  window.JYMLog.storage
+    ?.savePendingSession?.(
+      user.uid,
+      sessionId,
+      payload
+    );
+
+  try {
+    return await writeSessionPayloadToFirestore(
+      user.uid,
+      sessionId,
+      payload
+    );
+  } catch (error) {
+    if (
+      error?.code !==
+      "session/account-changed"
+    ) {
+      dispatchSessionEvent(
+        "jym-log:workout-session-save-failed",
+        {
+          sessionId,
+          message:
+            error?.message ||
+            "완료 운동 기록을 저장하지 못했습니다."
+        }
+      );
+    }
+
+    throw error;
+  }
+}
+
+function getPendingWorkoutSessions() {
+  const uid = auth.currentUser?.uid;
+  if (!uid) {
+    return [];
+  }
+
+  return (
+    window.JYMLog.storage
+      ?.loadPendingSessions?.(uid) ||
+    []
+  );
+}
+
+async function retryPendingWorkoutSessions() {
+  const uid = auth.currentUser?.uid;
+  if (!uid) {
+    return {
+      attempted: 0,
+      savedIds: [],
+      failedIds: []
+    };
+  }
+
+  const pendingEntries =
+    getPendingWorkoutSessions();
+  const savedIds = [];
+  const failedIds = [];
+
+  for (const entry of pendingEntries) {
+    if (auth.currentUser?.uid !== uid) {
+      break;
+    }
+
+    const pendingKey = JSON.stringify([
+      uid,
+      entry.sessionId
+    ]);
+    let savePromise =
+      pendingSessionSaves.get(
+        pendingKey
+      );
+
+    if (!savePromise) {
+      savePromise =
+        writeSessionPayloadToFirestore(
+          uid,
+          entry.sessionId,
+          entry.payload
+        )
+          .catch((error) => {
+            if (
+              error?.code !==
+              "session/account-changed"
+            ) {
+              dispatchSessionEvent(
+                "jym-log:workout-session-save-failed",
+                {
+                  sessionId:
+                    entry.sessionId,
+                  message:
+                    error?.message ||
+                    "완료 운동 기록을 저장하지 못했습니다."
+                }
+              );
+            }
+            throw error;
+          })
+          .finally(() => {
+            if (
+              pendingSessionSaves.get(
+                pendingKey
+              ) === savePromise
+            ) {
+              pendingSessionSaves.delete(
+                pendingKey
+              );
+            }
+          });
+
+      pendingSessionSaves.set(
+        pendingKey,
+        savePromise
+      );
+    }
+
+    try {
+      await savePromise;
+      savedIds.push(entry.sessionId);
+    } catch {
+      failedIds.push(entry.sessionId);
+    }
+  }
+
+  return {
+    attempted: pendingEntries.length,
+    savedIds,
+    failedIds
+  };
 }
 
 function getExerciseSets(
@@ -248,210 +661,6 @@ function getCompletedWorkoutSessionId(
   )}`;
 }
 
-async function persistCompletedWorkoutSession(
-  state = workout.state
-) {
-  const user = auth.currentUser;
-
-  if (!user?.uid) {
-    throw new Error(
-      "로그인 사용자를 확인할 수 없습니다."
-    );
-  }
-
-  if (
-    !state?.started ||
-    !state?.completed ||
-    !state?.startedAt
-  ) {
-    throw new Error(
-      "완료된 운동 상태가 아닙니다."
-    );
-  }
-
-  if (
-    typeof workout
-      .validateWorkoutCompletion !==
-    "function"
-  ) {
-    throw new Error(
-      "운동 완료 검증 기능을 불러오지 못했습니다."
-    );
-  }
-
-  const completionValidation =
-    workout
-      .validateWorkoutCompletion(
-        state
-      );
-
-  if (
-    !completionValidation.valid
-  ) {
-    throw new Error(
-      completionValidation.message
-    );
-  }
-
-  const startedAtMillis =
-    Number(state.startedAt);
-
-  const completedAtMillis =
-    Number(
-      state.completedAt || Date.now()
-    );
-
-  const durationSeconds =
-    Math.max(
-      0,
-      Math.floor(
-        (
-          completedAtMillis -
-          startedAtMillis
-        ) / 1000
-      )
-    );
-
-  const sessionId =
-    getCompletedWorkoutSessionId(
-      state
-    );
-
-  const sessionDocument = doc(
-    db,
-    "users",
-    user.uid,
-    "workoutSessions",
-    sessionId
-  );
-
-  const routineApi =
-    window.JYMLog.routines;
-
-  const activeRoutine =
-    routineApi?.activeRoutine;
-
-  const routineId =
-    String(
-      state.routineId ||
-      activeRoutine?.id ||
-      "main"
-    );
-
-  const sessionRoutine =
-    routineApi?.routines
-      ?.find(
-        (routine) =>
-          routine.id ===
-          routineId
-      ) ||
-    activeRoutine;
-
-  const routineName =
-    String(
-      state.routineName ||
-      sessionRoutine?.name ||
-      "운동 루틴"
-    );
-
-  const routineCode =
-    String(
-      state.routineCode ||
-      sessionRoutine?.code ||
-      routineId
-    );
-
-  await setDoc(
-    sessionDocument,
-    {
-      userId: user.uid,
-      schemaVersion:
-        SESSION_SCHEMA_VERSION,
-      routineId,
-      routineName,
-      routineCode,
-
-      scheduledDate:
-        state.scheduledDate ||
-        null,
-
-      scheduleSource:
-        state.scheduleSource ||
-        "manual",
-
-      scheduledType:
-        state.scheduledType ||
-        "manual",
-
-      scheduledRoutineId:
-        state.scheduledRoutineId ||
-        null,
-
-      scheduledRoutineName:
-        state.scheduledRoutineName ||
-        null,
-
-      overrideRoutineId:
-        state.overrideRoutineId ||
-        null,
-
-      overrideRoutineName:
-        state.overrideRoutineName ||
-        null,
-
-      startedAt:
-        Timestamp.fromMillis(
-          startedAtMillis
-        ),
-      completedAt:
-        Timestamp.fromMillis(
-          completedAtMillis
-        ),
-      startedAtMillis,
-      completedAtMillis,
-      durationSeconds,
-      completedSets:
-        getCompletedSetCount(state),
-      totalVolume:
-        getTotalVolume(state),
-      stopReason: state.stopReason || null,
-      fatigue:
-        Number(state.fatigue) || 3,
-      benchPressSuccess:
-        isBenchPressSuccess(
-          state,
-          routineId
-        ),
-      exercises:
-        buildExerciseResults(
-          state,
-          routineId
-        ),
-      savedAt:
-        serverTimestamp()
-    },
-    {
-      merge: true
-    }
-  );
-
-  // The write belongs to the original account even if it finished after sign-out.
-  if (auth.currentUser?.uid !== user.uid) throw new Error("로그인 계정이 변경되었습니다.");
-  window.dispatchEvent(
-    new CustomEvent(
-      "jym-log:workout-session-saved",
-      {
-        detail: {
-          sessionId,
-          completedAtMillis
-        }
-      }
-    )
-  );
-
-  return sessionId;
-}
-
 function saveCompletedWorkoutSession(
   state = workout.state
 ) {
@@ -513,12 +722,61 @@ function saveCompletedWorkoutSession(
   return savePromise;
 }
 
+if (
+  typeof window !== "undefined" &&
+  typeof window.addEventListener ===
+    "function"
+) {
+  window.addEventListener(
+    "online",
+    () => {
+      if (
+        getPendingWorkoutSessions()
+          .length > 0
+      ) {
+        void retryPendingWorkoutSessions();
+      }
+    }
+  );
+}
+
+if (
+  typeof document !== "undefined" &&
+  typeof document.addEventListener ===
+    "function"
+) {
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (
+        document.hidden ||
+        (typeof navigator !==
+          "undefined" &&
+          navigator.onLine === false)
+      ) {
+        return;
+      }
+
+      if (
+        getPendingWorkoutSessions()
+          .length > 0
+      ) {
+        void retryPendingWorkoutSessions();
+      }
+    }
+  );
+}
+
 window.JYMLog.sessions =
   Object.freeze({
-    saveCompletedWorkoutSession
+    saveCompletedWorkoutSession,
+    retryPendingWorkoutSessions,
+    getPendingWorkoutSessions
   });
 
 export {
-  saveCompletedWorkoutSession
+  saveCompletedWorkoutSession,
+  retryPendingWorkoutSessions,
+  getPendingWorkoutSessions
 };
 

@@ -15,6 +15,7 @@
   let navigate = null;
   let toast = null;
   let finishInProgress = false;
+  let retryPendingInProgress = false;
   let doneActionLocked = false;
   let recommendationRequestId = 0;
   let latestRecommendations = [];
@@ -138,6 +139,26 @@
   const summaryVolume =
     document.getElementById(
       "summaryVolume"
+    );
+
+  const fatigueCompletionSummary =
+    document.getElementById(
+      "fatigueCompletionSummary"
+    );
+
+  const pendingSessionBanner =
+    document.getElementById(
+      "pendingSessionBanner"
+    );
+
+  const pendingSessionMessage =
+    document.getElementById(
+      "pendingSessionMessage"
+    );
+
+  const retrySaveSessionBtn =
+    document.getElementById(
+      "retrySaveSessionBtn"
     );
 
   const progressionRecommendation =
@@ -371,7 +392,7 @@
       setIndex += 1
     ) {
       const set =
-        workout.getSet(
+        workout.readSet(
           exerciseIndex,
           setIndex
         );
@@ -2073,7 +2094,7 @@
     }
   }
 
-  function renderSummary() {
+  function renderSummary(options = {}) {
     syncState();
 
     if (
@@ -2114,7 +2135,9 @@
         .getTotalVolume()
         .toLocaleString()}kg`;
 
-    void renderProgressionRecommendations();
+    if (options.skipRecommendations !== true) {
+      void renderProgressionRecommendations();
+    }
   }
 
   function setFinishBusy(
@@ -2141,6 +2164,91 @@
     if (finishWorkoutBtn) {
       finishWorkoutBtn.disabled =
         isBusy;
+    }
+  }
+
+  function updatePendingSessionBanner() {
+    if (!pendingSessionBanner) {
+      return 0;
+    }
+
+    const pending =
+      window.JYMLog.sessions
+        ?.getPendingWorkoutSessions?.() ||
+      [];
+    const count = pending.length;
+
+    pendingSessionBanner.hidden =
+      count === 0;
+
+    if (
+      count > 0 &&
+      pendingSessionMessage
+    ) {
+      pendingSessionMessage.textContent =
+        count === 1
+          ? "저장되지 않은 완료 운동 기록이 1건 있습니다. 기기에 임시 보관되어 있습니다."
+          : `저장되지 않은 완료 운동 기록이 ${count}건 있습니다. 기기에 임시 보관되어 있습니다.`;
+    }
+
+    return count;
+  }
+
+  async function handleRetryPendingSessions() {
+    if (retryPendingInProgress) {
+      return;
+    }
+
+    const sessionsApi =
+      window.JYMLog.sessions;
+
+    if (
+      !sessionsApi?.retryPendingWorkoutSessions
+    ) {
+      return;
+    }
+
+    retryPendingInProgress = true;
+
+    if (retrySaveSessionBtn) {
+      retrySaveSessionBtn.disabled = true;
+      retrySaveSessionBtn.textContent =
+        "다시 저장 중...";
+    }
+
+    try {
+      const result =
+        await sessionsApi.retryPendingWorkoutSessions();
+      const remaining =
+        updatePendingSessionBanner();
+
+      if (result.savedIds.length > 0) {
+        if (
+          document
+            .getElementById("screen-summary")
+            ?.classList.contains("active")
+        ) {
+          await renderProgressionRecommendations();
+        }
+
+        showToast(
+          remaining === 0
+            ? "완료한 운동 기록이 모두 저장되었습니다."
+            : `${result.savedIds.length}건을 저장했습니다. 남은 ${remaining}건은 다시 시도해 주세요.`
+        );
+      } else if (result.failedIds.length > 0) {
+        showToast(
+          "기록 저장에 실패했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요."
+        );
+      }
+    } finally {
+      retryPendingInProgress = false;
+
+      if (retrySaveSessionBtn) {
+        retrySaveSessionBtn.disabled = false;
+        retrySaveSessionBtn.textContent =
+          "완료 기록 저장 다시 시도";
+      }
     }
   }
 
@@ -2183,7 +2291,9 @@
         false
       );
 
-      renderSummary();
+      renderSummary({
+        skipRecommendations: true
+      });
 
       if (
         typeof navigate === "function"
@@ -2208,6 +2318,8 @@
           state
         );
 
+      updatePendingSessionBanner();
+
       /*
        * 완료 세션이 기록된 뒤 다시 계산해야
        * 추천 적용 버튼을 안전하게 활성화할 수 있습니다.
@@ -2223,8 +2335,10 @@
         error
       );
 
+      updatePendingSessionBanner();
+
       showToast(
-        "현재 운동은 저장됐지만 완료 기록 저장을 확인해 주세요."
+        "기록을 기기에 임시 보관했습니다. 상단의 '다시 시도' 버튼으로 저장해 주세요."
       );
     } finally {
       setFinishBusy(false);
@@ -2516,9 +2630,80 @@
     window.scrollTo(0, 0);
   }
 
+  function syncFatigueButtons(value) {
+    const targetScore = Number(value) || 3;
+
+    scoreRow
+      ?.querySelectorAll(".score-btn")
+      .forEach((button) => {
+        const isSelected =
+          Number(button.textContent) ===
+          targetScore;
+
+        button.classList.toggle(
+          "selected",
+          isSelected
+        );
+
+        button.setAttribute(
+          "aria-pressed",
+          String(isSelected)
+        );
+      });
+  }
+
+  function flushFocusedSetInput() {
+    const active = document.activeElement;
+    if (
+      !active ||
+      !setList ||
+      !setList.contains(active)
+    ) {
+      return;
+    }
+
+    const field = active.dataset?.field;
+    if (
+      field !== "weight" &&
+      field !== "reps"
+    ) {
+      return;
+    }
+
+    const setIndex = Number(
+      active.dataset?.set
+    );
+    if (
+      !Number.isInteger(setIndex) ||
+      setIndex < 0
+    ) {
+      return;
+    }
+
+    syncState();
+    if (!state.started || state.completed) {
+      return;
+    }
+
+    const exerciseIndex =
+      Number(state.activeExercise) || 0;
+
+    try {
+      workout.updateSet(
+        exerciseIndex,
+        setIndex,
+        field,
+        active.value
+      );
+    } catch {
+      // 유효하지 않은 임시 입력은 강제 저장하지 않습니다.
+    }
+  }
+
   function handleUserStateReady() {
     syncState();
     setFinishBusy(false);
+    syncFatigueButtons(state.fatigue);
 
     if (
       state.started &&
@@ -2538,10 +2723,22 @@
     if (state.completed) {
       renderSummary();
     }
+
+    const pendingCount =
+      updatePendingSessionBanner();
+
+    if (
+      pendingCount > 0 &&
+      navigator.onLine !== false
+    ) {
+      void window.JYMLog.sessions
+        ?.retryPendingWorkoutSessions?.();
+    }
   }
 
   function refreshAfterSync() {
     syncState();
+    syncFatigueButtons(state.fatigue);
     renderWorkout();
 
     if (
@@ -2562,6 +2759,8 @@
     if (state.completed) {
       renderSummary();
     }
+
+    updatePendingSessionBanner();
   }
 
   function requestWorkoutFinish() {
@@ -2594,6 +2793,23 @@
   function openFatigueModal() {
     const reason = document.getElementById("workoutStopReason");
     if (reason) reason.value = state.stopReason || "";
+    syncFatigueButtons(state.fatigue);
+
+    if (fatigueCompletionSummary) {
+      const completed =
+        workout.getCompletedSetCount(state);
+      const total =
+        typeof workout.getTotalPlannedSetCount ===
+        "function"
+          ? workout.getTotalPlannedSetCount()
+          : completed;
+
+      fatigueCompletionSummary.textContent =
+        total > 0 && completed < total
+          ? `완료 ${completed} / 전체 ${total}세트 · 미완료 세트는 건너뛴 것으로 기록됩니다.`
+          : `완료 ${completed} / 전체 ${total}세트`;
+    }
+
     if (!fatigueModal) {
       return false;
     }
@@ -2770,7 +2986,7 @@
     let cancelTarget = null;
     const closeCancel = () => {
       cancelTarget = null;
-      layerManager.close("cancel-workout");
+      layerManager?.close("cancel-workout");
     };
     layerManager?.register({
       id: "cancel-workout",
@@ -2793,7 +3009,7 @@
     });
     document.getElementById("confirmCancelWorkoutBtn")?.addEventListener("click", () => {
       const target = cancelTarget;
-      if (!target || !layerManager.isOpen("cancel-workout")) return;
+      if (!target || !layerManager?.isOpen("cancel-workout")) return;
       closeCancel();
       syncState();
       if (finishInProgress || !state.started || state.completed ||
@@ -2801,10 +3017,29 @@
           target.start !== state.startedAt || target.routine !== state.routineId) {
         return showToast("운동 상태가 변경되어 취소하지 않았습니다.");
       }
-      workout.resetWorkout();
+      const preserveRoutineId =
+        window.JYMLog.routines?.activeRoutine?.id ||
+        exercises[0]?.routineId ||
+        "main";
+      workout.resetWorkout({ routineId: preserveRoutineId });
       const saved = workout.saveState();
       syncState();
+      renderRestTimer(0);
       setRestTimerVisible(false);
+      if (elapsed) {
+        elapsed.textContent = "00:00";
+      }
+      const reasonSelect =
+        document.getElementById("workoutStopReason");
+      if (reasonSelect) {
+        reasonSelect.value = "";
+      }
+      syncFatigueButtons(3);
+      if (setList) {
+        setList.classList.remove("show-set-details");
+      }
+      optionsToggle?.setAttribute("aria-expanded", "false");
+      document.getElementById("setOptionsHelp")?.classList.add("hidden");
       window.JYMLog.routineUI?.refresh();
       navigate("home", {historyMode: "replace", force: true});
       showToast(saved ? "이번 운동을 취소했습니다." : "취소 상태를 저장하지 못했습니다. 기기 저장 공간을 확인해 주세요.");
@@ -2974,10 +3209,37 @@
       }
     );
 
+    retrySaveSessionBtn?.addEventListener(
+      "click",
+      () => {
+        void handleRetryPendingSessions();
+      }
+    );
+
+    window.addEventListener(
+      "jym-log:workout-session-saved",
+      () => {
+        updatePendingSessionBanner();
+      }
+    );
+
+    window.addEventListener(
+      "jym-log:workout-session-save-failed",
+      () => {
+        updatePendingSessionBanner();
+      }
+    );
+
+    window.addEventListener(
+      "pagehide",
+      flushFocusedSetInput
+    );
+
     document.addEventListener(
       "visibilitychange",
       () => {
         if (document.hidden) {
+          flushFocusedSetInput();
           return;
         }
 
