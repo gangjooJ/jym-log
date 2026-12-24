@@ -43,6 +43,7 @@ def check(browser, root):
     expect(el("#appDialogModal")).to_be_hidden()
     expect(el("#routineNameInput")).to_have_value("하체 테스트")
     el("#routineList .routine-edit-btn").first.tap()
+    expect(el("#exerciseNameInput")).to_be_focused()
     el("#exerciseWeightInput").fill("35")
     el("#saveExerciseEditorBtn").tap()
     page.wait_for_function("JYMLog.routines.editingRoutine.exercises[0].weight === 35")

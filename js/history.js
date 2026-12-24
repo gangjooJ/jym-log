@@ -5,13 +5,18 @@ import {
   getDocs,
   limit,
   orderBy,
-  query
+  query,
+  startAfter
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
 
 import {
   auth,
   db
 } from "./firebase-client.js";
+
+import {
+  collectPaginatedSessions
+} from "./analytics-engine.js";
 
 window.JYMLog =
   window.JYMLog || {};
@@ -210,6 +215,10 @@ function normalizeWorkoutSession(
     id:
       documentSnapshot.id,
 
+    routineId:
+      data.routineId ||
+      null,
+
     routineName:
       data.routineName ||
       "운동 세션",
@@ -319,6 +328,66 @@ async function loadRecentWorkoutSessions(maxResults = 20) {
   return (await recentDocuments(maxResults)).map(normalizeWorkoutSession);
 }
 
+/**
+ * 전체 기간 분석용 완료 세션 페이지네이션 조회
+ * - 기본 200건씩 startAfter 커서로 순차 조회해 중복 제거·완료 시각 내림차순 정렬 보장
+ * - 기존 loadRecentWorkoutSessions(maxResults)의 하위 호환을 그대로 유지
+ */
+async function loadAllWorkoutSessions(options = {}) {
+  const user = auth.currentUser;
+
+  if (!user?.uid) {
+    throw new Error(
+      "로그인 사용자를 확인할 수 없습니다."
+    );
+  }
+
+  const sessionCollection = collection(
+    db,
+    "users",
+    user.uid,
+    "workoutSessions"
+  );
+
+  return collectPaginatedSessions(
+    async (cursor, pageSize) => {
+      if (auth.currentUser?.uid !== user.uid) {
+        throw new Error("로그인 계정이 변경되었습니다.");
+      }
+
+      const constraints = [
+        orderBy("completedAt", "desc"),
+        ...(cursor ? [startAfter(cursor)] : []),
+        limit(pageSize)
+      ];
+
+      const sessionQuery = query(
+        sessionCollection,
+        ...constraints
+      );
+
+      const snapshot = await getDocs(sessionQuery);
+
+      if (auth.currentUser?.uid !== user.uid) {
+        throw new Error("로그인 계정이 변경되었습니다.");
+      }
+
+      const docs = Array.isArray(snapshot?.docs) ? snapshot.docs : [];
+      return {
+        items: docs.map(normalizeWorkoutSession),
+        nextCursor: docs.length > 0 ? docs.at(-1) : null,
+        hasMore: docs.length >= pageSize
+      };
+    },
+    {
+      pageSize: options.pageSize || 200,
+      maxPages: options.maxPages || 50,
+      maxSessions: options.maxSessions ?? null,
+      onPage: options.onPage
+    }
+  );
+}
+
 function recommendationSession(doc) {
   const data = doc.data();
   return { ...normalizeWorkoutSession(doc), userId: data.userId, routineId: data.routineId,
@@ -415,6 +484,7 @@ window.JYMLog.history =
     compareProgression, replayReport,
     loadRecommendationHistory,
     loadRecentWorkoutSessions,
+    loadAllWorkoutSessions,
     loadWorkoutSessionById,
     getWorkoutSessionIntegrity,
     filterValidWorkoutSessions,
@@ -423,6 +493,7 @@ window.JYMLog.history =
 
 export {
   loadRecentWorkoutSessions,
+  loadAllWorkoutSessions,
   loadWorkoutSessionById,
   getWorkoutSessionIntegrity,
   filterValidWorkoutSessions,

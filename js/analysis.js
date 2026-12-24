@@ -1,5 +1,6 @@
 import { calculateEstimatedOneRm } from "./performance.js";
 import {
+  loadAllWorkoutSessions,
   loadRecentWorkoutSessions
 } from "./history.js";
 
@@ -580,9 +581,11 @@ async function loadWorkoutAnalysis(
   selectedExerciseName = ""
 ) {
   const sessions =
-    await loadRecentWorkoutSessions(
-      maxResults
-    );
+    maxResults === "all" || maxResults === Infinity
+      ? await loadAllWorkoutSessions()
+      : await loadRecentWorkoutSessions(
+          maxResults
+        );
 
   return calculateWorkoutAnalysis(
     sessions,
@@ -590,9 +593,16 @@ async function loadWorkoutAnalysis(
   );
 }
 
+async function loadAllWorkoutSessionsForAnalysis(
+  options = {}
+) {
+  return loadAllWorkoutSessions(options);
+}
+
 window.JYMLog.analysis =
   Object.freeze({
     loadWorkoutAnalysis,
+    loadAllWorkoutSessionsForAnalysis,
     calculateWorkoutAnalysis,
     calculateExerciseAnalysis
   });
@@ -601,5 +611,6 @@ export {
   calculateEstimatedOneRm,
   calculateExerciseAnalysis,
   calculateWorkoutAnalysis,
-  loadWorkoutAnalysis
+  loadWorkoutAnalysis,
+  loadAllWorkoutSessionsForAnalysis
 };
