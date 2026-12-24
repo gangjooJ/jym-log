@@ -38,6 +38,7 @@ export function doc(parent, ...parts) {
 export const collection=doc;
 export const orderBy=(field,dir)=>({field,dir});
 export const limit=count=>({count});
+export const startAfter=cursor=>({cursor});
 export const query=(ref,...clauses)=>Object.assign({},ref,...clauses);
 const read=()=>JSON.parse(localStorage.getItem(key)||"{}");
 function snapshot(ref,store){
@@ -50,7 +51,12 @@ export async function getDocs(ref){
   const docs=Object.keys(store).filter(p=>p.startsWith(prefix)&&!p.slice(prefix.length).includes("/"))
     .map(path=>snapshot({path,id:path.split("/").at(-1)},store));
   if(ref.field) docs.sort((a,b)=>(store[a.ref.path][ref.field]-store[b.ref.path][ref.field])*(ref.dir==="desc"?-1:1));
-  return {docs:docs.slice(0,ref.count)};
+  let sliced=docs;
+  if(ref.cursor){
+    const cursorIdx=docs.findIndex(d=>d.id===ref.cursor.id || (ref.cursor.ref?.path && d.ref?.path===ref.cursor.ref.path));
+    sliced=cursorIdx>=0?docs.slice(cursorIdx+1):[];
+  }
+  return {docs:sliced.slice(0,ref.count)};
 }
 function merge(before,patch){
   const next={...before};

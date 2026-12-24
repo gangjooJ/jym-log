@@ -52,7 +52,7 @@ def serve(route):
         return route.fulfill(content_type="text/javascript", headers={"Access-Control-Allow-Origin": ORIGIN},
                              body="""
         export const collection = () => ({}), doc = collection,
-                     query = collection, orderBy = collection, limit = collection;
+                     query = collection, orderBy = collection, limit = collection, startAfter = collection;
         export async function getDoc() {
           return {exists: () => true, id:"test-session", data: () => window.testSession};
         }

@@ -43,6 +43,7 @@ const APP_SHELL = [
   "./js/sessions.js",
   "./js/history.js",
   "./js/analysis.js?v=v040",
+  "./js/analytics-engine.js",
   "./js/auth.js?v=v040",
   "./js/home-insights.js?v=v040",
   "./js/backup.js?v=v040",
