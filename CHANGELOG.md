@@ -16,6 +16,11 @@ JYM Log의 버전별 주요 변경 사항을 기록합니다.
 - **루틴 화면 위계 정돈 및 전 화면 최종 마감**:
   - 루틴 탭에서 핵심 운동 목록(`#routineList` + `+ 운동 추가`)을 상단으로 올려 모바일 첫 화면에 즉시 노출하고, `루틴 이름 · 설명 편집`(`#routineInfoDetails`)과 `주간 운동 일정`(`#routineScheduleDetails`)을 요약 메타가 표시되는 접힘(`<details>`) 카드로 정리했습니다.
   - `#elapsed`의 인라인 흰 배경과 `#fatigueCompletionSummary`의 미정의 변수(`var(--ink)`)를 시맨틱 변수로 교체하고 다크모드 위험/경고/배지 색상을 보정했습니다.
+- **전역 입력란 둥근 디자인 1원화 (`css/modal-system.css`)**:
+  - 모든 텍스트·검색·숫자 입력란과 `<textarea>`에 `appearance: none`, `border-radius: 14px`, 1px 시맨틱 테두리(`var(--border)`), 시맨틱 배경, 부드러운 포커스 링(`box-shadow`), 최소 16px 폰트 및 다크·라이트 대응 검색창 X 버튼 스타일을 일괄 적용했습니다.
+- **공용 플로팅 드래그 앤 드롭 & FLIP 화살표 이동 애니메이션 (`js/reorder-motion.js`, `css/reorder-motion.css`)**:
+  - `#routineList`, `#setList`, `#sessionPlanModal`(`#sessionPlanList`), `#exerciseStageList`에 `⋮⋮` 플로팅 드래그 앤 드롭(클론 카드 `position: fixed` + `scale(1.02)` 실시간 추적, 반투명 빈 자리 플레이스홀더, 주변 카드 FLIP 비켜주기, 가장자리 자동 스크롤)과 화살표(↑/↓, ▲/▼) 이동 FLIP 슬라이드 애니메이션(220ms `cubic-bezier(0.22, 1, 0.36, 1)` + 하이라이트)을 공통 적용하고 `prefers-reduced-motion: reduce`를 존중합니다.
+  - `workout.reorderSessionEntry`를 추가해 `#sessionPlanModal`의 드래그 순서 저장을 지원합니다.
 - 서비스 워커 캐시를 `jym-log-v0.5.3`으로 갱신했습니다. (`firestore.rules` 및 최상위 `schemaVersion: 1` 유지)
 
 ## [v0.5.2] - 2026-12-22

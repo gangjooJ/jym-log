@@ -31,7 +31,7 @@ def check(browser, url):
     page.set_default_timeout(10000)
     page.goto(url+"mobile-test.html")
     expect(page.locator("#target")).to_contain_text("82.5kg")
-    page.add_script_tag(url=url+"js/config.js?v=v040")
+    page.add_script_tag(url=url+"js/config.js?v=v053")
     page.add_script_tag(url=url+"js/storage.js")
     page.evaluate("""async () => {
       const s=JYMLog.storage;
@@ -63,9 +63,9 @@ def check(browser, url):
     context.set_offline(True)
     page.reload()
     expect(page.locator("#target")).to_contain_text("82.5kg")
-    page.add_script_tag(url=url+"js/config.js?v=v040")
+    page.add_script_tag(url=url+"js/config.js?v=v053")
     page.add_script_tag(url=url+"js/storage.js")
-    page.add_script_tag(url=url+"js/workout.js?v=v040")
+    page.add_script_tag(url=url+"js/workout.js?v=v053")
     assert page.evaluate("""() => {
       const s=JYMLog.storage;
       if(s.activateUser('b',null) || s.loadPendingSync('b')) return false;

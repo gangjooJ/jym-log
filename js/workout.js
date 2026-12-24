@@ -1258,6 +1258,29 @@ window.JYMLog.workout = (() => {
     return true;
   }
 
+  function reorderSessionEntry(entryId, targetIndex) {
+    assertEditableWorkout();
+    const entries = state.sessionPlan.entries;
+    const sourceIndex = entries.findIndex((entry) => entry.entryId === entryId);
+    if (sourceIndex < 0) {
+      return false;
+    }
+    const numericTarget = Math.floor(Number(targetIndex));
+    if (!Number.isFinite(numericTarget)) {
+      return false;
+    }
+    const clampedTarget = Math.max(0, Math.min(entries.length - 1, numericTarget));
+    if (clampedTarget === sourceIndex) {
+      return false;
+    }
+    const [moved] = entries.splice(sourceIndex, 1);
+    entries.splice(clampedTarget, 0, moved);
+    state.sessionPlan.modified = true;
+    syncLegacyStateFromSessionPlan();
+    saveState();
+    return true;
+  }
+
   function toggleSkipSessionEntry(entryId, options = {}) {
     assertEditableWorkout();
     const entries = state.sessionPlan.entries;
@@ -2611,6 +2634,7 @@ window.JYMLog.workout = (() => {
     getActiveEntry,
     getActiveWorkoutExercises,
     moveSessionEntry,
+    reorderSessionEntry,
     toggleSkipSessionEntry,
     addSessionEntry,
     removeSessionEntry,

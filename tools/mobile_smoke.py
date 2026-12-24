@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "http://127.0.0.1:8777"
-MODULES = ("config", "layer-manager", "app-dialog", "storage", "exercise-catalog", "exercise-guides", "exercise-guide-ui", "exercise-catalog-ui",
+MODULES = ("config", "layer-manager", "reorder-motion", "app-dialog", "storage", "exercise-catalog", "exercise-guides", "exercise-guide-ui", "exercise-catalog-ui",
            "numeric-scrubber", "custom-select", "progression-policy", "workout", "progression-engine", "routine-ui", "workout-ui", "history-ui")
 VIEWS = {"chromium": [(360, 800), (412, 915)], "webkit": [(375, 812), (390, 844)]}
 

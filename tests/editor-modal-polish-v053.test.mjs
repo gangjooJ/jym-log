@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -159,4 +160,104 @@ test("v0.5.3 routine screen puts #routineList before collapsible info & schedule
   assert.match(routineHtml, /<details[^>]*id="routineScheduleDetails"/);
   assert.doesNotMatch(routineHtml, /<details[^>]*id="routineInfoDetails"[^>]*\bopen\b/);
   assert.doesNotMatch(routineHtml, /<details[^>]*id="routineScheduleDetails"[^>]*\bopen\b/);
+});
+
+test("v0.5.3 global rounded inputs & shared reorder-motion assets are registered", () => {
+  const html = read("index.html");
+  const sw = read("sw.js");
+  const modalCss = read("css/modal-system.css");
+  const reorderCss = read("css/reorder-motion.css");
+  const routineUi = read("js/routine-ui.js");
+  const workoutUi = read("js/workout-ui.js");
+
+  assert.match(html, /\.\/css\/reorder-motion\.css\?v=v053/);
+  assert.match(html, /\.\/js\/reorder-motion\.js\?v=v053/);
+  assert.match(sw, /\.\/css\/reorder-motion\.css\?v=v053/);
+  assert.match(sw, /\.\/js\/reorder-motion\.js\?v=v053/);
+  assert.match(sw, /\.\/js\/workout\.js\?v=v053/);
+  assert.match(sw, /\.\/js\/workout-ui\.js\?v=v053/);
+
+  // Global rounded input styling
+  assert.match(modalCss, /--border:\s*var\(--line\)/);
+  assert.match(modalCss, /appearance:\s*none;/);
+  assert.match(modalCss, /border-radius:\s*14px;/);
+  assert.match(modalCss, /::-webkit-search-cancel-button/);
+
+  // Shared reorder-motion styling & reduced motion
+  assert.match(reorderCss, /touch-action:\s*none;/);
+  assert.match(reorderCss, /position:\s*fixed\s*!important;/);
+  assert.match(reorderCss, /@media \(prefers-reduced-motion: reduce\)/);
+
+  // Wired into #routineList, #exerciseStageList, #setList, #sessionPlanList
+  assert.match(routineUi, /reorderMotion\?\.attachDrag\(routineListElement/);
+  assert.match(routineUi, /reorderMotion\?\.attachDrag\(exerciseStageList/);
+  assert.match(workoutUi, /reorderMotion\?\.attachDrag\(setList/);
+  assert.match(workoutUi, /reorderMotion\?\.attachDrag\(sessionPlanList/);
+  assert.match(workoutUi, /session-plan-drag-handle/);
+});
+
+test("workout.reorderSessionEntry reorders entries, clamps bounds, and sets modified flag", () => {
+  const store = new Map();
+  const storage = {
+    activeUserId: "test-user",
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+    load: (fallback) => fallback,
+    save: () => true,
+    clear: () => {},
+    readRestTimer: () => null,
+    saveRestTimer: () => {},
+    clearRestTimer: () => {}
+  };
+  const ctx = {
+    console, Date, Math, JSON, Number, String, Boolean, Array, Object, Set, Map, RegExp, Intl,
+    setTimeout: (fn) => setTimeout(fn, 0),
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval: () => {},
+    localStorage: storage,
+    window: null,
+    JYMLog: {
+      config: { version: "v0.5.3", locale: "ko-KR", timezone: "Asia/Seoul" },
+      storage
+    },
+    document: {
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    }
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(read("js/progression-policy.js"), ctx);
+  vm.runInContext(read("js/workout.js"), ctx);
+  const workout = ctx.window.JYMLog.workout;
+
+  workout.beginWorkout();
+  const initial = workout.getSessionEntries().map((e) => e.entryId);
+  assert.ok(initial.length >= 3, "expected at least 3 default exercises");
+
+  // Same index is a no-op
+  assert.equal(workout.reorderSessionEntry(initial[0], 0), false);
+  // Unknown id is a no-op
+  assert.equal(workout.reorderSessionEntry("missing-id", 1), false);
+
+  // Move index 0 to index 2
+  assert.equal(workout.reorderSessionEntry(initial[0], 2), true);
+  const after1 = workout.getSessionEntries().map((e) => e.entryId);
+  assert.equal(after1[2], initial[0]);
+  assert.equal(after1[0], initial[1]);
+  assert.equal(workout.getSessionPlan().modified, true);
+
+  // Clamp high target index to last item
+  assert.equal(workout.reorderSessionEntry(after1[0], 999), true);
+  const after2 = workout.getSessionEntries().map((e) => e.entryId);
+  assert.equal(after2[after2.length - 1], after1[0]);
+
+  // Clamp negative target index to 0
+  assert.equal(workout.reorderSessionEntry(after2[after2.length - 1], -5), true);
+  const after3 = workout.getSessionEntries().map((e) => e.entryId);
+  assert.equal(after3[0], after1[0]);
 });

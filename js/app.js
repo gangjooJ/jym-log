@@ -1868,6 +1868,7 @@ function initializeTabSwipeNavigation() {
     ".numeric-scrubber",
     ".routine-drag-handle",
     "[data-drag-exercise-index]",
+    "[data-reorder-handle]",
     ".set-drag-handle",
     ".switch"
   ].join(",");
@@ -1889,7 +1890,9 @@ function initializeTabSwipeNavigation() {
         event.touches.length !== 1 ||
         !TOP_LEVEL_TAB_SET.has(currentScreen) ||
         hasOpenModal() ||
-        document.documentElement.classList.contains("is-set-reordering")
+        document.documentElement.classList.contains("is-set-reordering") ||
+        document.documentElement.classList.contains("is-reordering-active") ||
+        window.JYMLog.reorderMotion?.isDragging?.()
       ) {
         tabSwipeState = null;
         return;
@@ -1936,7 +1939,9 @@ function initializeTabSwipeNavigation() {
         event.touches.length !== 1 ||
         currentScreen !== tabSwipeState.startScreen ||
         hasOpenModal() ||
-        document.documentElement.classList.contains("is-set-reordering")
+        document.documentElement.classList.contains("is-set-reordering") ||
+        document.documentElement.classList.contains("is-reordering-active") ||
+        window.JYMLog.reorderMotion?.isDragging?.()
       ) {
         tabSwipeState = null;
         return;
@@ -1974,7 +1979,9 @@ function initializeTabSwipeNavigation() {
         currentScreen !== state.startScreen ||
         !TOP_LEVEL_TAB_SET.has(currentScreen) ||
         hasOpenModal() ||
-        document.documentElement.classList.contains("is-set-reordering")
+        document.documentElement.classList.contains("is-set-reordering") ||
+        document.documentElement.classList.contains("is-reordering-active") ||
+        window.JYMLog.reorderMotion?.isDragging?.()
       ) {
         return;
       }
