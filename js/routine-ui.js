@@ -216,6 +216,46 @@ const deleteExerciseEditorBtn =
     "deleteExerciseEditorBtn"
   );
 
+const exerciseEditorTabs =
+  document.getElementById(
+    "exerciseEditorTabs"
+  );
+
+const exerciseEditorTabBasic =
+  document.getElementById(
+    "exerciseEditorTabBasic"
+  );
+
+const exerciseEditorTabAdvanced =
+  document.getElementById(
+    "exerciseEditorTabAdvanced"
+  );
+
+const exerciseEditorPanelBasic =
+  document.getElementById(
+    "exerciseEditorPanelBasic"
+  );
+
+const exerciseEditorPanelAdvanced =
+  document.getElementById(
+    "exerciseEditorPanelAdvanced"
+  );
+
+const exerciseEditorBody =
+  document.getElementById(
+    "exerciseEditorBody"
+  );
+
+const exerciseCatalogDetails =
+  document.getElementById(
+    "exerciseCatalogDetails"
+  );
+
+const routineInfoSummaryMeta =
+  document.getElementById(
+    "routineInfoSummaryMeta"
+  );
+
 const addExerciseBtn =
   document.getElementById(
     "addExerciseBtn"
@@ -243,12 +283,12 @@ const layerManager =
 
 let editingExerciseIndex = null;
 let exerciseEditorMode = "edit";
+let activeExerciseEditorTab = "basic";
 let exerciseStageDrafts = [];
 let setPlanMode = "uniform";
 let setPlanDrafts = [];
 
 let routineOrderSaving = false;
-let routineDragState = null;
 
 let routineLibraryBusy =
   false;
@@ -345,6 +385,41 @@ function loadIncrement(exercise) {
   exerciseIncrementInput.value = (kind === "list" ? 2.5 : exercise?.increment ?? 2.5) /
     (incrementKind.value === "plates" ? 2 : 1);
   updateIncrementPreview();
+}
+
+function setExerciseEditorTab(tabName) {
+  const nextTab = tabName === "advanced" ? "advanced" : "basic";
+  activeExerciseEditorTab = nextTab;
+  const isBasic = nextTab === "basic";
+
+  window.JYMLog.customSelect?.close?.();
+
+  if (exerciseEditorTabBasic) {
+    exerciseEditorTabBasic.classList.toggle("is-active", isBasic);
+    exerciseEditorTabBasic.setAttribute("aria-selected", String(isBasic));
+    exerciseEditorTabBasic.tabIndex = isBasic ? 0 : -1;
+  }
+
+  if (exerciseEditorTabAdvanced) {
+    exerciseEditorTabAdvanced.classList.toggle("is-active", !isBasic);
+    exerciseEditorTabAdvanced.setAttribute("aria-selected", String(!isBasic));
+    exerciseEditorTabAdvanced.tabIndex = !isBasic ? 0 : -1;
+  }
+
+  if (exerciseEditorPanelBasic) {
+    exerciseEditorPanelBasic.hidden = !isBasic;
+  }
+
+  if (exerciseEditorPanelAdvanced) {
+    exerciseEditorPanelAdvanced.hidden = isBasic;
+  }
+
+  if (exerciseEditorBody) {
+    exerciseEditorBody.scrollTop = 0;
+  }
+
+  syncNumericScrubbers();
+  window.JYMLog.customSelect?.syncAll?.(exerciseEditorForm);
 }
 
 function syncNumericScrubbers() {
@@ -972,6 +1047,13 @@ function renderRoutineMetadata(
     routineDescriptionInput.value =
       routine.description;
   }
+
+  if (routineInfoSummaryMeta) {
+    const desc = String(routine.description || "").trim();
+    routineInfoSummaryMeta.textContent = desc
+      ? (desc.length > 18 ? `${desc.slice(0, 18)}…` : desc)
+      : "이름·설명 변경";
+  }
 }
 
 async function saveRoutineInfo(
@@ -1082,15 +1164,22 @@ function renderRoutine() {
               exercise.increment
             ) || 0;
 
+          const reorderKey =
+            exercise.routineExerciseId ||
+            exercise.id ||
+            String(index);
+
           return `
             <div
               class="card routine-card"
               data-routine-index="${index}"
+              data-reorder-key="${escapeHtml(reorderKey)}"
             >
               <button
-                class="routine-drag-handle"
+                class="routine-drag-handle reorder-drag-handle"
                 type="button"
                 tabindex="-1"
+                data-reorder-handle="true"
                 data-drag-exercise-index="${index}"
                 aria-label="${escapeHtml(
                   exercise.name
@@ -1101,7 +1190,7 @@ function renderRoutine() {
                   class="routine-grip"
                   aria-hidden="true"
                 >
-                  ⠿
+                  ⋮⋮
                 </span>
 
                 <span
@@ -1242,6 +1331,11 @@ async function moveExerciseByButton(
     return;
   }
 
+  const motion = window.JYMLog.reorderMotion;
+  const movedExercise = exercises[exerciseIndex];
+  const movedKey = movedExercise?.routineExerciseId || movedExercise?.id || String(exerciseIndex);
+  const flipSnapshot = motion?.capture(routineListElement, { itemSelector: ".routine-card" }) || null;
+
   setRoutineOrderBusy(true);
 
   try {
@@ -1279,324 +1373,54 @@ async function moveExerciseByButton(
      * 비활성 상태까지 다시 계산합니다.
      */
     renderRoutine();
-  }
-}
-
-function cleanupRoutineDrag(
-  restoreOriginalOrder = false
-) {
-  if (!routineDragState) {
-    return;
-  }
-
-  const draggedCard =
-    routineDragState.card;
-
-  draggedCard.classList.remove(
-    "is-dragging"
-  );
-
-  routineListElement?.classList.remove(
-    "routine-list-dragging"
-  );
-
-  document.body.classList.remove(
-    "routine-drag-active"
-  );
-
-  window.removeEventListener(
-    "pointermove",
-    handleRoutineDragMove
-  );
-
-  window.removeEventListener(
-    "pointerup",
-    finishRoutineDrag
-  );
-
-  window.removeEventListener(
-    "pointercancel",
-    cancelRoutineDrag
-  );
-
-  routineDragState = null;
-
-  if (restoreOriginalOrder) {
-    renderRoutine();
-  }
-}
-
-function startRoutineDrag(
-  event,
-  dragHandle
-) {
-  if (
-    routineOrderSaving ||
-    routineDragState
-  ) {
-    return;
-  }
-
-  /*
-   * 마우스 오른쪽 버튼 등으로는
-   * 드래그를 시작하지 않습니다.
-   */
-  if (
-    event.pointerType === "mouse" &&
-    event.button !== 0
-  ) {
-    return;
-  }
-
-  if (
-    window.JYMLog.routines?.editorLocked
-  ) {
-    toast(
-      "운동 진행 중에는 순서를 변경할 수 없습니다."
-    );
-
-    return;
-  }
-
-  const draggedCard =
-    dragHandle.closest(
-      "[data-routine-index]"
-    );
-
-  if (!draggedCard) {
-    return;
-  }
-
-  event.preventDefault();
-
-  routineDragState = {
-    pointerId:
-      event.pointerId,
-
-    card:
-      draggedCard,
-
-    fromIndex:
-      Number(
-        draggedCard.dataset
-          .routineIndex
-      )
-  };
-
-  draggedCard.classList.add(
-    "is-dragging"
-  );
-
-  routineListElement.classList.add(
-    "routine-list-dragging"
-  );
-
-  document.body.classList.add(
-    "routine-drag-active"
-  );
-
-  window.addEventListener(
-    "pointermove",
-    handleRoutineDragMove,
-    {
-      passive: false
+    if (flipSnapshot) {
+      motion?.playFlip(routineListElement, flipSnapshot, {
+        itemSelector: ".routine-card",
+        movedKey
+      });
     }
-  );
-
-  window.addEventListener(
-    "pointerup",
-    finishRoutineDrag
-  );
-
-  window.addEventListener(
-    "pointercancel",
-    cancelRoutineDrag
-  );
+  }
 }
 
-function handleRoutineDragMove(
-  event
-) {
-  if (
-    !routineDragState ||
-    event.pointerId !==
-      routineDragState.pointerId
-  ) {
-    return;
-  }
-
-  event.preventDefault();
-
-  /*
-   * 화면 가장자리에 가까워지면
-   * 긴 루틴에서도 자동 스크롤합니다.
-   */
-  const scrollEdge = 90;
-  const scrollSpeed = 13;
-
-  if (event.clientY < scrollEdge) {
-    window.scrollBy(
-      0,
-      -scrollSpeed
-    );
-  } else if (
-    event.clientY >
-    window.innerHeight -
-      scrollEdge
-  ) {
-    window.scrollBy(
-      0,
-      scrollSpeed
-    );
-  }
-
-  const elementBelow =
-    document.elementFromPoint(
-      event.clientX,
-      event.clientY
-    );
-
-  const targetCard =
-    elementBelow?.closest(
-      "[data-routine-index]"
-    );
-
-  const draggedCard =
-    routineDragState.card;
-
-  if (
-    !targetCard ||
-    targetCard === draggedCard ||
-    !routineListElement.contains(
-      targetCard
-    )
-  ) {
-    return;
-  }
-
-  const targetRectangle =
-    targetCard.getBoundingClientRect();
-
-  const insertAfter =
-    event.clientY >
-    targetRectangle.top +
-      targetRectangle.height / 2;
-
-  const referenceElement =
-    insertAfter
-      ? targetCard.nextElementSibling
-      : targetCard;
-
-  if (
-    referenceElement ===
-    draggedCard
-  ) {
-    return;
-  }
-
-  routineListElement.insertBefore(
-    draggedCard,
-    referenceElement
-  );
-}
-
-async function finishRoutineDrag(
-  event
-) {
-  if (
-    !routineDragState ||
-    event.pointerId !==
-      routineDragState.pointerId
-  ) {
-    return;
-  }
-
-  const {
-    card,
-    fromIndex
-  } = routineDragState;
-
-  const orderedCards = [
-    ...routineListElement
-      .querySelectorAll(
-        "[data-routine-index]"
-      )
-  ];
-
-  const targetIndex =
-    orderedCards.indexOf(card);
-
-  cleanupRoutineDrag(false);
-
-  if (
-    targetIndex < 0 ||
-    targetIndex === fromIndex
-  ) {
+async function commitRoutineDragReorder({ fromIndex, toIndex, key, dropRect }) {
+  if (routineOrderSaving || fromIndex === toIndex) {
     renderRoutine();
     return;
   }
 
-  const routineApi =
-    window.JYMLog.routines;
-
+  const routineApi = window.JYMLog.routines;
   if (!routineApi) {
     renderRoutine();
-
-    toast(
-      "루틴 기능을 불러오지 못했습니다."
-    );
-
+    toast("루틴 기능을 불러오지 못했습니다.");
     return;
   }
+
+  const motion = window.JYMLog.reorderMotion;
+  const flipSnapshot = motion?.capture(routineListElement, { itemSelector: ".routine-card" }) || null;
+  const overrideRects = dropRect && key ? new Map([[String(key), dropRect]]) : null;
 
   setRoutineOrderBusy(true);
 
   try {
-    await routineApi
-      .reorderActiveRoutineExercises(
-        fromIndex,
-        targetIndex
-      );
-
-    toast(
-      "운동 순서가 저장되었습니다."
-    );
+    await routineApi.reorderActiveRoutineExercises(fromIndex, toIndex);
+    toast("운동 순서가 저장되었습니다.");
   } catch (error) {
-    console.error(
-      "[JYM Log] 드래그 순서 저장 실패",
-      error
-    );
-
-    toast(
-      error.message ||
-      "운동 순서를 저장하지 못했습니다."
-    );
+    console.error("[JYM Log] 드래그 순서 저장 실패", error);
+    toast(error.message || "운동 순서를 저장하지 못했습니다.");
   } finally {
     routineOrderSaving = false;
-
     if (routineListElement) {
-      routineListElement.setAttribute(
-        "aria-busy",
-        "false"
-      );
+      routineListElement.setAttribute("aria-busy", "false");
     }
-
     renderRoutine();
+    if (flipSnapshot) {
+      motion?.playFlip(routineListElement, flipSnapshot, {
+        itemSelector: ".routine-card",
+        movedKey: key,
+        overrideRects
+      });
+    }
   }
-}
-
-function cancelRoutineDrag(
-  event
-) {
-  if (
-    !routineDragState ||
-    event.pointerId !==
-      routineDragState.pointerId
-  ) {
-    return;
-  }
-
-  cleanupRoutineDrag(true);
 }
 
 function setExerciseEditorMessage(
@@ -1692,6 +1516,15 @@ function createDefaultStageTargets() {
   );
 }
 
+let stageUidSeq = 1;
+
+function ensureStageUid(stage) {
+  if (!stage._uid) {
+    stage._uid = `stuid-${stageUidSeq++}`;
+  }
+  return stage._uid;
+}
+
 function renderExerciseStages() {
   if (!exerciseStageList) {
     return;
@@ -1704,7 +1537,17 @@ function renderExerciseStages() {
           <div
             class="progression-stage-row"
             data-stage-index="${index}"
+            data-reorder-key="${escapeHtml(ensureStageUid(stage))}"
           >
+            <button
+              class="stage-drag-handle reorder-drag-handle"
+              type="button"
+              tabindex="-1"
+              data-reorder-handle="true"
+              aria-label="${index + 1}단계 순서 드래그 이동"
+              title="끌어서 순서 변경"
+            >⋮⋮</button>
+
             <span class="progression-stage-number">
               ${index + 1}
             </span>
@@ -2172,6 +2015,11 @@ function openExerciseEditor(
 
   syncExerciseTypeFields();
   loadSetPlansForEditor(exercise);
+  if (exerciseCatalogDetails) {
+    const suggestionEl = document.getElementById("exerciseTemplateSuggestion");
+    exerciseCatalogDetails.open = Boolean(suggestionEl && !suggestionEl.classList.contains("hidden"));
+  }
+  setExerciseEditorTab("basic");
 
   showExerciseEditorLayer();
 }
@@ -2249,6 +2097,10 @@ function openExerciseCreator() {
 
   syncExerciseTypeFields();
   loadSetPlansForEditor(null);
+  if (exerciseCatalogDetails) {
+    exerciseCatalogDetails.open = true;
+  }
+  setExerciseEditorTab("basic");
 
   showExerciseEditorLayer();
 }
@@ -2335,11 +2187,43 @@ async function saveExerciseEditor(
     progressionStages =
       readExerciseStageDrafts();
   } catch (error) {
+    setExerciseEditorTab("advanced");
     setExerciseEditorMessage(
       error.message,
       true
     );
     return;
+  }
+
+  updateIncrementPreview();
+
+  if (exerciseEditorForm?.elements) {
+    for (const control of exerciseEditorForm.elements) {
+      if (
+        !control ||
+        control.disabled ||
+        control.type === "hidden" ||
+        typeof control.checkValidity !== "function"
+      ) {
+        continue;
+      }
+      if (!control.checkValidity()) {
+        const panel = control.closest("[data-editor-panel]")?.dataset?.editorPanel;
+        if (panel === "basic" || panel === "advanced") {
+          setExerciseEditorTab(panel);
+        }
+        setExerciseEditorMessage(
+          control.validationMessage || "입력값을 확인해 주세요.",
+          true
+        );
+        try {
+          control.focus?.({ preventScroll: true });
+        } catch {
+          // Ignore focus failures on hidden/native wrapped controls.
+        }
+        return;
+      }
+    }
   }
 
   const strategy =
@@ -2436,6 +2320,8 @@ async function saveExerciseEditor(
         }
       : {})
   };
+
+  setExerciseEditorBusy(true);
 
   saveExerciseEditorBtn.disabled =
     true;
@@ -2622,7 +2508,7 @@ async function deleteExerciseFromRoutine() {
       false;
 
     deleteExerciseEditorBtn.textContent =
-      "이 운동 삭제";
+      "삭제";
   }
 }
 
@@ -2666,28 +2552,6 @@ function handleRoutineListClick(
       )
     );
   }
-}
-
-function handleRoutinePointerDown(
-  event
-) {
-  if (!(event.target instanceof Element)) {
-    return;
-  }
-
-  const dragHandle =
-    event.target.closest(
-      "[data-drag-exercise-index]"
-    );
-
-  if (!dragHandle) {
-    return;
-  }
-
-  startRoutineDrag(
-    event,
-    dragHandle
-  );
 }
 
 function escapeProgramHtml(value) {
@@ -3122,10 +2986,21 @@ function initialize(options = {}) {
       handleRoutineListClick
     );
 
-    routineListElement.addEventListener(
-      "pointerdown",
-      handleRoutinePointerDown
-    );
+    window.JYMLog.reorderMotion?.attachDrag(routineListElement, {
+      itemSelector: ".routine-card",
+      handleSelector: ".routine-drag-handle",
+      canDrag: () => {
+        if (routineOrderSaving) return false;
+        if (window.JYMLog.routines?.editorLocked) {
+          toast("운동 진행 중에는 순서를 변경할 수 없습니다.");
+          return false;
+        }
+        return true;
+      },
+      onCommit: (payload) => {
+        void commitRoutineDragReorder(payload);
+      }
+    });
   }
 
   if (routineSelector) {
@@ -3169,6 +3044,22 @@ function initialize(options = {}) {
       "submit",
       saveRoutineInfo
     );
+  }
+
+  if (exerciseEditorTabs) {
+    exerciseEditorTabs.addEventListener("click", (event) => {
+      const tabBtn = event.target.closest("[data-editor-tab]");
+      if (!tabBtn) return;
+      setExerciseEditorTab(tabBtn.dataset.editorTab);
+    });
+
+    exerciseEditorTabs.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const nextTab = activeExerciseEditorTab === "basic" ? "advanced" : "basic";
+      setExerciseEditorTab(nextTab);
+      (nextTab === "basic" ? exerciseEditorTabBasic : exerciseEditorTabAdvanced)?.focus({ preventScroll: true });
+    });
   }
 
   if (exerciseEditorForm) {
@@ -3364,8 +3255,9 @@ function initialize(options = {}) {
       hiddenClass:
         "hidden",
 
-      initialFocus:
-        "#exerciseCatalogSearchInput",
+      initialFocus: () =>
+        (exerciseCatalogDetails?.open && document.getElementById("exerciseCatalogSearchInput")) ||
+        exerciseNameInput,
 
       closeOnBackdrop:
         true,
@@ -3395,6 +3287,14 @@ function initialize(options = {}) {
         );
         const action =
           button.dataset.stageAction;
+        const motion = window.JYMLog.reorderMotion;
+        const flipSnapshot =
+          action === "up" || action === "down"
+            ? motion?.capture(exerciseStageList, { itemSelector: ".progression-stage-row" })
+            : null;
+        const movedKey = exerciseStageDrafts[stageIndex]
+          ? ensureStageUid(exerciseStageDrafts[stageIndex])
+          : null;
 
         if (action === "delete") {
           if (exerciseStageDrafts.length <= 1) {
@@ -3441,8 +3341,42 @@ function initialize(options = {}) {
 
         renderExerciseStages();
         syncStageDerivedFields();
+        if (flipSnapshot) {
+          motion?.playFlip(exerciseStageList, flipSnapshot, {
+            itemSelector: ".progression-stage-row",
+            movedKey
+          });
+        }
       }
     );
+
+    window.JYMLog.reorderMotion?.attachDrag(exerciseStageList, {
+      itemSelector: ".progression-stage-row",
+      handleSelector: ".stage-drag-handle",
+      scrollContainer: () => exerciseEditorBody,
+      onCommit: ({ fromIndex, toIndex, key, dropRect }) => {
+        if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
+        const motion = window.JYMLog.reorderMotion;
+        const flipSnapshot = motion?.capture(exerciseStageList, { itemSelector: ".progression-stage-row" });
+        const overrideRects = dropRect && key ? new Map([[String(key), dropRect]]) : null;
+        const [stage] = exerciseStageDrafts.splice(fromIndex, 1);
+        exerciseStageDrafts.splice(toIndex, 0, stage);
+        exerciseStageDrafts = exerciseStageDrafts.map((item, idx) => ({
+          ...item,
+          id: `stage-${idx + 1}`,
+          label: `${idx + 1}단계`
+        }));
+        renderExerciseStages();
+        syncStageDerivedFields();
+        if (flipSnapshot) {
+          motion?.playFlip(exerciseStageList, flipSnapshot, {
+            itemSelector: ".progression-stage-row",
+            movedKey: key,
+            overrideRects
+          });
+        }
+      }
+    });
   }
 
   if (addExerciseStageBtn) {

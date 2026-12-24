@@ -103,6 +103,53 @@
   right: 8px;
 }
 
+/* Compact variants inside Exercise Editor per-set plan rows */
+.set-plan-row-head .custom-select-wrap {
+  flex: 0 1 118px;
+  width: auto;
+  min-width: 96px;
+}
+
+.set-plan-row-head .custom-select-trigger {
+  min-height: 38px;
+  padding: 0 26px 0 10px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  background: var(--surface);
+}
+
+.set-plan-row-head .custom-select-chevron {
+  right: 8px;
+}
+
+.set-plan-row-grid .custom-select-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
+.set-plan-row-grid .custom-select-trigger {
+  min-height: 38px;
+  padding: 0 22px 0 8px;
+  border-radius: 9px;
+  font-size: 16px;
+  font-weight: 700;
+  background: var(--surface);
+}
+
+.set-plan-row-grid .custom-select-chevron {
+  right: 6px;
+}
+
+/* Editor / sheet full-width selects */
+.exercise-editor-field .custom-select-wrap,
+.exercise-catalog-filters .custom-select-wrap,
+.session-picker-field .custom-select-wrap,
+.stop-field .custom-select-wrap {
+  width: 100%;
+  min-width: 0;
+}
+
 /* Floating Rounded Popover */
 .custom-select-popover[hidden] {
   display: none !important;
@@ -110,7 +157,7 @@
 
 .custom-select-popover {
   position: fixed;
-  z-index: 220;
+  z-index: 1300;
   min-width: 140px;
   max-height: 260px;
   padding: 6px;

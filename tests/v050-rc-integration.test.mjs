@@ -393,9 +393,9 @@ test("v0.4.x 단일 루틴 및 v0.5.0 프로그램/per-set/디로딩 백업 검�
 test("v0.5.0 버전, SW 캐시, firestore.rules 최상위 schemaVersion == 1 및 history programContext 보존 정합성", () => {
   const ctx = { window: {}, self: { addEventListener() {} } };
   vm.runInNewContext(read("js/config.js"), ctx);
-  assert.equal(ctx.window.JYMLog.config.version, "v0.5.2");
+  assert.equal(ctx.window.JYMLog.config.version, "v0.5.3");
   const cacheName = vm.runInNewContext(read("sw.js") + ";CACHE_NAME", ctx);
-  assert.equal(cacheName, "jym-log-v0.5.2");
+  assert.equal(cacheName, "jym-log-v0.5.3");
 
   const rules = read("firestore.rules");
   const schemaChecks = rules.match(/request\.resource\.data\.schemaVersion\s*==\s*\d+/g) || [];

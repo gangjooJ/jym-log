@@ -747,7 +747,7 @@
       const rowEditable = canEditSets && Boolean(set?.setId);
 
       const dragHandleMarkup = rowEditable
-        ? `<div class="set-drag-handle" data-set-drag-handle="true" role="button" tabindex="-1" aria-label="${setIndex + 1}세트 순서 드래그 이동"><span aria-hidden="true">⋮⋮</span></div>`
+        ? `<div class="set-drag-handle reorder-drag-handle" data-set-drag-handle="true" data-reorder-handle="true" role="button" tabindex="-1" aria-label="${setIndex + 1}세트 순서 드래그 이동"><span aria-hidden="true">⋮⋮</span></div>`
         : "";
 
       let planMetaMarkup = "";
@@ -3632,11 +3632,35 @@
           if (!entry || !setId) return;
           try {
             if (action === "up") {
+              const motion = window.JYMLog.reorderMotion;
+              const flipSnapshot = motion?.capture(setList, {
+                itemSelector: ".set-row-wrap",
+                getKey: (el) => el.dataset.setId
+              });
               workout.moveSessionSet(entry.entryId, setId, -1);
               renderWorkout();
+              if (flipSnapshot) {
+                motion?.playFlip(setList, flipSnapshot, {
+                  itemSelector: ".set-row-wrap",
+                  getKey: (el) => el.dataset.setId,
+                  movedKey: setId
+                });
+              }
             } else if (action === "down") {
+              const motion = window.JYMLog.reorderMotion;
+              const flipSnapshot = motion?.capture(setList, {
+                itemSelector: ".set-row-wrap",
+                getKey: (el) => el.dataset.setId
+              });
               workout.moveSessionSet(entry.entryId, setId, 1);
               renderWorkout();
+              if (flipSnapshot) {
+                motion?.playFlip(setList, flipSnapshot, {
+                  itemSelector: ".set-row-wrap",
+                  getKey: (el) => el.dataset.setId,
+                  movedKey: setId
+                });
+              }
             } else if (action === "remove") {
               const result = workout.removeSessionSet(entry.entryId, setId);
               if (result.needsConfirm) {
@@ -4092,11 +4116,14 @@
           const isAdded = entry.origin === "added";
 
           return `
-            <div class="session-plan-item ${entry.entryId === activeId ? "is-active" : ""} ${isSkipped ? "is-skipped" : ""}" data-entry-id="${escapeRecommendationHtml(entry.entryId)}">
+            <div class="session-plan-item ${entry.entryId === activeId ? "is-active" : ""} ${isSkipped ? "is-skipped" : ""}" data-entry-id="${escapeRecommendationHtml(entry.entryId)}" data-reorder-key="${escapeRecommendationHtml(entry.entryId)}">
               <div class="session-plan-item-head">
-                <div>
-                  <p class="session-plan-item-title">${escapeRecommendationHtml(ex.name || "운동")}</p>
-                  <p class="session-plan-item-meta">${escapeRecommendationHtml(getEquipmentLabel(ex.equipment))} · ${ex.weight ?? 0}kg · ${doneCount}/${(entry.sets || []).length}세트</p>
+                <div class="session-plan-item-lead">
+                  <button type="button" class="reorder-drag-handle session-plan-drag-handle" data-reorder-handle="true" tabindex="-1" aria-label="${escapeRecommendationHtml(ex.name || "운동")} 순서 드래그 이동" title="끌어서 순서 변경"><span aria-hidden="true">⋮⋮</span></button>
+                  <div class="session-plan-item-copy">
+                    <p class="session-plan-item-title">${escapeRecommendationHtml(ex.name || "운동")}</p>
+                    <p class="session-plan-item-meta">${escapeRecommendationHtml(getEquipmentLabel(ex.equipment))} · ${ex.weight ?? 0}kg · ${doneCount}/${(entry.sets || []).length}세트</p>
+                  </div>
                 </div>
                 <div class="session-plan-badges">${badges.join("")}</div>
               </div>
@@ -4357,12 +4384,36 @@
 
       try {
         if (action === "up") {
+          const motion = window.JYMLog.reorderMotion;
+          const flipSnapshot = motion?.capture(sessionPlanList, {
+            itemSelector: ".session-plan-item",
+            getKey: (el) => el.dataset.entryId
+          });
           workout.moveSessionEntry(entryId, -1);
           renderSessionPlanList();
+          if (flipSnapshot) {
+            motion?.playFlip(sessionPlanList, flipSnapshot, {
+              itemSelector: ".session-plan-item",
+              getKey: (el) => el.dataset.entryId,
+              movedKey: entryId
+            });
+          }
           renderWorkout();
         } else if (action === "down") {
+          const motion = window.JYMLog.reorderMotion;
+          const flipSnapshot = motion?.capture(sessionPlanList, {
+            itemSelector: ".session-plan-item",
+            getKey: (el) => el.dataset.entryId
+          });
           workout.moveSessionEntry(entryId, 1);
           renderSessionPlanList();
+          if (flipSnapshot) {
+            motion?.playFlip(sessionPlanList, flipSnapshot, {
+              itemSelector: ".session-plan-item",
+              getKey: (el) => el.dataset.entryId,
+              movedKey: entryId
+            });
+          }
           renderWorkout();
         } else if (action === "focus") {
           workout.setActiveEntryById(entryId);
@@ -4547,354 +4598,79 @@
       }
     );
 
-    // v0.4.2: 세트 카드 롱프레스(350ms) 드래그 앤 드롭 순서 변경 (터치 스크롤 충돌 해결)
-    let setDrag = null;
-    const LONG_PRESS_MS = 350;
-    const CANCEL_MOVE_PX = 8;
+    // v0.5.3: 공용 플로팅 드래그 앤 드롭 + FLIP 연동 (#setList, #sessionPlanList)
     const DRAG_INTERACTIVE_SELECTOR =
       "input, select, button, label, .numeric-scrubber, .set-done-btn, [data-set-action], [data-detail]";
 
-    function setGlobalReorderingLock(locked) {
-      document.documentElement?.classList.toggle("is-set-reordering", locked);
-      document.body?.classList.toggle("is-set-reordering", locked);
-    }
-
-    function clearSetDragVisuals() {
-      setGlobalReorderingLock(false);
-      setList?.classList.remove("is-reordering-sets");
-      setList?.querySelectorAll(".set-drag-placeholder").forEach((el) => el.remove());
-      setList?.querySelectorAll(".set-row-wrap").forEach((el) => {
-        el.classList.remove("is-set-dragging");
-        el.style.transform = "";
-      });
-    }
-
-    function cancelSetDrag() {
-      if (!setDrag) return;
-      if (setDrag.timerId !== null) {
-        window.clearTimeout(setDrag.timerId);
-      }
-      if (setDrag.mode === "mouse") {
-        try {
-          if (setDrag.active && setDrag.wrap?.hasPointerCapture?.(setDrag.pointerId)) {
-            setDrag.wrap.releasePointerCapture(setDrag.pointerId);
+    if (setList) {
+      window.JYMLog.reorderMotion?.attachDrag(setList, {
+        itemSelector: '.set-row-wrap[data-set-editable="true"]',
+        handleSelector: ".set-drag-handle",
+        getKey: (el) => el.dataset.setId,
+        longPressMs: 350,
+        ignoreSelector: DRAG_INTERACTIVE_SELECTOR,
+        onCommit: ({ toIndex, key, dropRect }) => {
+          const entry = workout.getActiveEntry?.();
+          if (!entry || entry.status !== "active") {
+            return;
           }
-        } catch {
-          // Pointer capture 미지원 환경 무시
-        }
-      }
-      clearSetDragVisuals();
-      setDrag = null;
-    }
-
-    function activateFloatingSetDrag(dragState) {
-      if (!setList) return;
-      const wraps = [...setList.querySelectorAll(".set-row-wrap")];
-      const rects = wraps.map((el) => el.getBoundingClientRect());
-      const offsetTops = wraps.map((el) => el.offsetTop);
-      const heights = rects.map((r) => r.height);
-      const sourceHeight = heights[dragState.sourceIndex] || 64;
-      const gap =
-        wraps.length >= 2
-          ? Math.max(0, offsetTops[1] - (offsetTops[0] + heights[0]))
-          : 10;
-
-      dragState.wraps = wraps;
-      dragState.initialMidYs = rects.map((r) => r.top + r.height / 2);
-      dragState.initialOffsetTops = offsetTops;
-      dragState.initialHeights = heights;
-      dragState.sourceHeight = sourceHeight;
-      dragState.shiftAmount = sourceHeight + gap;
-      dragState.sourceMidY = dragState.initialMidYs[dragState.sourceIndex];
-
-      const placeholder = document.createElement("div");
-      placeholder.className = "set-drag-placeholder";
-      placeholder.setAttribute("aria-hidden", "true");
-      placeholder.style.top = `${offsetTops[dragState.sourceIndex]}px`;
-      placeholder.style.height = `${sourceHeight}px`;
-      setList.appendChild(placeholder);
-      dragState.placeholder = placeholder;
-
-      setGlobalReorderingLock(true);
-      setList.classList.add("is-reordering-sets");
-      dragState.wrap.classList.add("is-set-dragging");
-      dragState.wrap.style.transform = "translate3d(0, 0px, 0) scale(1.03)";
-
-      try {
-        navigator.vibrate?.(30);
-      } catch {
-        // 진동 미지원 환경 무시
-      }
-      if (dragState.mode === "mouse") {
-        try {
-          dragState.wrap.setPointerCapture?.(dragState.pointerId);
-        } catch {
-          // Pointer capture 미지원 환경 무시
-        }
-      }
-    }
-
-    function updateSetDropPosition(clientY) {
-      if (!setDrag || !setDrag.active || !setList) return;
-      const dy = clientY - setDrag.startY;
-      setDrag.wrap.style.transform = `translate3d(0, ${dy}px, 0) scale(1.03)`;
-
-      const currentMidY = setDrag.sourceMidY + dy;
-      const { wraps, initialMidYs, initialOffsetTops, initialHeights, sourceIndex, sourceHeight, shiftAmount } = setDrag;
-
-      let targetIndex = sourceIndex;
-      if (dy > 0) {
-        for (let i = sourceIndex + 1; i < initialMidYs.length; i += 1) {
-          if (currentMidY >= initialMidYs[i]) {
-            targetIndex = i;
+          const motion = window.JYMLog.reorderMotion;
+          const flipSnapshot = motion?.capture(setList, {
+            itemSelector: ".set-row-wrap",
+            getKey: (el) => el.dataset.setId
+          });
+          const overrideRects = dropRect && key ? new Map([[String(key), dropRect]]) : null;
+          try {
+            if (workout.reorderSessionSet?.(entry.entryId, key, toIndex)) {
+              renderWorkout();
+              if (flipSnapshot) {
+                motion?.playFlip(setList, flipSnapshot, {
+                  itemSelector: ".set-row-wrap",
+                  getKey: (el) => el.dataset.setId,
+                  movedKey: key,
+                  overrideRects
+                });
+              }
+            }
+          } catch (error) {
+            showToast(error?.message || "세트 순서 변경에 실패했습니다.");
           }
         }
-      } else if (dy < 0) {
-        for (let i = sourceIndex - 1; i >= 0; i -= 1) {
-          if (currentMidY <= initialMidYs[i]) {
-            targetIndex = i;
+      });
+    }
+
+    if (sessionPlanList) {
+      window.JYMLog.reorderMotion?.attachDrag(sessionPlanList, {
+        itemSelector: ".session-plan-item",
+        handleSelector: ".session-plan-drag-handle",
+        getKey: (el) => el.dataset.entryId,
+        scrollContainer: () => sessionPlanList.closest(".navigation-sheet"),
+        onCommit: ({ toIndex, key, dropRect }) => {
+          const motion = window.JYMLog.reorderMotion;
+          const flipSnapshot = motion?.capture(sessionPlanList, {
+            itemSelector: ".session-plan-item",
+            getKey: (el) => el.dataset.entryId
+          });
+          const overrideRects = dropRect && key ? new Map([[String(key), dropRect]]) : null;
+          try {
+            if (workout.reorderSessionEntry?.(key, toIndex)) {
+              renderSessionPlanList();
+              if (flipSnapshot) {
+                motion?.playFlip(sessionPlanList, flipSnapshot, {
+                  itemSelector: ".session-plan-item",
+                  getKey: (el) => el.dataset.entryId,
+                  movedKey: key,
+                  overrideRects
+                });
+              }
+              renderWorkout();
+            }
+          } catch (error) {
+            showToast(error?.message || "종목 순서 변경에 실패했습니다.");
           }
         }
-      }
-      setDrag.targetIndex = targetIndex;
-
-      if (setDrag.placeholder) {
-        let placeholderTop = initialOffsetTops[sourceIndex];
-        if (targetIndex > sourceIndex) {
-          placeholderTop = initialOffsetTops[targetIndex] + initialHeights[targetIndex] - sourceHeight;
-        } else if (targetIndex < sourceIndex) {
-          placeholderTop = initialOffsetTops[targetIndex];
-        }
-        setDrag.placeholder.style.top = `${placeholderTop}px`;
-      }
-
-      wraps.forEach((el, i) => {
-        if (i === sourceIndex) return;
-        if (sourceIndex < targetIndex && i > sourceIndex && i <= targetIndex) {
-          el.style.transform = `translate3d(0, ${-shiftAmount}px, 0)`;
-        } else if (sourceIndex > targetIndex && i >= targetIndex && i < sourceIndex) {
-          el.style.transform = `translate3d(0, ${shiftAmount}px, 0)`;
-        } else {
-          el.style.transform = "translate3d(0, 0, 0)";
-        }
       });
     }
-
-    function startSetDragCandidate({
-      mode,
-      pointerId = null,
-      touchId = null,
-      target,
-      clientX,
-      clientY,
-      immediate = false
-    }) {
-      if (!target?.closest) {
-        return;
-      }
-      const isHandle = Boolean(target.closest(".set-drag-handle"));
-      if (!isHandle && target.closest(DRAG_INTERACTIVE_SELECTOR)) {
-        return;
-      }
-      const wrap = target.closest('.set-row-wrap[data-set-editable="true"]');
-      if (!wrap) {
-        return;
-      }
-      const setId = wrap.dataset.setId;
-      const sourceIndex = Number(wrap.dataset.set);
-      if (!setId || !Number.isInteger(sourceIndex) || sourceIndex < 0) {
-        return;
-      }
-      cancelSetDrag();
-      const dragState = {
-        mode,
-        pointerId,
-        touchId,
-        wrap,
-        setId,
-        sourceIndex,
-        targetIndex: sourceIndex,
-        startX: clientX,
-        startY: clientY,
-        active: false,
-        timerId: null,
-        placeholder: null,
-        wraps: [],
-        initialMidYs: [],
-        initialOffsetTops: [],
-        initialHeights: [],
-        sourceHeight: 0,
-        shiftAmount: 0,
-        sourceMidY: 0
-      };
-      if (immediate || isHandle) {
-        dragState.active = true;
-        setDrag = dragState;
-        activateFloatingSetDrag(dragState);
-        return;
-      }
-      dragState.timerId = window.setTimeout(() => {
-        if (setDrag !== dragState) return;
-        dragState.timerId = null;
-        dragState.active = true;
-        activateFloatingSetDrag(dragState);
-      }, LONG_PRESS_MS);
-      setDrag = dragState;
-    }
-
-    function commitOrCancelSetDrag(cancelled = false) {
-      if (!setDrag) return;
-      const shouldCommit =
-        !cancelled &&
-        setDrag.active &&
-        setDrag.targetIndex !== setDrag.sourceIndex;
-      const { setId, targetIndex } = setDrag;
-      cancelSetDrag();
-      if (!shouldCommit) {
-        return;
-      }
-      const entry = workout.getActiveEntry?.();
-      if (!entry || entry.status !== "active") {
-        return;
-      }
-      try {
-        if (workout.reorderSessionSet?.(entry.entryId, setId, targetIndex)) {
-          renderWorkout();
-        }
-      } catch (error) {
-        showToast(error?.message || "세트 순서 변경에 실패했습니다.");
-      }
-    }
-
-    function findTouchById(touchList, touchId) {
-      if (!touchList) return null;
-      for (let i = 0; i < touchList.length; i += 1) {
-        if (touchList[i].identifier === touchId) {
-          return touchList[i];
-        }
-      }
-      return null;
-    }
-
-    // 모바일 터치 전용 드래그 제어 (손잡이 즉시 드래그 + 본문 350ms 롱프레스, touchmove passive: false로 스크롤 완전 차단)
-    setList?.addEventListener("touchstart", (event) => {
-      if (event.touches.length !== 1) {
-        cancelSetDrag();
-        return;
-      }
-      const isHandle = Boolean(event.target?.closest?.(".set-drag-handle"));
-      const editableWrap = event.target?.closest?.('.set-row-wrap[data-set-editable="true"]');
-      if (isHandle && editableWrap) {
-        event.preventDefault();
-      }
-      const touch = event.touches[0];
-      startSetDragCandidate({
-        mode: "touch",
-        touchId: touch.identifier,
-        target: event.target,
-        clientX: touch.clientX,
-        clientY: touch.clientY,
-        immediate: isHandle
-      });
-    }, { passive: false });
-
-    setList?.addEventListener("touchmove", (event) => {
-      if (!setDrag || setDrag.mode !== "touch") {
-        return;
-      }
-      const touch =
-        findTouchById(event.touches, setDrag.touchId) ||
-        findTouchById(event.changedTouches, setDrag.touchId);
-      if (!touch) {
-        return;
-      }
-      if (!setDrag.active) {
-        const dist = Math.hypot(
-          touch.clientX - setDrag.startX,
-          touch.clientY - setDrag.startY
-        );
-        if (dist > CANCEL_MOVE_PX) {
-          cancelSetDrag();
-        }
-        return;
-      }
-      event.preventDefault();
-      updateSetDropPosition(touch.clientY);
-    }, { passive: false });
-
-    const finishTouchSetDrag = (event, cancelled = false) => {
-      if (!setDrag || setDrag.mode !== "touch") {
-        return;
-      }
-      if (!findTouchById(event.changedTouches, setDrag.touchId)) {
-        return;
-      }
-      commitOrCancelSetDrag(cancelled);
-    };
-
-    setList?.addEventListener("touchend", (event) => finishTouchSetDrag(event, false));
-    setList?.addEventListener("touchcancel", (event) => finishTouchSetDrag(event, true));
-
-    // 롱프레스 중 브라우저 컨텍스트 메뉴/콜아웃으로 드래그가 끊기지 않도록 차단
-    setList?.addEventListener("contextmenu", (event) => {
-      if (setDrag) {
-        event.preventDefault();
-      }
-    });
-
-    // 데스크톱 마우스 전용 드래그 제어 (터치 포인터와 중복 처리 방지)
-    setList?.addEventListener("pointerdown", (event) => {
-      if (event.pointerType !== "mouse" || event.button !== 0) {
-        return;
-      }
-      const isHandle = Boolean(event.target?.closest?.(".set-drag-handle"));
-      startSetDragCandidate({
-        mode: "mouse",
-        pointerId: event.pointerId,
-        target: event.target,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        immediate: isHandle
-      });
-    });
-
-    setList?.addEventListener("pointermove", (event) => {
-      if (
-        event.pointerType !== "mouse" ||
-        !setDrag ||
-        setDrag.mode !== "mouse" ||
-        event.pointerId !== setDrag.pointerId
-      ) {
-        return;
-      }
-      if (!setDrag.active) {
-        const dist = Math.hypot(
-          event.clientX - setDrag.startX,
-          event.clientY - setDrag.startY
-        );
-        if (dist > CANCEL_MOVE_PX) {
-          cancelSetDrag();
-        }
-        return;
-      }
-      event.preventDefault();
-      updateSetDropPosition(event.clientY);
-    }, { passive: false });
-
-    const finishMouseSetDrag = (event, cancelled = false) => {
-      if (
-        event.pointerType !== "mouse" ||
-        !setDrag ||
-        setDrag.mode !== "mouse" ||
-        event.pointerId !== setDrag.pointerId
-      ) {
-        return;
-      }
-      commitOrCancelSetDrag(cancelled);
-    };
-
-    setList?.addEventListener("pointerup", (event) => finishMouseSetDrag(event, false));
-    setList?.addEventListener("pointercancel", (event) => finishMouseSetDrag(event, true));
 
     const resumeActiveTimersOnForeground = () => {
       syncState();

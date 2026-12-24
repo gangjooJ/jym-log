@@ -10,6 +10,12 @@
   let activeOptionIndex = -1;
   let globalListenersReady = false;
   let bodyObserver = null;
+  let absorbOutsideClick = false;
+  let absorbTimer = null;
+
+  function isOpen() {
+    return Boolean(activeInstance && popover && !popover.hidden);
+  }
 
   function ensurePopover() {
     if (popover && popover.isConnected) return popover;
@@ -27,11 +33,46 @@
     return selected ? selected.textContent.trim() : "";
   }
 
+  function isTriggerVisibleInViewport(trigger) {
+    const vv = window.visualViewport;
+    const vw = vv?.width || window.innerWidth || document.documentElement.clientWidth || 360;
+    const vh = vv?.height || window.innerHeight || document.documentElement.clientHeight || 800;
+    const vLeft = vv?.offsetLeft || 0;
+    const vTop = vv?.offsetTop || 0;
+    const rect = trigger.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return false;
+    if (rect.bottom < vTop || rect.top > vTop + vh || rect.right < vLeft || rect.left > vLeft + vw) {
+      return false;
+    }
+    let parent = trigger.parentElement;
+    while (parent && parent !== document.body && parent !== document.documentElement) {
+      const style = window.getComputedStyle(parent);
+      const clipsY = style.overflowY === "auto" || style.overflowY === "scroll" || style.overflowY === "hidden";
+      const clipsX = style.overflowX === "auto" || style.overflowX === "scroll" || style.overflowX === "hidden";
+      if (clipsY || clipsX) {
+        const pRect = parent.getBoundingClientRect();
+        if (clipsY && (rect.bottom < pRect.top + 4 || rect.top > pRect.bottom - 4)) return false;
+        if (clipsX && (rect.right < pRect.left + 4 || rect.left > pRect.right - 4)) return false;
+      }
+      parent = parent.parentElement;
+    }
+    return true;
+  }
+
   function positionPopover() {
     if (!activeInstance || !popover || popover.hidden) return;
+    if (!activeInstance.trigger.isConnected || !isTriggerVisibleInViewport(activeInstance.trigger)) {
+      closePopover(false);
+      return;
+    }
     const triggerRect = activeInstance.trigger.getBoundingClientRect();
-    const vw = window.innerWidth || document.documentElement.clientWidth || 360;
-    const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    const vv = window.visualViewport;
+    const vLeft = vv?.offsetLeft || 0;
+    const vTop = vv?.offsetTop || 0;
+    const vw = vv?.width || window.innerWidth || document.documentElement.clientWidth || 360;
+    const vh = vv?.height || window.innerHeight || document.documentElement.clientHeight || 800;
+    const vRight = vLeft + vw;
+    const vBottom = vTop + vh;
     const pad = 12;
     const gap = 6;
 
@@ -39,31 +80,31 @@
     popover.style.minWidth = `${Math.round(minWidth)}px`;
     popover.style.maxWidth = `${Math.max(140, vw - pad * 2)}px`;
 
-    const spaceBelow = vh - triggerRect.bottom - pad - gap;
-    const spaceAbove = triggerRect.top - pad - gap;
+    const spaceBelow = vBottom - triggerRect.bottom - pad - gap;
+    const spaceAbove = triggerRect.top - vTop - pad - gap;
     const openAbove = spaceBelow < 200 && spaceAbove > spaceBelow;
 
-    const availableHeight = Math.max(120, Math.min(260, openAbove ? spaceAbove : spaceBelow));
+    const availableHeight = Math.max(110, Math.min(260, openAbove ? spaceAbove : spaceBelow));
     popover.style.maxHeight = `${Math.round(availableHeight)}px`;
     popover.classList.toggle("is-above", openAbove);
 
     // Measure actual popover dimensions after setting constraints
     const popRect = popover.getBoundingClientRect();
     let left = triggerRect.left;
-    if (left + popRect.width > vw - pad) {
-      left = vw - pad - popRect.width;
+    if (left + popRect.width > vRight - pad) {
+      left = vRight - pad - popRect.width;
     }
-    if (left < pad) {
-      left = pad;
+    if (left < vLeft + pad) {
+      left = vLeft + pad;
     }
     popover.style.left = `${Math.round(left)}px`;
 
     if (openAbove) {
-      const top = Math.max(pad, triggerRect.top - gap - popRect.height);
+      const top = Math.max(vTop + pad, triggerRect.top - gap - popRect.height);
       popover.style.top = `${Math.round(top)}px`;
     } else {
-      const top = Math.min(vh - pad - popRect.height, triggerRect.bottom + gap);
-      popover.style.top = `${Math.max(pad, Math.round(top))}px`;
+      const top = Math.min(vBottom - pad - popRect.height, triggerRect.bottom + gap);
+      popover.style.top = `${Math.max(vTop + pad, Math.round(top))}px`;
     }
   }
 
@@ -201,7 +242,30 @@
         if (popover.contains(target) || activeInstance.trigger.contains(target)) {
           return;
         }
+        // Absorb the single trailing click on a modal backdrop so closing the
+        // select popover does not dismiss the hosting modal on the same tap.
+        if (target instanceof Element && target.closest("[data-layer-backdrop]")) {
+          absorbOutsideClick = true;
+          clearTimeout(absorbTimer);
+          absorbTimer = setTimeout(() => {
+            absorbOutsideClick = false;
+          }, 400);
+        }
         closePopover(false);
+      },
+      true
+    );
+
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (!absorbOutsideClick) return;
+        absorbOutsideClick = false;
+        clearTimeout(absorbTimer);
+        if (event.target instanceof Element && event.target.closest("[data-layer-backdrop]")) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
       },
       true
     );
@@ -251,6 +315,13 @@
       },
       true
     );
+
+    window.visualViewport?.addEventListener("resize", () => {
+      if (isOpen()) positionPopover();
+    });
+    window.visualViewport?.addEventListener("scroll", () => {
+      if (isOpen()) positionPopover();
+    });
 
     window.addEventListener("jym-log:layer-close", () => closePopover(false));
   }
@@ -441,6 +512,7 @@
     enhance,
     enhanceAll,
     syncAll,
+    isOpen,
     close: () => closePopover(false)
   });
 })();

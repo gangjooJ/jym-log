@@ -1,0 +1,200 @@
+/* =========================================================
+ * JYM Log v0.5.3 — Shared Floating Drag & Drop + FLIP Motion
+ * Applies to: #routineList, #setList, #sessionPlanList,
+ *             #exerciseStageList
+ * ========================================================= */
+
+/* Drag handles only restrict touch scrolling so page/modal scroll stays natural */
+[data-reorder-handle],
+.reorder-drag-handle,
+.routine-drag-handle,
+.set-drag-handle,
+.session-plan-drag-handle,
+.stage-drag-handle {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+
+[data-reorder-handle]:active,
+.reorder-drag-handle:active,
+.routine-drag-handle:active,
+.set-drag-handle:active,
+.session-plan-drag-handle:active,
+.stage-drag-handle:active {
+  cursor: grabbing;
+  color: var(--accent);
+}
+
+/* Global scroll/selection guard while actively floating-dragging */
+html.is-reordering-active,
+body.is-reordering-active {
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Source element stays hidden while its floating clone follows the pointer */
+.is-reorder-source-hidden {
+  display: none !important;
+}
+
+/* Floating card clone (home-screen app lift feel) */
+.reorder-floating-card,
+[data-reorder-floating="true"] {
+  position: fixed !important;
+  z-index: 1350 !important;
+  pointer-events: none !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  opacity: 0.97;
+  border-color: var(--accent) !important;
+  box-shadow:
+    0 20px 44px rgba(15, 23, 42, 0.24),
+    0 4px 14px rgba(15, 23, 42, 0.1) !important;
+  transform-origin: center center;
+  transition: none !important;
+  animation: none !important;
+  will-change: transform;
+}
+
+.reorder-floating-card .set-row,
+[data-reorder-floating="true"] .set-row {
+  border-color: var(--accent) !important;
+  box-shadow: none !important;
+  background: var(--surface);
+}
+
+.reorder-floating-card .set-row.done,
+[data-reorder-floating="true"] .set-row.done {
+  background: #f0fdf4;
+  border-color: var(--accent) !important;
+}
+
+html[data-theme="dark"] .reorder-floating-card,
+html[data-theme="dark"] [data-reorder-floating="true"] {
+  box-shadow:
+    0 24px 52px rgba(0, 0, 0, 0.56),
+    0 6px 16px rgba(0, 0, 0, 0.34) !important;
+}
+
+html[data-theme="dark"] .reorder-floating-card .set-row.done,
+html[data-theme="dark"] [data-reorder-floating="true"] .set-row.done {
+  background: #10291f;
+  border-color: var(--accent) !important;
+}
+
+/* Rounded translucent placeholder slot left behind in the list */
+.reorder-placeholder,
+[data-reorder-placeholder="true"] {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 18px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 48%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+/* Subtle accent highlight on the moved card after arrow move or drop settle */
+.is-reorder-moved {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line)) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent) !important;
+}
+
+.is-reorder-moved > .set-row {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line)) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent) !important;
+}
+
+/* Session Plan modal drag handle & head layout */
+.session-plan-item-lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.session-plan-item-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.session-plan-drag-handle {
+  flex: 0 0 32px;
+  width: 32px;
+  min-width: 32px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  line-height: 1;
+}
+
+/* Exercise Stage editor drag handle layout */
+.progression-stage-row {
+  grid-template-columns: 26px 32px minmax(0, 1fr) auto;
+}
+
+.stage-drag-handle {
+  width: 26px;
+  min-width: 26px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  line-height: 1;
+}
+
+@media (max-width: 390px) {
+  .progression-stage-row {
+    grid-template-columns: 24px 30px minmax(0, 1fr);
+  }
+
+  .progression-stage-actions {
+    grid-column: 3;
+    justify-content: flex-end;
+  }
+}
+
+/* Routine list subtle grip update */
+.routine-grip {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  line-height: 1;
+}
+
+/* Respect reduced motion everywhere */
+@media (prefers-reduced-motion: reduce) {
+  .is-reorder-moved,
+  .is-reorder-moved > .set-row,
+  .reorder-floating-card,
+  [data-reorder-floating="true"],
+  .reorder-placeholder,
+  [data-reorder-placeholder="true"] {
+    transition: none !important;
+    animation: none !important;
+  }
+}

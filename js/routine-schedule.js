@@ -76,6 +76,16 @@ const routineScheduleMessage =
     "routineScheduleMessage"
   );
 
+const routineScheduleDetails =
+  document.getElementById(
+    "routineScheduleDetails"
+  );
+
+const routineScheduleSummaryMeta =
+  document.getElementById(
+    "routineScheduleSummaryMeta"
+  );
+
 const homeScheduleStatus =
   document.getElementById(
     "homeScheduleStatus"
@@ -394,6 +404,18 @@ function buildScheduleOptions(
     .join("");
 }
 
+function updateScheduleSummaryMeta() {
+  if (!routineScheduleSummaryMeta) {
+    return;
+  }
+  const assignedCount = DAY_ORDER.filter((day) => {
+    const entry = normalizeScheduleEntry(currentSchedule.week[day.key]);
+    return entry.type === "routine" || entry.type === "rest";
+  }).length;
+  routineScheduleSummaryMeta.textContent =
+    assignedCount > 0 ? `${assignedCount}일 지정됨` : "요일별 자동 선택";
+}
+
 function renderScheduleEditor() {
   if (!routineScheduleGrid) {
     return;
@@ -433,6 +455,9 @@ function renderScheduleEditor() {
         }
       )
       .join("");
+
+  updateScheduleSummaryMeta();
+  window.JYMLog.customSelect?.syncAll?.(routineScheduleGrid);
 }
 
 function renderHomeSchedule() {
@@ -969,6 +994,12 @@ saveRoutineScheduleBtn
       void saveSchedule();
     }
   );
+
+routineScheduleDetails?.addEventListener("toggle", () => {
+  if (routineScheduleDetails.open) {
+    window.JYMLog.customSelect?.syncAll?.(routineScheduleDetails);
+  }
+});
 
 window.addEventListener(
   "jym-log:routine-ready",

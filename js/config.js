@@ -2,8 +2,8 @@ window.JYMLog = window.JYMLog || {};
 
 window.JYMLog.config = Object.freeze({
   appName: "JYM Log",
-  version: "v0.5.2",
-  updatedAt: "2026-12-22",
+  version: "v0.5.3",
+  updatedAt: "2026-12-24",
   storageKey: "jym-log-prototype-state",
   locale: "ko-KR",
   timezone: "Asia/Seoul",

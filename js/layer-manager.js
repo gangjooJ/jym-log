@@ -633,8 +633,10 @@ window.JYMLog.layerManager =
     document.addEventListener(
       "keydown",
       (event) => {
+        // An open custom-select popover owns Escape/arrows before modals close.
+        if (window.JYMLog.customSelect?.isOpen?.()) return;
         // A native modal owns Escape and focus while the editor stays mounted.
-        if (event.target?.closest?.("dialog[open]")) return;
+        if (event.target?.closest?.("dialog[open]") || document.querySelector("dialog[open]")) return;
         const activeLayerId =
           getActiveLayerId();
 
