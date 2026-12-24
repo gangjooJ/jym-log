@@ -66,8 +66,15 @@
 }
 
 .home-insights-grid .metric strong {
-  overflow-wrap: anywhere;
+  display: block;
+  max-width: 100%;
+  font-size: clamp(16px, 4.6vw, 20px);
+  line-height: 1.2;
+  letter-spacing: -0.4px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .home-insights-grid .metric small {

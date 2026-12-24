@@ -122,10 +122,6 @@
     }
 
     if (kind === "volume") {
-      if (Math.abs(delta) >= 10000) {
-        const tons = Math.round(delta / 100) / 10;
-        return { text: `${sign}${tons}t${pctText}`, trend };
-      }
       return {
         text: `${sign}${Math.round(delta).toLocaleString()}kg${pctText}`,
         trend

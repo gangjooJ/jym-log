@@ -398,3 +398,33 @@ test("v0.6.0 release metadata, SW cache, pwa_smoke, CHANGELOG, roadmap, and sche
     assert.match(check, /==\s*1$/);
   }
 });
+
+test("v0.6.0 RC formats all large volumes consistently in comma-separated kg with no ton abbreviation", () => {
+  const homeInsights = read("js/home-insights.js");
+  const analysisUi = read("js/analysis-ui.js");
+  const analysisCharts = read("js/analysis-charts.js");
+
+  assert.doesNotMatch(homeInsights, /\}톤/);
+  assert.doesNotMatch(analysisUi, /\}톤/);
+  assert.doesNotMatch(analysisCharts, /\$\{tons\}t/);
+
+  // Verify analysisCharts.formatPeriodDelta outputs comma-separated kg for 13,600 and 125,400
+  const app = {};
+  const ctx = vm.createContext({
+    window: { JYMLog: app },
+    Date, Math, Number, String, Array, Object, Set, Boolean, console
+  });
+  vm.runInContext(analysisCharts, ctx);
+  assert.equal(
+    app.analysisCharts.formatPeriodDelta({ current: 13600, previous: 0, delta: 13600, ratePct: null }, "volume").text,
+    "비교 기준 없음"
+  );
+  assert.equal(
+    app.analysisCharts.formatPeriodDelta({ current: 23600, previous: 10000, delta: 13600, ratePct: 136 }, "volume").text,
+    "+13,600kg (+136%)"
+  );
+  assert.equal(
+    app.analysisCharts.formatPeriodDelta({ current: 225400, previous: 100000, delta: 125400, ratePct: 125.4 }, "volume").text,
+    "+125,400kg (+125%)"
+  );
+});

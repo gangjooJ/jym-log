@@ -70,9 +70,6 @@
 
   function formatVolume(value) {
     const volume = Math.max(0, Math.round(Number(value) || 0));
-    if (volume >= 10000) {
-      return `${new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 }).format(volume / 1000)}톤`;
-    }
     return `${new Intl.NumberFormat("ko-KR").format(volume)}kg`;
   }
 

@@ -631,9 +631,6 @@
 
   function formatFlowVolume(value) {
     const vol = Math.max(0, Math.round(Number(value) || 0));
-    if (vol >= 10000) {
-      return `${new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 }).format(vol / 1000)}톤`;
-    }
     return `${vol.toLocaleString()}kg`;
   }
 

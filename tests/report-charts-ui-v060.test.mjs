@@ -54,7 +54,7 @@ test("analysisCharts formats duration, period deltas, trend changes, and volume 
   );
   assert.deepEqual(
     plain(charts.formatPeriodDelta({ current: 30000, previous: 18000, delta: 12000, ratePct: 66.7 }, "volume")),
-    { text: "+12t (+67%)", trend: "up" }
+    { text: "+12,000kg (+67%)", trend: "up" }
   );
   assert.deepEqual(
     plain(charts.formatPeriodDelta({ current: 4200, previous: 3000, delta: 1200, ratePct: 40 }, "volume")),
