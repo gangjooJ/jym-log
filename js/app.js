@@ -462,6 +462,20 @@ function updateScreenChrome(
         .config.appName;
   }
 
+  const isWorkoutScreen = name === "workout";
+
+  const workoutTopbarActions =
+    document.getElementById("workoutTopbarActions");
+  if (workoutTopbarActions) {
+    workoutTopbarActions.hidden = !isWorkoutScreen;
+  }
+
+  const syncStatus =
+    document.getElementById("syncStatus");
+  if (syncStatus) {
+    syncStatus.hidden = isWorkoutScreen;
+  }
+
   updateBackButton();
 }
 

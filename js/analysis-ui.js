@@ -1025,12 +1025,29 @@
       true;
   }
 
+  function selectExercise(exerciseName) {
+    const nextName = String(exerciseName || "").trim();
+    if (!nextName) {
+      return false;
+    }
+    selectedExercise = nextName;
+    saveSelectedExercise(selectedExercise);
+    if (
+      exerciseSelector &&
+      [...exerciseSelector.options].some((opt) => opt.value === selectedExercise)
+    ) {
+      exerciseSelector.value = selectedExercise;
+    }
+    return true;
+  }
+
   window.JYMLog.analysisUI =
     Object.freeze({
       initialize,
       load,
       reset,
       render,
+      selectExercise,
 
       get selectedExercise() {
         return selectedExercise;

@@ -2381,6 +2381,54 @@ window.JYMLog.workout = (() => {
     return remaining;
   }
 
+  function adjustRestTime(
+    deltaSeconds,
+    onTick,
+    onFinish
+  ) {
+    const delta =
+      Math.trunc(Number(deltaSeconds) || 0);
+
+    if (
+      delta === 0 ||
+      !hasActiveRestTimer()
+    ) {
+      return 0;
+    }
+
+    const nextEndsAt =
+      restTimerEndsAt + delta * 1000;
+
+    if (nextEndsAt <= Date.now()) {
+      stopRestTimer();
+      if (typeof onTick === "function") {
+        onTick(0);
+      }
+      if (typeof onFinish === "function") {
+        onFinish();
+      }
+      return 0;
+    }
+
+    restTimerEndsAt = nextEndsAt;
+
+    writeRestTimerSnapshot(
+      restTimerEndsAt
+    );
+
+    const remaining =
+      getRestTimerRemaining();
+
+    if (
+      typeof onTick ===
+        "function"
+    ) {
+      onTick(remaining);
+    }
+
+    return remaining;
+  }
+
   function stopRestTimer() {
     const hadActiveTimer =
       Boolean(
@@ -2586,6 +2634,7 @@ window.JYMLog.workout = (() => {
     startRestTimer,
     resumeRestTimer,
     addRestTime,
+    adjustRestTime,
     stopRestTimer,
     getRestTimerRemaining,
     hasActiveRestTimer,

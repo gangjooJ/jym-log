@@ -4230,3 +4230,1114 @@ button,
   line-height: 1.5;
   word-break: keep-all;
 }
+
+/* =========================================================
+ * v0.5.2 Core Flow UX Overhaul
+ * ① Home integrated hero + Routine change bottom sheet
+ * ② Workout topbar finish/more, sticky footer, slim timer
+ * ③ History pagination, calendar filter, detail -> analysis
+ * ========================================================= */
+
+/* --- ① Home Screen --- */
+#screen-home .home-title {
+  font-size: 24px;
+  line-height: 1.2;
+  margin-bottom: 12px;
+}
+
+#screen-home .hero {
+  padding: 16px 18px 18px;
+  border-radius: 22px;
+  margin-top: 0;
+}
+
+.hero-program-strip[hidden] {
+  display: none !important;
+}
+
+.hero-program-strip {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hero-program-strip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hero-program-strip-info {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.hero-program-strip-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-program-strip-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-program-strip-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hero-program-strip .program-block-badge {
+  padding: 3px 7px;
+  font-size: 10px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.hero-program-strip .program-block-badge.is-deload {
+  background: rgba(245, 158, 11, 0.32);
+  color: #fef3c7;
+}
+
+.hero-program-strip-pct {
+  font-size: 11px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.9);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hero-program-strip-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.hero-program-strip-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #818cf8;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hero-program-strip-fill.is-deload {
+  background: #fbbf24;
+}
+
+.hero-routine-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+#screen-home .hero h2 {
+  margin-top: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-routine-change-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  word-break: keep-all;
+  transition: transform 140ms ease, background-color 160ms ease;
+}
+
+.hero-routine-change-btn:active {
+  transform: scale(0.96);
+  background: rgba(255, 255, 255, 0.2);
+}
+
+#screen-home .hero p#homeRoutineDescription {
+  margin-top: 5px;
+  font-size: 13px;
+}
+
+#screen-home .hero-stats {
+  margin-top: 14px;
+  gap: 8px;
+}
+
+#screen-home .hero-stat {
+  padding: 10px 6px;
+  border-radius: 14px;
+}
+
+#screen-home .hero .primary-btn {
+  margin-top: 14px;
+  min-height: 48px;
+}
+
+/* Home Routine Change Bottom Sheet */
+.home-routine-sheet {
+  background: var(--surface);
+  color: var(--text);
+  border-top: 1px solid var(--line);
+  max-height: 86dvh;
+  overflow-y: auto;
+  padding: 14px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.home-routine-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.home-routine-sheet-head h2 {
+  font-size: 20px;
+  color: var(--text);
+}
+
+.home-routine-sheet-section {
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.home-routine-sheet-section + .home-routine-sheet-section {
+  margin-top: 12px;
+}
+
+.home-routine-sheet-label {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--muted);
+}
+
+.sheet-override-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.sheet-override-controls select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sheet-override-controls button {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.sheet-override-message {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.sheet-override-message.success {
+  color: var(--good);
+}
+
+.sheet-override-message.error {
+  color: var(--danger);
+}
+
+.sheet-program-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sheet-program-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sheet-program-head strong {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.sheet-program-meta {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-program-day-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.sheet-program-day-row select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sheet-program-day-row button {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.sheet-program-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sheet-program-actions button {
+  flex: 1 1 130px;
+  min-height: 44px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+@media (max-width: 390px) {
+  .sheet-override-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sheet-override-controls #clearTodayRoutineOverrideBtn {
+    grid-column: 1 / -1;
+  }
+}
+
+/* --- ② Workout Screen --- */
+.workout-topbar-actions[hidden] {
+  display: none !important;
+}
+
+.workout-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.topbar-finish-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 140ms ease, opacity 140ms ease;
+}
+
+.topbar-finish-btn:disabled {
+  opacity: 0.55;
+}
+
+.topbar-finish-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.topbar-more-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: transform 140ms ease, background-color 160ms ease;
+}
+
+.topbar-more-btn:active {
+  transform: scale(0.95);
+}
+
+.workout-plan-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.workout-plan-status.is-deload {
+  color: var(--warn);
+}
+
+#screen-workout {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+#screen-workout.has-rest-timer {
+  padding-bottom: calc(158px + env(safe-area-inset-bottom, 0px));
+}
+
+.workout-sticky-footer {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(100%, 430px);
+  z-index: 35;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+
+@media (max-width: 699px) {
+  .workout-sticky-footer {
+    left: 0;
+    right: 0;
+    width: 100%;
+    transform: none;
+  }
+}
+
+html[data-theme="dark"] .workout-sticky-footer {
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.32);
+}
+
+.workout-nav-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.workout-nav-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.workout-nav-btn.is-finish {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.workout-nav-counter {
+  min-width: 56px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Slim Docked Rest Timer Bar */
+#screen-workout .timer-card {
+  position: fixed;
+  left: 50%;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(calc(100% - 24px), 406px);
+  z-index: 36;
+  margin: 0;
+  min-height: 50px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: opacity 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 699px) {
+  #screen-workout .timer-card {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    transform: none;
+  }
+}
+
+html[data-theme="dark"] #screen-workout .timer-card {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: rgba(129, 140, 248, 0.65);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+}
+
+#screen-workout .timer-card.hidden {
+  display: none !important;
+}
+
+#screen-workout .timer-dock-info {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+#screen-workout .timer-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+#screen-workout .timer-time {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#screen-workout .timer-card.is-ending .timer-time {
+  color: var(--warn);
+}
+
+#screen-workout .timer-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+#screen-workout .timer-actions button {
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+html[data-theme="dark"] #screen-workout .timer-actions button {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+
+#screen-workout .timer-actions .timer-skip-btn {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+html[data-theme="dark"] #screen-workout .timer-actions .timer-skip-btn {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+#screen-workout .timer-actions button:disabled {
+  opacity: 0.45;
+}
+
+body.layer-open #screen-workout .timer-card,
+body.layer-open .workout-sticky-footer {
+  pointer-events: none;
+}
+
+/* Workout More Action Sheet */
+.workout-more-sheet {
+  background: var(--surface);
+  color: var(--text);
+  border-top: 1px solid var(--line);
+  padding: 14px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.workout-more-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.workout-more-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 16px;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.workout-more-item.is-danger {
+  color: var(--danger);
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  background: rgba(220, 38, 38, 0.06);
+}
+
+html[data-theme="dark"] .workout-more-item.is-danger {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(239, 68, 68, 0.14);
+}
+
+/* Ensure bottom sheets & backdrops respect dark/light themes */
+.modal {
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(2px);
+  transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* --- ③ History Screen & Session Detail --- */
+button.day {
+  appearance: none;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  cursor: default;
+  opacity: 0.72;
+  transition: transform 140ms ease, background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+button.day.has-session {
+  cursor: pointer;
+  opacity: 1;
+}
+
+button.day.has-session:active {
+  transform: scale(0.95);
+}
+
+button.day.today {
+  opacity: 1;
+  border-color: var(--accent);
+}
+
+button.day.is-selected {
+  opacity: 1;
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+button.day.is-selected::after {
+  background: #ffffff;
+}
+
+.history-date-filter[hidden] {
+  display: none !important;
+}
+
+.history-date-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--primary-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .history-date-filter {
+  background: rgba(99, 102, 241, 0.16);
+  border-color: rgba(129, 140, 248, 0.36);
+  color: var(--text);
+}
+
+.history-filter-clear-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.history-load-more-btn {
+  margin-top: 12px;
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.session-exercise-head-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.session-trend-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 140ms ease, background-color 160ms ease;
+}
+
+html[data-theme="dark"] .session-trend-btn {
+  background: rgba(99, 102, 241, 0.18);
+  border-color: rgba(129, 140, 248, 0.42);
+  color: #c7d2fe;
+}
+
+.session-trend-btn:active {
+  transform: scale(0.95);
+}
+
+html[data-theme="dark"] .workout-more-item:not(.is-danger).ghost-btn,
+html[data-theme="dark"] .workout-nav-btn.ghost-btn,
+html[data-theme="dark"] .sheet-override-controls .ghost-btn,
+html[data-theme="dark"] .sheet-program-actions .ghost-btn,
+html[data-theme="dark"] .history-filter-clear-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+html[data-theme="dark"] .workout-nav-btn.secondary-btn:not(.is-finish),
+html[data-theme="dark"] .workout-more-item.secondary-btn,
+html[data-theme="dark"] .sheet-program-day-row .secondary-btn,
+html[data-theme="dark"] .sheet-program-actions .secondary-btn,
+html[data-theme="dark"] .history-load-more-btn {
+  background: rgba(99, 102, 241, 0.2);
+  color: #e0e7ff;
+}
+
+html[data-theme="dark"] button.day {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] button.day.is-selected {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+/* =========================================================
+ * v0.5.2 Polish Pack (8 UX fixes + hero top row + selects)
+ * ========================================================= */
+
+/* 1. Lighter workout screen: slimmer timer + sticky footer + breathing room */
+#screen-workout {
+  padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+}
+
+#screen-workout.has-rest-timer {
+  padding-bottom: calc(196px + env(safe-area-inset-bottom, 0px));
+}
+
+#screen-workout .sets {
+  gap: 12px;
+  margin-top: 14px;
+}
+
+#screen-workout .set-row {
+  padding: 12px 10px;
+}
+
+.workout-sticky-footer {
+  padding: 7px 12px calc(7px + env(safe-area-inset-bottom, 0px));
+  gap: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.05);
+}
+
+html[data-theme="dark"] .workout-sticky-footer {
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.24);
+}
+
+.workout-nav-btn {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 12px;
+}
+
+.workout-nav-counter {
+  font-size: 13px;
+}
+
+#screen-workout .timer-card {
+  bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+  min-height: 42px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--line));
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.1);
+}
+
+html[data-theme="dark"] #screen-workout .timer-card {
+  border-color: rgba(129, 140, 248, 0.42);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+#screen-workout .timer-time {
+  font-size: 16px;
+}
+
+#screen-workout .timer-actions button {
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 9px;
+  font-size: 11px;
+}
+
+/* 2. Clean borderless back button (#navBackBtn) */
+.app-back-btn,
+#navBackBtn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  flex: 0 0 40px;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 10px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text);
+  font-size: 26px;
+  font-weight: 500;
+  transition: transform 120ms ease, opacity 140ms ease;
+}
+
+.app-back-btn:active,
+#navBackBtn:active {
+  transform: scale(0.92);
+  opacity: 0.65;
+  background: transparent !important;
+}
+
+/* 3. Home topbar spacing after slogan h1 removal + hero top row dedup */
+#screen-home .eyebrow#todayLabel {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+#screen-home .hero-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#screen-home #homeScheduleName[hidden] {
+  display: none !important;
+}
+
+#screen-home .hero h2#homeRoutineName {
+  position: relative;
+  z-index: 1;
+  margin-top: 12px;
+  font-size: 22px;
+  line-height: 1.25;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#screen-history .history-calendar-title,
+#screen-analysis > .section-title:first-child,
+#screen-settings > .section-title:first-child {
+  margin-top: 4px;
+}
+
+#screen-routine .routine-library {
+  margin-top: 4px;
+}
+
+/* 4. Set number background removed + roomier scrubber columns */
+.set-number,
+.set-row.done .set-number,
+html[data-theme="dark"] .set-number,
+html[data-theme="dark"] .set-row.done .set-number {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  width: 20px;
+  height: auto;
+  min-width: 18px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.set-row.done .set-number,
+html[data-theme="dark"] .set-row.done .set-number {
+  color: var(--good);
+}
+
+html[data-theme="dark"] .set-row.done .set-number {
+  color: #6ee7b7;
+}
+
+.set-row {
+  grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 42px;
+  gap: 8px;
+}
+
+.set-row.has-drag-handle {
+  grid-template-columns: 18px 20px minmax(0, 1fr) minmax(0, 1fr) 42px;
+  gap: 6px;
+}
+
+.set-row.has-drag-handle .set-number {
+  width: 20px;
+  height: auto;
+  font-size: 13px;
+}
+
+@media (max-width: 420px) {
+  .set-row.has-drag-handle {
+    grid-template-columns: 16px 18px minmax(0, 1fr) minmax(0, 1fr) 40px;
+    gap: 5px;
+  }
+
+  .set-row.has-drag-handle .set-number {
+    width: 18px;
+    height: auto;
+    font-size: 13px;
+  }
+
+  /* Stop old outer-arrow squeeze overrides */
+  #setList.show-set-details .set-row-wrap {
+    gap: 0;
+  }
+
+  #setList.show-set-details .set-row {
+    padding: 12px 10px;
+    gap: 5px;
+  }
+
+  #setList.show-set-details .set-row.has-drag-handle {
+    grid-template-columns: 16px 18px minmax(0, 1fr) minmax(0, 1fr) 40px;
+    gap: 5px;
+  }
+
+  #setList.show-set-details .set-number,
+  #setList.show-set-details .set-row.has-drag-handle .set-number {
+    width: 18px;
+    height: auto;
+    font-size: 13px;
+  }
+}
+
+/* 5. Calm #toggleSetOptions + cleaner expanded set card */
+#toggleSetOptions {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+#toggleSetOptions[aria-expanded="true"] {
+  background: var(--primary-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+}
+
+html[data-theme="dark"] #toggleSetOptions {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: var(--text);
+}
+
+html[data-theme="dark"] #toggleSetOptions[aria-expanded="true"] {
+  background: rgba(99, 102, 241, 0.2);
+  border-color: rgba(129, 140, 248, 0.48);
+  color: #c7d2fe;
+}
+
+#setOptionsHelp {
+  margin: 4px 2px 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.set-detail-fields {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+
+.set-detail-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.set-detail-move-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Move buttons live inside expanded details now, always crisp and readable */
+.set-detail-actions .set-move-btn,
+#setList.show-set-details .set-detail-actions .set-move-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 42px;
+  min-width: 42px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+html[data-theme="dark"] .set-detail-actions .set-move-btn,
+html[data-theme="dark"] #setList.show-set-details .set-detail-actions .set-move-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #f8fafc;
+}
+
+.set-detail-actions .set-move-btn:disabled {
+  opacity: 0.34;
+}
+
+.set-detail-actions .set-delete-btn {
+  min-height: 36px;
+  min-width: 56px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+/* Ensure custom-select triggers fit neatly in existing grid layouts */
+.sheet-override-controls .custom-select-wrap,
+.sheet-program-day-row .custom-select-wrap,
+.routine-schedule-row .custom-select-wrap,
+.exercise-analysis-head .custom-select-wrap {
+  min-width: 0;
+  width: 100%;
+}
+
+.exercise-analysis-head .custom-select-trigger {
+  min-height: 44px;
+  font-weight: 800;
+}
+
+.routine-library-field .custom-select-trigger {
+  font-weight: 800;
+}

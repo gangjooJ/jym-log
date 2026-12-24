@@ -33,6 +33,7 @@ def check(browser, root):
     el("#startWorkoutBtn").tap()
     el("#setList .set-done-btn").first.tap()
     snapshot = page.evaluate("JSON.stringify(JYMLog.workout.state)")
+    el("#workoutMoreBtn").tap()
     el("#manageWorkoutRoutines").tap()
     expect(el("#addExerciseBtn")).to_be_disabled()
     el("#createRoutineBtn").tap()
@@ -57,6 +58,7 @@ def check(browser, root):
     assert page.evaluate("JSON.stringify(JYMLog.workout.state)") == snapshot
     # Embedded browsers may suppress native confirm dialogs.
     page.evaluate("window.confirm = () => false")
+    el("#workoutMoreBtn").tap()
     el("#cancelWorkoutBtn").tap()
     expect(el("#cancelWorkoutDescription")).to_contain_text("완료한 1세트")
     el("#keepWorkoutBtn").tap()
@@ -75,6 +77,7 @@ def check(browser, root):
     el('#screen-summary [data-nav="home"]').tap()
     el("#startWorkoutBtn").tap()
     el("#setList .set-done-btn").first.tap()
+    el("#workoutMoreBtn").tap()
     el("#cancelWorkoutBtn").tap()
     el("#confirmCancelWorkoutBtn").tap()
     expect(el("#startWorkoutBtn")).to_be_visible()

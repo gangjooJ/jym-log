@@ -2,10 +2,29 @@
   window.JYMLog =
     window.JYMLog || {};
 
+  const SESSIONS_PAGE_SIZE = 10;
+
   let initialized = false;
   let navigate = null;
   let sessionsCache = [];
   let weekOffset = 0;
+  let visibleSessionCount = SESSIONS_PAGE_SIZE;
+  let selectedDateKey = null;
+
+  const historyDateFilterBar =
+    document.getElementById(
+      "historyDateFilterBar"
+    );
+
+  const historyDateFilterLabel =
+    document.getElementById(
+      "historyDateFilterLabel"
+    );
+
+  const clearHistoryDateFilterBtn =
+    document.getElementById(
+      "clearHistoryDateFilterBtn"
+    );
 
   const monthLabel =
     document.getElementById(
@@ -383,21 +402,39 @@
               classes.push("today");
             }
 
-            if (
+            const hasSession =
               sessionDateKeys.has(
                 dateKey
-              )
-            ) {
+              );
+
+            const isSelected =
+              selectedDateKey ===
+              dateKey;
+
+            if (hasSession) {
               classes.push(
                 "has-session"
               );
             }
 
+            if (isSelected) {
+              classes.push(
+                "is-selected"
+              );
+            }
+
             return `
-              <div class="${classes.join(" ")}">
+              <button
+                type="button"
+                class="${classes.join(" ")}"
+                data-date-key="${dateKey}"
+                aria-pressed="${String(isSelected)}"
+                aria-label="${date.getMonth() + 1}월 ${date.getDate()}일 ${weekday}요일${hasSession ? " (운동 기록 있음)" : ""}"
+                ${hasSession ? "" : "disabled"}
+              >
                 <small>${weekday}</small>
                 <strong>${date.getDate()}</strong>
-              </div>
+              </button>
             `;
           }
         )
@@ -455,6 +492,13 @@
     }
   }
 
+  function formatFilterDateLabel(dateKey) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ""));
+    if (!match) return String(dateKey || "");
+    const [, year, month, day] = match;
+    return `${year}년 ${Number(month)}월 ${Number(day)}일`;
+  }
+
   function renderSessions(
     sessions
   ) {
@@ -465,8 +509,28 @@
       return;
     }
 
-    const recentSessions =
-      sessions.slice(0, 3);
+    const filteredSessions =
+      selectedDateKey
+        ? sessions.filter(
+            (session) =>
+              session.completedAtMillis &&
+              getDateKey(session.completedAtMillis) === selectedDateKey
+          )
+        : sessions;
+
+    const displayedSessions =
+      filteredSessions.slice(0, visibleSessionCount);
+
+    const remainingCount =
+      Math.max(0, filteredSessions.length - displayedSessions.length);
+
+    if (historyDateFilterBar) {
+      historyDateFilterBar.hidden = !selectedDateKey;
+      if (selectedDateKey && historyDateFilterLabel) {
+        historyDateFilterLabel.textContent =
+          `${formatFilterDateLabel(selectedDateKey)} · ${filteredSessions.length}건`;
+      }
+    }
 
     sessionList.setAttribute(
       "aria-busy",
@@ -474,23 +538,31 @@
     );
 
     sessionCount.textContent =
-      `${recentSessions.length}회`;
+      selectedDateKey
+        ? `${filteredSessions.length}회 (필터)`
+        : `${sessions.length}회`;
 
     if (
-      recentSessions.length === 0
+      filteredSessions.length === 0
     ) {
-      sessionList.innerHTML = `
-        <div class="card history-state">
-          아직 완료한 운동 기록이 없습니다.<br>
-          운동을 완료하면 이곳에 표시됩니다.
-        </div>
-      `;
+      sessionList.innerHTML = selectedDateKey
+        ? `
+          <div class="card history-state">
+            선택한 날짜에 완료된 운동 기록이 없습니다.
+          </div>
+        `
+        : `
+          <div class="card history-state">
+            아직 완료한 운동 기록이 없습니다.<br>
+            운동을 완료하면 이곳에 표시됩니다.
+          </div>
+        `;
 
       return;
     }
 
-    sessionList.innerHTML =
-      recentSessions
+    const cardsHtml =
+      displayedSessions
         .map(
           (session) => {
             const scheduleContext =
@@ -595,6 +667,21 @@
           }
         )
         .join("");
+
+    const loadMoreHtml =
+      remainingCount > 0
+        ? `
+          <button
+            type="button"
+            class="secondary-btn full history-load-more-btn"
+            id="historyLoadMoreBtn"
+          >
+            이전 기록 더 보기 (${remainingCount}건 남음)
+          </button>
+        `
+        : "";
+
+    sessionList.innerHTML = cardsHtml + loadMoreHtml;
   }
 
   function normalizeRoutineValue(
@@ -1502,7 +1589,7 @@
       const sessions =
         await historyApi
           .loadRecentWorkoutSessions(
-            100
+            200
           );
 
       const integritySummary =
@@ -1766,9 +1853,21 @@
                     </p>
                   </div>
 
-                  <span class="session-exercise-count">
-                    ${exercise.status === "skipped" ? "건너뜀" : `${completedCount} / ${sets.length}세트`}
-                  </span>
+                  <div class="session-exercise-head-actions">
+                    <span class="session-exercise-count">
+                      ${exercise.status === "skipped" ? "건너뜀" : `${completedCount} / ${sets.length}세트`}
+                    </span>
+                    ${
+                      exercise.name && exercise.status !== "skipped"
+                        ? `<button
+                            type="button"
+                            class="session-trend-btn"
+                            data-trend-exercise="${escapeHtml(exercise.name)}"
+                            aria-label="${escapeHtml(exercise.name)} 추이 분석 보기"
+                          >추이 ↗</button>`
+                        : ""
+                    }
+                  </div>
                 </div>
 
                 <div class="session-set-list">
@@ -1941,7 +2040,13 @@
 
   function reset() {
     weekOffset = 0;
+    visibleSessionCount = SESSIONS_PAGE_SIZE;
+    selectedDateKey = null;
     sessionsCache = [];
+
+    if (historyDateFilterBar) {
+      historyDateFilterBar.hidden = true;
+    }
 
     renderCalendar(
       sessionsCache
@@ -1995,9 +2100,63 @@
       }
     );
 
+    calendar?.addEventListener(
+      "click",
+      (event) => {
+        const dayBtn = event.target.closest("[data-date-key]");
+        if (!dayBtn || dayBtn.disabled || !calendar.contains(dayBtn)) {
+          return;
+        }
+        const dateKey = dayBtn.dataset.dateKey;
+        if (!dateKey) {
+          return;
+        }
+        selectedDateKey = selectedDateKey === dateKey ? null : dateKey;
+        visibleSessionCount = SESSIONS_PAGE_SIZE;
+        renderCalendar(sessionsCache);
+        renderSessions(sessionsCache);
+      }
+    );
+
+    clearHistoryDateFilterBtn?.addEventListener(
+      "click",
+      () => {
+        if (!selectedDateKey) {
+          return;
+        }
+        selectedDateKey = null;
+        visibleSessionCount = SESSIONS_PAGE_SIZE;
+        renderCalendar(sessionsCache);
+        renderSessions(sessionsCache);
+      }
+    );
+
+    detailExerciseList?.addEventListener(
+      "click",
+      (event) => {
+        const trendBtn = event.target.closest("[data-trend-exercise]");
+        if (!trendBtn || !detailExerciseList.contains(trendBtn)) {
+          return;
+        }
+        const exerciseName = trendBtn.dataset.trendExercise;
+        if (!exerciseName) {
+          return;
+        }
+        window.JYMLog.analysisUI?.selectExercise?.(exerciseName);
+        navigate?.("analysis", { direction: "forward", scrollMode: "top" });
+      }
+    );
+
     sessionList?.addEventListener(
       "click",
       (event) => {
+        const loadMoreBtn = event.target.closest("#historyLoadMoreBtn");
+        if (loadMoreBtn && sessionList.contains(loadMoreBtn)) {
+          visibleSessionCount += SESSIONS_PAGE_SIZE;
+          renderSessions(sessionsCache);
+          return;
+        }
+
         const sessionCard =
           event.target.closest(
             "[data-session-id]"

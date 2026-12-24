@@ -18,6 +18,7 @@
   <script src="./js/viewport.js?v=v040"></script>
 
   <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/custom-select.css?v=v052" />
   <link rel="stylesheet" href="./css/progression.css" />
   <link rel="stylesheet" href="./css/progression-history.css" />
   <link rel="stylesheet" href="./css/progression-editor.css" />
@@ -133,6 +134,25 @@
         </span>
       </div>
 
+      <div class="workout-topbar-actions" id="workoutTopbarActions" hidden>
+        <button
+          type="button"
+          class="topbar-finish-btn"
+          id="finishWorkoutBtn"
+        >
+          완료
+        </button>
+        <button
+          type="button"
+          class="topbar-more-btn"
+          id="workoutMoreBtn"
+          aria-label="운동 더보기 메뉴"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+        >
+          ⋯
+        </button>
+      </div>
     </div>
   </header>
 
@@ -194,15 +214,21 @@
 
     <section class="screen active" id="screen-home">
       <div class="eyebrow" id="todayLabel"></div>
-      <h1 class="home-title">오늘도 한 세트씩 앞으로 갑니다.</h1>
 
-      <div class="hero" style="margin-top:18px">
+      <div class="hero">
         <img
           class="hero-watermark"
           src="./assets/jym-logo-white.svg"
           alt=""
           aria-hidden="true"
         />
+        <div
+          class="hero-program-strip"
+          id="homeProgramCard"
+          aria-label="진행 중인 프로그램"
+          hidden
+        ></div>
+
         <div class="hero-top">
           <span
             class="pill"
@@ -215,60 +241,19 @@
           <span
             class="pill"
             id="homeScheduleName"
+            hidden
           >
             직접 선택
           </span>
-        </div>
 
-        <div
-          class="today-routine-override"
-          aria-labelledby="todayRoutineOverrideLabel"
-        >
-          <label
-            id="todayRoutineOverrideLabel"
-            for="todayRoutineOverrideSelect"
+          <button
+            type="button"
+            class="hero-routine-change-btn"
+            id="openHomeRoutineSheetBtn"
+            aria-haspopup="dialog"
           >
-            오늘만 다른 루틴
-          </label>
-
-          <div class="today-routine-override-controls">
-            <select
-              id="todayRoutineOverrideSelect"
-              disabled
-            >
-              <option value="">
-                오늘 수행할 루틴 선택
-              </option>
-            </select>
-
-            <button
-              class="secondary-btn"
-              id="applyTodayRoutineOverrideBtn"
-              type="button"
-              disabled
-              aria-busy="false"
-            >
-              적용
-            </button>
-
-            <button
-              class="ghost-btn"
-              id="clearTodayRoutineOverrideBtn"
-              type="button"
-              disabled
-            >
-              해제
-            </button>
-          </div>
-
-          <p
-            class="today-routine-override-message"
-            id="todayRoutineOverrideMessage"
-            role="status"
-            aria-live="polite"
-          >
-            주간 일정은 유지되고 오늘 날짜에만 적용됩니다.
-          </p>
+            루틴 변경
+          </button>
         </div>
 
         <h2 id="homeRoutineName">
@@ -303,13 +288,6 @@
           운동 시작하기
         </button>
       </div>
-
-      <section
-        class="home-program-card"
-        id="homeProgramCard"
-        aria-label="진행 중인 프로그램"
-        hidden
-      ></section>
 
       <div class="section-title"><h2>오늘의 구성</h2><small>직전 기록 기반</small></div>
       <div class="exercise-list" id="homeExerciseList"></div>
@@ -681,8 +659,7 @@
       </div>
       <div class="progress-wrap"><div class="progress-bar" id="workoutProgress"></div></div>
       <div class="session-plan-toolbar">
-        <span id="workoutPlanStatus" style="font-size:12px;color:var(--muted)">오늘 운동 구성</span>
-        <button type="button" class="secondary-btn session-plan-open-btn" id="openSessionPlanBtn">오늘 운동 구성</button>
+        <span id="workoutPlanStatus" class="workout-plan-status">오늘 운동 구성</span>
       </div>
 
       <div class="card" id="workoutAllSkippedEmpty" hidden style="text-align:center;padding:24px 16px;margin:12px 0">
@@ -708,25 +685,14 @@
       <div class="sets" id="setList"></div>
       <button type="button" class="secondary-btn full" id="addSessionSetBtn" style="margin-top:8px;min-height:44px">+ 세트 추가</button>
 
-      <div class="action-row">
-        <button class="ghost-btn" id="prevExerciseBtn">이전 운동</button>
-        <button class="secondary-btn" id="nextExerciseBtn">다음 운동</button>
-      </div>
-      <button class="primary-btn full" style="margin-top:10px" id="finishWorkoutBtn">운동 완료하기</button>
-      <button type="button" class="secondary-btn full" style="margin-top:10px" id="manageWorkoutRoutines">운동 유지하고 루틴 관리</button>
-      <button type="button" class="ghost-btn full routine-delete-btn" style="margin-top:8px" id="cancelWorkoutBtn">이번 운동 취소</button>
-
       <div
         class="timer-card hidden"
         id="timerCard"
         aria-label="휴식 타이머"
         aria-hidden="true"
       >
-        <div>
-          <div class="timer-title">
-            휴식 중
-          </div>
-
+        <div class="timer-dock-info">
+          <span class="timer-title">휴식</span>
           <div
             class="timer-time"
             id="timerTime"
@@ -739,20 +705,16 @@
         </div>
 
         <div class="timer-actions">
-          <button
-            id="add30Btn"
-            type="button"
-          >
-            +30초
-          </button>
-
-          <button
-            id="stopTimerBtn"
-            type="button"
-          >
-            종료
-          </button>
+          <button id="sub15Btn" type="button">-15초</button>
+          <button id="add15Btn" type="button">+15초</button>
+          <button id="stopTimerBtn" class="timer-skip-btn" type="button">건너뛰기</button>
         </div>
+      </div>
+
+      <div class="workout-sticky-footer" id="workoutStickyFooter" aria-label="종목 이동">
+        <button type="button" class="ghost-btn workout-nav-btn" id="prevExerciseBtn">← 이전</button>
+        <div class="workout-nav-counter" id="workoutNavCounter" aria-live="polite">1 / 5</div>
+        <button type="button" class="secondary-btn workout-nav-btn" id="nextExerciseBtn">다음 →</button>
       </div>
     </section>
 
@@ -864,11 +826,6 @@
     </section>
 
     <section class="screen" id="screen-history">
-        <h1>
-          쌓인 기록이<br>
-          다음 운동을 만듭니다.
-        </h1>
-
         <div class="section-title history-calendar-title">
           <div>
             <h2 id="historyMonthLabel">
@@ -948,6 +905,11 @@
           <small id="historySessionCount">
             불러오는 중
           </small>
+        </div>
+
+        <div class="history-date-filter" id="historyDateFilterBar" hidden>
+          <span id="historyDateFilterLabel">선택 날짜 기록</span>
+          <button type="button" class="ghost-btn history-filter-clear-btn" id="clearHistoryDateFilterBtn">전체 보기</button>
         </div>
 
         <div
@@ -1094,11 +1056,6 @@
     </section>
 
     <section class="screen" id="screen-analysis">
-      <h1>
-        숫자는 적게,<br>
-        변화는 선명하게.
-      </h1>
-
       <div class="section-title">
         <h2>이번 주 요약</h2>
 
@@ -1308,12 +1265,9 @@
     </section>
 
     <section class="screen" id="screen-routine">
-      <h1>규칙은 유연하게,<br>운동은 일관되게.</h1>
-
       <div
         class="card routine-library"
         id="routineLibrary"
-        style="margin-top:18px"
       >
         <div id="workoutRoutineNotice" hidden>
           <p class="routine-library-message" id="workoutRoutineStatus" role="status"></p>
@@ -1498,7 +1452,6 @@
     </section>
 
     <section class="screen" id="screen-settings">
-      <h1 class="screen-title">내 운동 방식에 맞게 조정합니다.</h1>
       <div class="section-title">
   <h2>계정</h2>
   <small>Google 로그인</small>
@@ -2099,8 +2052,8 @@
     <h2 id="cancelWorkoutTitle">이번 운동을 취소할까요?</h2>
     <p class="navigation-sheet-description" id="cancelWorkoutDescription"></p>
     <div class="navigation-sheet-actions">
-      <button type="button" class="ghost-btn routine-delete-btn" id="confirmCancelWorkoutBtn">운동 취소 확정</button>
-      <button type="button" class="primary-btn" id="keepWorkoutBtn">계속 운동</button>
+      <button type="button" class="ghost-btn routine-delete-btn" id="confirmCancelWorkoutBtn">그만할게요</button>
+      <button type="button" class="primary-btn" id="keepWorkoutBtn">계속할게요</button>
     </div>
   </section>
 </div>
@@ -2223,7 +2176,7 @@
         id="stayWorkoutBtn"
         type="button"
       >
-        계속 운동
+        계속할게요
       </button>
 
       <button
@@ -2231,10 +2184,10 @@
         id="leaveWorkoutBtn"
         type="button"
       >
-        나가기
+        홈으로
       </button>
     </div>
-    <button type="button" class="ghost-btn full routine-delete-btn" style="margin-top:10px" id="cancelFromLeaveBtn">이번 운동 취소</button>
+    <button type="button" class="ghost-btn full routine-delete-btn" style="margin-top:10px" id="cancelFromLeaveBtn">그만할게요</button>
   </section>
 </div>
 
@@ -3053,6 +3006,119 @@
   </div>
 </div>
 
+<div
+  class="modal"
+  id="homeRoutineSheetModal"
+  data-layer="home-routine-sheet"
+  data-layer-backdrop
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="homeRoutineSheetTitle"
+  aria-hidden="true"
+>
+  <div class="sheet home-routine-sheet">
+    <div class="sheet-handle"></div>
+    <div class="home-routine-sheet-head">
+      <div>
+        <p class="eyebrow">오늘의 계획</p>
+        <h2 id="homeRoutineSheetTitle">루틴 변경</h2>
+      </div>
+      <button
+        type="button"
+        class="exercise-editor-close"
+        id="closeHomeRoutineSheetBtn"
+        aria-label="루틴 변경 창 닫기"
+      >
+        ×
+      </button>
+    </div>
+
+    <div class="home-routine-sheet-section">
+      <label class="home-routine-sheet-label" for="todayRoutineOverrideSelect">
+        오늘만 다른 루틴
+      </label>
+      <div class="today-routine-override-controls sheet-override-controls">
+        <select id="todayRoutineOverrideSelect" disabled>
+          <option value="">오늘 수행할 루틴 선택</option>
+        </select>
+        <button
+          class="primary-btn"
+          id="applyTodayRoutineOverrideBtn"
+          type="button"
+          disabled
+          aria-busy="false"
+        >
+          적용
+        </button>
+        <button
+          class="ghost-btn"
+          id="clearTodayRoutineOverrideBtn"
+          type="button"
+          disabled
+        >
+          해제
+        </button>
+      </div>
+      <p
+        class="today-routine-override-message sheet-override-message"
+        id="todayRoutineOverrideMessage"
+        role="status"
+        aria-live="polite"
+      >
+        주간 일정은 유지되고 오늘 날짜에만 적용됩니다.
+      </p>
+    </div>
+
+    <div class="home-routine-sheet-section" id="homeRoutineSheetProgramSection" hidden>
+      <div class="home-routine-sheet-label">진행 중인 프로그램</div>
+      <div id="homeRoutineSheetProgramBody"></div>
+    </div>
+  </div>
+</div>
+
+<div
+  class="modal"
+  id="workoutMoreModal"
+  data-layer="workout-more"
+  data-layer-backdrop
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="workoutMoreTitle"
+  aria-hidden="true"
+>
+  <div class="sheet workout-more-sheet">
+    <div class="sheet-handle"></div>
+    <div class="home-routine-sheet-head">
+      <div>
+        <p class="eyebrow">운동 진행</p>
+        <h2 id="workoutMoreTitle">더보기 메뉴</h2>
+      </div>
+      <button
+        type="button"
+        class="exercise-editor-close"
+        id="closeWorkoutMoreBtn"
+        aria-label="더보기 메뉴 닫기"
+      >
+        ×
+      </button>
+    </div>
+    <div class="workout-more-actions">
+      <button type="button" class="secondary-btn full workout-more-item" id="openSessionPlanBtn">
+        <span>오늘 운동 구성</span>
+        <span aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="ghost-btn full workout-more-item" id="manageWorkoutRoutines">
+        <span>운동 유지하고 루틴 관리</span>
+        <span aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="ghost-btn full workout-more-item is-danger routine-delete-btn" id="cancelWorkoutBtn">
+        <span>이번 운동 취소</span>
+        <span aria-hidden="true">›</span>
+      </button>
+    </div>
+  </div>
+</div>
+
 <dialog id="exerciseGuideDialog" aria-labelledby="exerciseGuideTitle">
   <div class="guide-head">
     <strong id="exerciseGuideTitle"></strong>
@@ -3075,6 +3141,7 @@
 <script src="./js/exercise-guide-ui.js"></script>
 <script src="./js/exercise-catalog-ui.js?v=v040"></script>
 <script src="./js/numeric-scrubber.js?v=v040"></script>
+<script src="./js/custom-select.js?v=v052"></script>
 <script src="./js/progression-policy.js"></script>
 <script src="./js/program-periodization.js?v=v050"></script>
 <script src="./js/workout.js?v=v040"></script>
