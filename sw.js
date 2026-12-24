@@ -38,6 +38,7 @@ const APP_SHELL = [
   "./js/sync.js?v=v040",
   "./js/progression-history.js",
   "./js/history-ui.js",
+  "./js/analysis-charts.js",
   "./js/analysis-ui.js?v=v040",
   "./js/sync-conflict-ui.js?v=v040",
   "./js/sessions.js",
