@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "http://127.0.0.1:8777"
 MODULES = ("config", "layer-manager", "app-dialog", "storage", "exercise-catalog", "exercise-guides", "exercise-guide-ui", "exercise-catalog-ui",
-           "numeric-scrubber", "progression-policy", "workout", "progression-engine", "routine-ui", "workout-ui", "history-ui")
+           "numeric-scrubber", "custom-select", "progression-policy", "workout", "progression-engine", "routine-ui", "workout-ui", "history-ui")
 VIEWS = {"chromium": [(360, 800), (412, 915)], "webkit": [(375, 812), (390, 844)]}
 
 
@@ -89,6 +89,9 @@ def check(browser, engine, width, height, output):
         modal = page.locator("#exerciseEditorModal")
         expect(modal).to_be_visible()
         assert not page.locator("#exerciseGuideDialog iframe").count()
+        catalog_details = page.locator("#exerciseCatalogDetails")
+        if catalog_details.evaluate("el => !el.open"):
+            catalog_details.locator("> summary").tap()
         search=page.locator("#exerciseCatalogSearchInput")
         search.fill("벤치프레스")
         filt=page.locator("#exerciseCatalogEquipmentFilter")
@@ -115,6 +118,7 @@ def check(browser, engine, width, height, output):
         page.locator("#exerciseEquipmentInput").select_option("barbell")
         search.fill("")
         filt.select_option("all")
+        page.locator("#exerciseEditorTabAdvanced").tap()
         kind = page.locator("#exerciseIncrementKind")
         expect(kind).to_have_value("direct")
         goal = page.locator("#exerciseGoalInput")
@@ -143,14 +147,18 @@ def check(browser, engine, width, height, output):
         expect(preview).to_contain_text("목표 중량")
         weights.fill("90, 82.5, 80, 75, 80")
         expect(preview).to_contain_text("4단계")
+        page.locator("#exerciseEditorTabBasic").tap()
         for direction, value in [(1, "82.5"), (1, "90"), (1, "90"), (-1, "82.5"), (-1, "80"), (-1, "75"), (1, "80")]:
             weight.locator("..").locator(f'[data-step-direction="{direction}"]').tap()
             expect(weight).to_have_value(value)
             if value == "90":
+                page.locator("#exerciseEditorTabAdvanced").tap()
                 expect(preview).to_contain_text("최고 중량")
+                page.locator("#exerciseEditorTabBasic").tap()
         page.locator("#saveExerciseEditorBtn").tap()
         expect(modal).to_be_hidden()
         edit.tap()
+        page.locator("#exerciseEditorTabAdvanced").tap()
         expect(kind).to_have_value("list")
         expect(weights).to_have_value("75, 80, 82.5, 90")
         expect(preview).to_contain_text("80 → 82.5kg")
@@ -159,6 +167,7 @@ def check(browser, engine, width, height, output):
         picker.tap()
         field.fill("1.25")
         field.blur()
+        page.locator("#exerciseEditorTabBasic").tap()
         weight.locator("..").locator('[data-step-direction="1"]').tap()
         expect(weight).to_have_value("82.5")
         weight.locator("..").locator('[data-step-direction="-1"]').tap()
@@ -167,6 +176,7 @@ def check(browser, engine, width, height, output):
         expect(modal).to_be_hidden()
         assert page.evaluate("window.testSaved") == {"index": 0, "kind": "plates", "increment": 2.5}
         edit.tap()
+        page.locator("#exerciseEditorTabAdvanced").tap()
         expect(kind).to_have_value("plates")
         expect(goal).to_have_value("strength")
         expect(mode_picker).to_have_value("adaptive")

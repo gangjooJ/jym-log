@@ -68,6 +68,11 @@
       "exerciseTemplateSummary"
     );
 
+  const summaryChip =
+    document.getElementById(
+      "exerciseCatalogSummaryChip"
+    );
+
   const customButton =
     document.getElementById(
       "useCustomExerciseBtn"
@@ -278,6 +283,10 @@
           "카탈로그의 이름 또는 별칭과 정확히 일치합니다.",
           "연결 후 운동 설정을 저장해야 실제로 반영됩니다."
         ].join(" ");
+    }
+
+    if (summaryChip) {
+      summaryChip.textContent = "연결 가능";
     }
 
     suggestionElement
@@ -653,6 +662,11 @@
       "운동 이름, 부위, 장비와 중량 조절 간격을 직접 설정합니다."
     );
 
+    if (summaryChip) {
+      summaryChip.textContent =
+        source === "legacy" ? "직접 입력(기존)" : "직접 입력";
+    }
+
     renderResults();
   }
 
@@ -727,6 +741,10 @@
       template.name,
       `${bodyPartLabel} 운동 템플릿 · 실제 장비는 아래에서 자유롭게 선택`
     );
+
+    if (summaryChip) {
+      summaryChip.textContent = template.name;
+    }
 
     renderResults();
 
@@ -1069,6 +1087,10 @@
             "기존 직접 입력 운동",
             "현재 운동 이름과 설정을 그대로 유지합니다."
           );
+
+          if (summaryChip) {
+            summaryChip.textContent = "직접 입력(기존)";
+          }
         }
       );
 

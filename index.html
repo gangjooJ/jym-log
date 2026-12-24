@@ -17,8 +17,8 @@
   <script src="./js/theme.js?v=v040"></script>
   <script src="./js/viewport.js?v=v040"></script>
 
-  <link rel="stylesheet" href="./css/style.css" />
-  <link rel="stylesheet" href="./css/custom-select.css?v=v052" />
+  <link rel="stylesheet" href="./css/style.css?v=v053" />
+  <link rel="stylesheet" href="./css/custom-select.css?v=v053" />
   <link rel="stylesheet" href="./css/progression.css" />
   <link rel="stylesheet" href="./css/progression-history.css" />
   <link rel="stylesheet" href="./css/progression-editor.css" />
@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="./css/numeric-scrubber.css?v=v040" />
   <link rel="stylesheet" href="./css/program-periodization.css?v=v050" />
   <link rel="stylesheet" href="./css/exercise-guide.css" />
+  <link rel="stylesheet" href="./css/modal-system.css?v=v053" />
 </head>
 
 <body>
@@ -653,7 +654,7 @@
           <span class="session-badge is-replaced" id="workoutEntryStatusBadge" hidden style="margin-top:6px">부분 교체(보존)</span>
         </div>
         <div class="workout-guide-action">
-          <span class="pill" style="background:#fff;color:#374151" id="elapsed">00:00</span>
+          <span class="pill workout-elapsed-pill" id="elapsed">00:00</span>
           <button type="button" class="guide-button" id="workoutGuide" aria-haspopup="dialog" hidden>3D 가이드</button>
         </div>
       </div>
@@ -1325,63 +1326,7 @@
         </p>
       </div>
 
-      <section
-        class="program-panel"
-        id="programPanel"
-        aria-label="프로그램 및 주기화 관리"
-      ></section>
-
-      <div
-        class="section-title routine-schedule-title"
-      >
-        <h2>주간 운동 일정</h2>
-        <small>요일별 자동 선택</small>
-      </div>
-
-      <section
-        class="card routine-schedule-card"
-        aria-labelledby="routineScheduleTitle"
-      >
-        <div class="routine-schedule-head">
-          <div>
-            <strong id="routineScheduleTitle">
-              이번 주 계획
-            </strong>
-
-            <p>
-              루틴 지정일에는 앱을 열 때 해당 루틴으로 자동 전환됩니다.
-            </p>
-          </div>
-        </div>
-
-        <div
-          class="routine-schedule-grid"
-          id="routineScheduleGrid"
-          aria-live="polite"
-        >
-          일정을 불러오고 있습니다.
-        </div>
-
-        <button
-          class="primary-btn full"
-          id="saveRoutineScheduleBtn"
-          type="button"
-          aria-busy="false"
-        >
-          주간 일정 저장
-        </button>
-
-        <p
-          class="routine-schedule-message"
-          id="routineScheduleMessage"
-          role="status"
-          aria-live="polite"
-        >
-          주간 일정을 불러오고 있습니다.
-        </p>
-      </section>
-
-      <div class="section-title">
+      <div class="section-title routine-exercises-head">
         <h2 id="routineNameLabel">
           가슴 · 팔 A
         </h2>
@@ -1390,65 +1335,134 @@
           5개 운동
         </small>
       </div>
-      <form
-        class="card routine-info-editor"
-        id="routineInfoForm"
-      >
-        <div class="routine-editor-field">
-          <label for="routineNameInput">
-            루틴 이름
-          </label>
-
-          <input
-            id="routineNameInput"
-            type="text"
-            maxlength="30"
-            autocomplete="off"
-            placeholder="예: 가슴 · 팔 A"
-          >
-        </div>
-
-        <div class="routine-editor-field">
-          <label for="routineDescriptionInput">
-            루틴 설명
-          </label>
-
-          <input
-            id="routineDescriptionInput"
-            type="text"
-            maxlength="60"
-            autocomplete="off"
-            placeholder="예: 벤치프레스 중심"
-          >
-        </div>
-
-        <button
-          class="primary-btn full"
-          id="saveRoutineInfoBtn"
-          type="submit"
-        >
-          루틴 정보 저장
-        </button>
-
-        <p
-          class="routine-editor-message"
-          id="routineEditorMessage"
-          role="status"
-          aria-live="polite"
-        >
-          루틴 이름과 설명을 변경할 수 있습니다.
-        </p>
-      </form>
 
       <div id="routineList"></div>
       <button
-        class="secondary-btn full"
-        style="margin-top:12px"
+        class="secondary-btn full routine-add-exercise-btn"
         id="addExerciseBtn"
         type="button"
       >
         + 운동 추가
       </button>
+
+      <details
+        class="card routine-collapsible-card"
+        id="routineInfoDetails"
+      >
+        <summary class="routine-collapsible-summary">
+          <span>루틴 이름 · 설명 편집</span>
+          <small id="routineInfoSummaryMeta">이름·설명 변경</small>
+        </summary>
+        <div class="routine-collapsible-body">
+          <form
+            class="routine-info-editor"
+            id="routineInfoForm"
+          >
+            <div class="routine-editor-field">
+              <label for="routineNameInput">
+                루틴 이름
+              </label>
+
+              <input
+                id="routineNameInput"
+                type="text"
+                maxlength="30"
+                autocomplete="off"
+                placeholder="예: 가슴 · 팔 A"
+              >
+            </div>
+
+            <div class="routine-editor-field">
+              <label for="routineDescriptionInput">
+                루틴 설명
+              </label>
+
+              <input
+                id="routineDescriptionInput"
+                type="text"
+                maxlength="60"
+                autocomplete="off"
+                placeholder="예: 벤치프레스 중심"
+              >
+            </div>
+
+            <button
+              class="primary-btn full"
+              id="saveRoutineInfoBtn"
+              type="submit"
+            >
+              루틴 정보 저장
+            </button>
+
+            <p
+              class="routine-editor-message"
+              id="routineEditorMessage"
+              role="status"
+              aria-live="polite"
+            >
+              루틴 이름과 설명을 변경할 수 있습니다.
+            </p>
+          </form>
+        </div>
+      </details>
+
+      <details
+        class="card routine-collapsible-card"
+        id="routineScheduleDetails"
+      >
+        <summary class="routine-collapsible-summary">
+          <span>주간 운동 일정</span>
+          <small id="routineScheduleSummaryMeta">요일별 자동 선택</small>
+        </summary>
+        <section
+          class="routine-collapsible-body routine-schedule-card"
+          aria-labelledby="routineScheduleTitle"
+        >
+          <div class="routine-schedule-head">
+            <div>
+              <strong id="routineScheduleTitle">
+                이번 주 계획
+              </strong>
+
+              <p>
+                루틴 지정일에는 앱을 열 때 해당 루틴으로 자동 전환됩니다.
+              </p>
+            </div>
+          </div>
+
+          <div
+            class="routine-schedule-grid"
+            id="routineScheduleGrid"
+            aria-live="polite"
+          >
+            일정을 불러오고 있습니다.
+          </div>
+
+          <button
+            class="primary-btn full"
+            id="saveRoutineScheduleBtn"
+            type="button"
+            aria-busy="false"
+          >
+            주간 일정 저장
+          </button>
+
+          <p
+            class="routine-schedule-message"
+            id="routineScheduleMessage"
+            role="status"
+            aria-live="polite"
+          >
+            주간 일정을 불러오고 있습니다.
+          </p>
+        </section>
+      </details>
+
+      <section
+        class="program-panel"
+        id="programPanel"
+        aria-label="프로그램 및 주기화 관리"
+      ></section>
     </section>
 
     <section class="screen" id="screen-settings">
@@ -1957,6 +1971,7 @@
 <div
   class="app-error-modal hidden"
   id="appErrorModal"
+  data-modal-variant="editor"
   role="dialog"
   aria-modal="true"
   aria-labelledby="appErrorTitle"
@@ -2044,10 +2059,11 @@
 </div>
 
 <div class="navigation-modal" id="cancelWorkoutModal" data-layer="cancel-workout"
+     data-modal-variant="dialog"
      role="alertdialog" aria-modal="true" aria-hidden="true"
      aria-labelledby="cancelWorkoutTitle" aria-describedby="cancelWorkoutDescription">
   <div class="navigation-modal-backdrop" data-layer-backdrop></div>
-  <section class="navigation-sheet" style="max-height:90dvh;overflow:auto;overflow-wrap:anywhere">
+  <section class="navigation-sheet">
     <p class="eyebrow">운동 기록</p>
     <h2 id="cancelWorkoutTitle">이번 운동을 취소할까요?</h2>
     <p class="navigation-sheet-description" id="cancelWorkoutDescription"></p>
@@ -2059,10 +2075,11 @@
 </div>
 
 <div class="navigation-modal" id="confirmSetDeleteModal" data-layer="confirm-set-delete"
+     data-modal-variant="dialog"
      role="alertdialog" aria-modal="true" aria-hidden="true"
      aria-labelledby="confirmSetDeleteTitle" aria-describedby="confirmSetDeleteDescription">
   <div class="navigation-modal-backdrop" data-layer-backdrop></div>
-  <section class="navigation-sheet" style="max-height:90dvh;overflow:auto;overflow-wrap:anywhere">
+  <section class="navigation-sheet">
     <p class="eyebrow">세트 삭제</p>
     <h2 id="confirmSetDeleteTitle">완료한 세트를 삭제할까요?</h2>
     <p class="navigation-sheet-description" id="confirmSetDeleteDescription"></p>
@@ -2074,10 +2091,12 @@
 </div>
 
 <div class="navigation-modal" id="sessionPlanModal" data-layer="session-plan"
+     data-modal-variant="sheet"
      role="dialog" aria-modal="true" aria-hidden="true"
      aria-labelledby="sessionPlanTitle">
   <div class="navigation-modal-backdrop" data-layer-backdrop></div>
-  <section class="navigation-sheet" style="max-height:90dvh;overflow:auto;overflow-wrap:anywhere">
+  <section class="navigation-sheet">
+    <div class="sheet-handle"></div>
     <p class="eyebrow">오늘 운동</p>
     <h2 id="sessionPlanTitle">오늘 운동 구성</h2>
     <p class="navigation-sheet-description">
@@ -2092,10 +2111,11 @@
 </div>
 
 <div class="navigation-modal" id="sessionExercisePickerModal" data-layer="session-exercise-picker"
+     data-modal-variant="editor"
      role="dialog" aria-modal="true" aria-hidden="true"
      aria-labelledby="sessionExercisePickerTitle">
   <div class="navigation-modal-backdrop" data-layer-backdrop></div>
-  <section class="navigation-sheet" style="max-height:90dvh;overflow:auto;overflow-wrap:anywhere">
+  <section class="navigation-sheet">
     <p class="eyebrow">오늘 운동 변경</p>
     <h2 id="sessionExercisePickerTitle">종목 교체</h2>
     <div class="session-picker-field">
@@ -2141,6 +2161,7 @@
   class="navigation-modal"
   id="leaveWorkoutModal"
   data-layer="leave-workout"
+  data-modal-variant="dialog"
   role="dialog"
   aria-modal="true"
   aria-labelledby="leaveWorkoutTitle"
@@ -2195,6 +2216,7 @@
   class="exercise-editor-modal hidden"
   id="exerciseEditorModal"
   data-layer="exercise-editor"
+  data-modal-variant="editor"
   data-layer-backdrop
   role="dialog"
   aria-modal="true"
@@ -2202,28 +2224,60 @@
   aria-hidden="true"
 >
   <div class="exercise-editor-sheet">
-    <div class="exercise-editor-head">
-      <div>
-        <p class="eyebrow">
-          운동 설정
-        </p>
+    <div class="exercise-editor-top">
+      <div class="exercise-editor-head">
+        <div>
+          <p class="eyebrow">
+            운동 설정
+          </p>
 
-        <h2 id="exerciseEditorTitle">
-          운동 편집
-        </h2>
+          <h2 id="exerciseEditorTitle">
+            운동 편집
+          </h2>
+        </div>
+
+        <button
+          class="exercise-editor-close modal-close-btn"
+          id="closeExerciseEditorBtn"
+          type="button"
+          aria-label="운동 편집 닫기"
+        >
+          ×
+        </button>
       </div>
 
-      <button
-        class="exercise-editor-close"
-        id="closeExerciseEditorBtn"
-        type="button"
-        aria-label="운동 편집 닫기"
+      <div
+        class="exercise-editor-tabs"
+        id="exerciseEditorTabs"
+        role="tablist"
+        aria-label="운동 설정 탭"
       >
-        ×
-      </button>
+        <button
+          type="button"
+          class="exercise-editor-tab is-active"
+          id="exerciseEditorTabBasic"
+          role="tab"
+          aria-selected="true"
+          aria-controls="exerciseEditorPanelBasic"
+          data-editor-tab="basic"
+        >
+          기본 설정
+        </button>
+        <button
+          type="button"
+          class="exercise-editor-tab"
+          id="exerciseEditorTabAdvanced"
+          role="tab"
+          aria-selected="false"
+          aria-controls="exerciseEditorPanelAdvanced"
+          data-editor-tab="advanced"
+        >
+          증량 · 세트별
+        </button>
+      </div>
     </div>
 
-    <form id="exerciseEditorForm">
+    <form id="exerciseEditorForm" novalidate>
       <input
         id="exerciseTemplateIdInput"
         type="hidden"
@@ -2236,482 +2290,522 @@
         value="custom"
       >
 
-      <section
-        class="exercise-catalog-panel"
-        aria-labelledby="exerciseCatalogTitle"
-      >
-        <div class="exercise-catalog-head">
-          <strong id="exerciseCatalogTitle">
-            운동 종목 선택
-          </strong>
+      <div class="exercise-editor-body" id="exerciseEditorBody">
+        <div
+          class="exercise-editor-panel"
+          id="exerciseEditorPanelBasic"
+          role="tabpanel"
+          aria-labelledby="exerciseEditorTabBasic"
+          data-editor-panel="basic"
+        >
+          <details class="exercise-catalog-details" id="exerciseCatalogDetails">
+            <summary class="exercise-catalog-summary">
+              <span class="exercise-catalog-summary-title">종목 카탈로그</span>
+              <span class="exercise-catalog-summary-right">
+                <span class="exercise-catalog-summary-chip" id="exerciseCatalogSummaryChip">직접 입력</span>
+                <span class="exercise-catalog-summary-chevron" aria-hidden="true">▾</span>
+              </span>
+            </summary>
+
+            <section
+              class="exercise-catalog-panel"
+              aria-labelledby="exerciseCatalogTitle"
+            >
+              <div class="exercise-catalog-head">
+                <strong id="exerciseCatalogTitle">
+                  운동 종목 선택
+                </strong>
+
+                <button
+                  class="ghost-btn"
+                  id="useCustomExerciseBtn"
+                  type="button"
+                >
+                  직접 입력
+                </button>
+              </div>
+
+              <input
+                class="exercise-catalog-search"
+                id="exerciseCatalogSearchInput"
+                type="search"
+                autocomplete="off"
+                enterkeyhint="search"
+                placeholder="운동 이름 검색"
+                aria-label="운동 종목 검색"
+              >
+
+              <div class="exercise-catalog-filters">
+                <select
+                  id="exerciseCatalogBodyPartFilter"
+                  aria-label="운동 부위 필터"
+                ></select>
+
+                <select
+                  id="exerciseCatalogEquipmentFilter"
+                  aria-label="추천 장비 필터"
+                ></select>
+              </div>
+
+              <div
+                class="exercise-catalog-views"
+                role="group"
+                aria-label="운동 빠른 보기"
+              >
+                <button
+                  class="exercise-catalog-view is-active"
+                  id="showAllExerciseCatalogBtn"
+                  type="button"
+                  data-catalog-view="all"
+                  aria-pressed="true"
+                >
+                  전체
+                </button>
+
+                <button
+                  class="exercise-catalog-view"
+                  id="showFavoriteExerciseCatalogBtn"
+                  type="button"
+                  data-catalog-view="favorites"
+                  aria-pressed="false"
+                >
+                  즐겨찾기
+                  <span id="favoriteExerciseCount">
+                    0
+                  </span>
+                </button>
+
+                <button
+                  class="exercise-catalog-view"
+                  id="showRecentExerciseCatalogBtn"
+                  type="button"
+                  data-catalog-view="recent"
+                  aria-pressed="false"
+                >
+                  최근
+                  <span id="recentExerciseCount">
+                    0
+                  </span>
+                </button>
+              </div>
+
+              <div
+                class="exercise-catalog-results"
+                id="exerciseCatalogResults"
+                role="listbox"
+                aria-label="검색된 운동 종목"
+              ></div>
+
+              <p
+                class="exercise-catalog-message"
+                id="exerciseCatalogResultMessage"
+                role="status"
+                aria-live="polite"
+              ></p>
+
+              <div
+                class="exercise-template-summary"
+                id="exerciseTemplateSummary"
+              >
+                <strong>운동을 선택해 주세요.</strong>
+                <span>
+                  목록에 없는 운동은 직접 입력할 수 있습니다.
+                </span>
+              </div>
+
+              <section
+                class="exercise-template-suggestion hidden"
+                id="exerciseTemplateSuggestion"
+                aria-live="polite"
+              >
+                <div class="exercise-template-suggestion-copy">
+                  <strong id="exerciseTemplateSuggestionTitle">
+                    연결 가능한 운동 종목
+                  </strong>
+
+                  <span id="exerciseTemplateSuggestionDescription">
+                    기존 운동 이름과 일치하는 종목을 확인하고 있습니다.
+                  </span>
+                </div>
+
+                <div class="exercise-template-suggestion-actions">
+                  <button
+                    class="ghost-btn"
+                    id="dismissExerciseTemplateSuggestionBtn"
+                    type="button"
+                  >
+                    직접 입력 유지
+                  </button>
+
+                  <button
+                    class="secondary-btn"
+                    id="acceptExerciseTemplateSuggestionBtn"
+                    type="button"
+                  >
+                    종목 연결
+                  </button>
+                </div>
+              </section>
+            </section>
+          </details>
+
+          <div class="exercise-editor-field full">
+            <label for="exerciseNameInput">
+              운동 이름
+            </label>
+
+            <input
+              id="exerciseNameInput"
+              type="text"
+              maxlength="30"
+              autocomplete="off"
+              required
+            >
+          </div>
+
+          <div
+            class="exercise-editor-grid exercise-metadata-grid"
+          >
+            <div class="exercise-editor-field">
+              <label for="exerciseEquipmentInput">
+                사용 장비
+              </label>
+
+              <select
+                id="exerciseEquipmentInput"
+                required
+              ></select>
+            </div>
+
+            <div class="exercise-editor-field">
+              <label for="exercisePrimaryBodyPartInput">
+                주요 운동 부위
+              </label>
+
+              <select
+                id="exercisePrimaryBodyPartInput"
+                required
+              ></select>
+            </div>
+          </div>
+
+          <div class="exercise-editor-grid">
+            <div class="exercise-editor-field">
+              <label for="exerciseWeightInput">
+                목표 중량(kg)
+              </label>
+
+              <input
+                id="exerciseWeightInput"
+                type="number"
+                min="0"
+                max="1000"
+                step="any"
+                inputmode="decimal"
+                data-numeric-scrubber
+                data-scrubber-unit="kg"
+                data-scrubber-step-input="exerciseTotalIncrement"
+                required
+              >
+            </div>
+
+            <div class="exercise-editor-field">
+              <label for="exerciseSetsInput">
+                세트 수
+              </label>
+
+              <input
+                id="exerciseSetsInput"
+                type="number"
+                min="1"
+                max="20"
+                step="1"
+                inputmode="numeric"
+                data-numeric-scrubber
+                data-scrubber-unit="세트"
+                data-scrubber-step="1"
+                required
+              >
+            </div>
+
+            <div class="exercise-editor-field">
+              <label for="exerciseMinRepsInput">
+                최소 반복
+              </label>
+
+              <input
+                id="exerciseMinRepsInput"
+                type="number"
+                min="1"
+                max="100"
+                step="1"
+                inputmode="numeric"
+                data-numeric-scrubber
+                data-scrubber-unit="회"
+                data-scrubber-step="1"
+                required
+              >
+            </div>
+
+            <div class="exercise-editor-field">
+              <label for="exerciseMaxRepsInput">
+                최대 반복
+              </label>
+
+              <input
+                id="exerciseMaxRepsInput"
+                type="number"
+                min="1"
+                max="100"
+                step="1"
+                inputmode="numeric"
+                data-numeric-scrubber
+                data-scrubber-unit="회"
+                data-scrubber-step="1"
+                required
+              >
+            </div>
+
+            <div class="exercise-editor-field full">
+              <label for="exerciseRestInput">
+                휴식 시간(초)
+              </label>
+
+              <input
+                id="exerciseRestInput"
+                type="number"
+                min="0"
+                max="1800"
+                step="1"
+                inputmode="numeric"
+                data-numeric-scrubber
+                data-scrubber-unit="초"
+                data-scrubber-step="15"
+                required
+              >
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="exercise-editor-panel"
+          id="exerciseEditorPanelAdvanced"
+          role="tabpanel"
+          aria-labelledby="exerciseEditorTabAdvanced"
+          data-editor-panel="advanced"
+          hidden
+        >
+          <div class="exercise-editor-stack">
+            <div class="exercise-editor-field">
+              <label for="exerciseGoalInput">운동 목적</label>
+              <select id="exerciseGoalInput">
+                <option value="unspecified">미지정</option>
+                <option value="strength">근력 향상</option>
+                <option value="hypertrophy">근비대</option>
+                <option value="powerbuilding">파워빌딩</option>
+              </select>
+            </div>
+
+            <div class="exercise-editor-field">
+              <label for="exerciseTypeInput">
+                진행 방식
+              </label>
+
+              <select id="exerciseTypeInput">
+                <option value="load">
+                  고정 반복형 (중량 증가)
+                </option>
+
+                <option value="rep-range">
+                  반복 범위형
+                </option>
+
+                <option value="stage">
+                  반복 단계형
+                </option>
+
+                <option value="manual">
+                  수동 관리형
+                </option>
+              </select>
+            </div>
+
+            <div class="exercise-editor-field">
+              <label for="exerciseRecommendationMode">다음 운동 추천</label>
+              <select id="exerciseRecommendationMode" aria-describedby="exerciseProgressionHelp">
+                <option value="legacy">기존 방식</option>
+                <option value="adaptive">자동 추천 · 작업 세트 기준</option>
+              </select>
+              <small
+                class="progression-editor-help"
+                id="exerciseProgressionHelp"
+              >
+                목표 세트와 반복을 달성하면 설정한 중량만큼 증가합니다.
+              </small>
+            </div>
+          </div>
+
+          <div class="exercise-editor-field full">
+            <label for="exerciseIncrementKind">이 운동의 중량 조절 기준</label>
+            <select id="exerciseIncrementKind">
+              <option value="direct">직접 설정 · 총 증량</option>
+              <option value="plates">원판 · 양쪽에 한 장씩</option>
+              <option value="dumbbell">덤벨 · 한 손 기준</option>
+              <option value="cable">케이블 · 표시 중량</option>
+              <option value="machine">머신 · 표시 중량</option>
+              <option value="list">사용 가능한 중량 목록 · 불규칙 간격</option>
+            </select>
+            <div id="weightListFields" hidden>
+              <label for="exerciseWeightList">사용 가능한 중량(kg)</label>
+              <input type="text" id="exerciseWeightList" placeholder="10, 12.5, 15, 17.5, 20, 25"
+                maxlength="4000" autocomplete="off" aria-describedby="weightListHint exerciseIncrementPreview">
+              <small id="weightListHint">쉼표나 공백으로 구분하세요. 덤벨은 한 손, 바벨은 총중량, 케이블과 머신은 표시 중량을 입력하세요.</small>
+            </div>
+            <div id="fixedStepFields">
+              <label for="exerciseIncrementInput" id="exerciseIncrementLabel">총 증량(kg)</label>
+              <input id="exerciseTotalIncrement" type="hidden">
+
+              <input
+                id="exerciseIncrementInput"
+                type="number"
+                min="0.01"
+                max="100"
+                step="any"
+                inputmode="decimal"
+                data-numeric-scrubber
+                data-scrubber-unit="kg"
+                data-scrubber-step="0.25"
+                aria-describedby="exerciseIncrementPreview"
+                required
+              >
+            </div>
+            <output id="exerciseIncrementPreview" for="exerciseWeightInput exerciseIncrementKind exerciseIncrementInput" aria-live="polite"></output>
+          </div>
+
+          <div
+            class="exercise-editor-field full progression-success-field"
+            id="exerciseSuccessRuleField"
+          >
+            <label for="exerciseRequiredSuccessesInput">
+              다음 목표까지 필요한 연속 성공
+            </label>
+
+            <input
+              id="exerciseRequiredSuccessesInput"
+              type="number"
+              min="1"
+              max="10"
+              step="1"
+              inputmode="numeric"
+              data-numeric-scrubber
+              data-scrubber-unit="회"
+              data-scrubber-step="1"
+              required
+            >
+          </div>
+
+          <section
+            class="progression-stage-editor hidden"
+            id="exerciseStageEditor"
+            aria-labelledby="exerciseStageEditorTitle"
+          >
+            <div class="progression-stage-head">
+              <div>
+                <strong id="exerciseStageEditorTitle">
+                  반복 단계
+                </strong>
+
+                <p>
+                  각 단계의 세트별 목표 반복을 순서대로 입력합니다.
+                </p>
+              </div>
+
+              <button
+                class="ghost-btn progression-stage-add"
+                id="addExerciseStageBtn"
+                type="button"
+              >
+                단계 추가
+              </button>
+            </div>
+
+            <div
+              class="progression-stage-list"
+              id="exerciseStageList"
+            ></div>
+
+            <p class="progression-stage-guide">
+              예: <strong>5 / 5 / 5</strong> 또는
+              <strong>10 / 9 / 7</strong>. 모든 단계는 같은 세트 수를 사용합니다.
+            </p>
+          </section>
+
+          <section class="exercise-editor-field set-plans-section" id="exerciseSetPlansSection">
+            <label for="exerciseSetModeInput">세트별 목표 설정</label>
+            <select id="exerciseSetModeInput">
+              <option value="uniform">기본 · 모든 세트 동일 목표</option>
+              <option value="per-set">고급 · 세트별 목표 / 탑세트·백오프</option>
+            </select>
+
+            <div class="set-plans-editor hidden" id="exerciseSetPlansEditor">
+              <div class="set-plan-presets" role="group" aria-label="세트별 목표 프리셋">
+                <button type="button" class="ghost-btn set-plan-preset-btn" data-set-preset="top-backoff-10">탑세트 + 백오프 (-10%)</button>
+                <button type="button" class="ghost-btn set-plan-preset-btn" data-set-preset="warmup-top-backoff-15">워밍업2 + 탑 + 백오프 (-15%)</button>
+                <button type="button" class="ghost-btn set-plan-preset-btn" data-set-preset="custom">세트별 직접 설정</button>
+              </div>
+
+              <div class="exercise-editor-field set-plan-basis-field">
+                <label for="exerciseBackoffBasisInput">백오프 연동 기준</label>
+                <select id="exerciseBackoffBasisInput">
+                  <option value="planned">계획 중량 기준 (기본)</option>
+                  <option value="actual">당일 실제 중량 실시간 연동</option>
+                </select>
+              </div>
+
+              <div class="set-plan-list" id="exerciseSetPlanList"></div>
+
+              <button type="button" class="ghost-btn full" id="addSetPlanRowBtn">+ 세트 추가</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="exercise-editor-footer">
+        <p
+          class="exercise-editor-message"
+          id="exerciseEditorMessage"
+          role="status"
+          aria-live="polite"
+        >
+          변경한 설정은 다음 운동부터 적용됩니다.
+        </p>
+
+        <div class="exercise-editor-actions">
+          <button
+            class="exercise-delete-btn hidden"
+            id="deleteExerciseEditorBtn"
+            type="button"
+            aria-label="이 운동 삭제"
+          >
+            삭제
+          </button>
 
           <button
             class="ghost-btn"
-            id="useCustomExerciseBtn"
+            id="cancelExerciseEditorBtn"
             type="button"
           >
-            직접 입력
-          </button>
-        </div>
-
-        <input
-          class="exercise-catalog-search"
-          id="exerciseCatalogSearchInput"
-          type="search"
-          autocomplete="off"
-          enterkeyhint="search"
-          placeholder="운동 이름 검색"
-          aria-label="운동 종목 검색"
-        >
-
-        <div class="exercise-catalog-filters">
-          <select
-            id="exerciseCatalogBodyPartFilter"
-            aria-label="운동 부위 필터"
-          ></select>
-
-          <select
-            id="exerciseCatalogEquipmentFilter"
-            aria-label="추천 장비 필터"
-          ></select>
-        </div>
-
-        <div
-          class="exercise-catalog-views"
-          role="group"
-          aria-label="운동 빠른 보기"
-        >
-          <button
-            class="exercise-catalog-view is-active"
-            id="showAllExerciseCatalogBtn"
-            type="button"
-            data-catalog-view="all"
-            aria-pressed="true"
-          >
-            전체
+            취소
           </button>
 
           <button
-            class="exercise-catalog-view"
-            id="showFavoriteExerciseCatalogBtn"
-            type="button"
-            data-catalog-view="favorites"
-            aria-pressed="false"
+            class="primary-btn"
+            id="saveExerciseEditorBtn"
+            type="submit"
           >
-            즐겨찾기
-            <span id="favoriteExerciseCount">
-              0
-            </span>
-          </button>
-
-          <button
-            class="exercise-catalog-view"
-            id="showRecentExerciseCatalogBtn"
-            type="button"
-            data-catalog-view="recent"
-            aria-pressed="false"
-          >
-            최근
-            <span id="recentExerciseCount">
-              0
-            </span>
+            운동 설정 저장
           </button>
         </div>
-
-        <div
-          class="exercise-catalog-results"
-          id="exerciseCatalogResults"
-          role="listbox"
-          aria-label="검색된 운동 종목"
-        ></div>
-
-        <p
-          class="exercise-catalog-message"
-          id="exerciseCatalogResultMessage"
-          role="status"
-          aria-live="polite"
-        ></p>
-
-        <div
-          class="exercise-template-summary"
-          id="exerciseTemplateSummary"
-        >
-          <strong>운동을 선택해 주세요.</strong>
-          <span>
-            목록에 없는 운동은 직접 입력할 수 있습니다.
-          </span>
-        </div>
-
-        <section
-          class="exercise-template-suggestion hidden"
-          id="exerciseTemplateSuggestion"
-          aria-live="polite"
-        >
-          <div class="exercise-template-suggestion-copy">
-            <strong id="exerciseTemplateSuggestionTitle">
-              연결 가능한 운동 종목
-            </strong>
-
-            <span id="exerciseTemplateSuggestionDescription">
-              기존 운동 이름과 일치하는 종목을 확인하고 있습니다.
-            </span>
-          </div>
-
-          <div class="exercise-template-suggestion-actions">
-            <button
-              class="ghost-btn"
-              id="dismissExerciseTemplateSuggestionBtn"
-              type="button"
-            >
-              직접 입력 유지
-            </button>
-
-            <button
-              class="secondary-btn"
-              id="acceptExerciseTemplateSuggestionBtn"
-              type="button"
-            >
-              종목 연결
-            </button>
-          </div>
-        </section>
-      </section>
-      <div class="exercise-editor-field full">
-        <label for="exerciseNameInput">
-          운동 이름
-        </label>
-
-        <input
-          id="exerciseNameInput"
-          type="text"
-          maxlength="30"
-          autocomplete="off"
-          required
-        >
-      </div>
-
-      <div
-        class="exercise-editor-grid exercise-metadata-grid"
-      >
-        <div class="exercise-editor-field">
-          <label for="exerciseEquipmentInput">
-            사용 장비
-          </label>
-
-          <select
-            id="exerciseEquipmentInput"
-            required
-          ></select>
-        </div>
-
-        <div class="exercise-editor-field">
-          <label for="exercisePrimaryBodyPartInput">
-            주요 운동 부위
-          </label>
-
-          <select
-            id="exercisePrimaryBodyPartInput"
-            required
-          ></select>
-        </div>
-      </div>
-
-      <div class="exercise-editor-field full">
-        <label for="exerciseGoalInput">운동 목적</label>
-        <select id="exerciseGoalInput">
-          <option value="unspecified">미지정</option>
-          <option value="strength">근력 향상</option>
-          <option value="hypertrophy">근비대</option>
-          <option value="powerbuilding">파워빌딩</option>
-        </select>
-        <label for="exerciseTypeInput">
-          진행 방식
-        </label>
-
-        <select id="exerciseTypeInput">
-          <option value="load">
-            고정 반복형 (중량 증가)
-          </option>
-
-          <option value="rep-range">
-            반복 범위형
-          </option>
-
-          <option value="stage">
-            반복 단계형
-          </option>
-
-          <option value="manual">
-            수동 관리형
-          </option>
-        </select>
-
-        <label for="exerciseRecommendationMode">다음 운동 추천</label>
-        <select id="exerciseRecommendationMode" aria-describedby="exerciseProgressionHelp">
-          <option value="legacy">기존 방식</option>
-          <option value="adaptive">자동 추천 · 작업 세트 기준</option>
-        </select>
-        <small
-          class="progression-editor-help"
-          id="exerciseProgressionHelp"
-        >
-          목표 세트와 반복을 달성하면 설정한 중량만큼 증가합니다.
-        </small>
-      </div>
-
-      <div class="exercise-editor-grid">
-        <div class="exercise-editor-field">
-          <label for="exerciseWeightInput">
-            목표 중량(kg)
-          </label>
-
-          <input
-            id="exerciseWeightInput"
-            type="number"
-            min="0"
-            max="1000"
-            step="any"
-            inputmode="decimal"
-            data-numeric-scrubber
-            data-scrubber-unit="kg"
-            data-scrubber-step-input="exerciseTotalIncrement"
-            required
-          >
-        </div>
-
-        <div class="exercise-editor-field">
-          <label for="exerciseSetsInput">
-            세트 수
-          </label>
-
-          <input
-            id="exerciseSetsInput"
-            type="number"
-            min="1"
-            max="20"
-            step="1"
-            inputmode="numeric"
-            data-numeric-scrubber
-            data-scrubber-unit="세트"
-            data-scrubber-step="1"
-            required
-          >
-        </div>
-
-        <div class="exercise-editor-field">
-          <label for="exerciseMinRepsInput">
-            최소 반복
-          </label>
-
-          <input
-            id="exerciseMinRepsInput"
-            type="number"
-            min="1"
-            max="100"
-            step="1"
-            inputmode="numeric"
-            data-numeric-scrubber
-            data-scrubber-unit="회"
-            data-scrubber-step="1"
-            required
-          >
-        </div>
-
-        <div class="exercise-editor-field">
-          <label for="exerciseMaxRepsInput">
-            최대 반복
-          </label>
-
-          <input
-            id="exerciseMaxRepsInput"
-            type="number"
-            min="1"
-            max="100"
-            step="1"
-            inputmode="numeric"
-            data-numeric-scrubber
-            data-scrubber-unit="회"
-            data-scrubber-step="1"
-            required
-          >
-        </div>
-
-        <div class="exercise-editor-field">
-          <label for="exerciseRestInput">
-            휴식 시간(초)
-          </label>
-
-          <input
-            id="exerciseRestInput"
-            type="number"
-            min="0"
-            max="1800"
-            step="1"
-            inputmode="numeric"
-            data-numeric-scrubber
-            data-scrubber-unit="초"
-            data-scrubber-step="15"
-            required
-          >
-        </div>
-
-        <div class="exercise-editor-field full">
-          <label for="exerciseIncrementKind">이 운동의 중량 조절 기준</label>
-          <select id="exerciseIncrementKind">
-            <option value="direct">직접 설정 · 총 증량</option>
-            <option value="plates">원판 · 양쪽에 한 장씩</option>
-            <option value="dumbbell">덤벨 · 한 손 기준</option>
-            <option value="cable">케이블 · 표시 중량</option>
-            <option value="machine">머신 · 표시 중량</option>
-            <option value="list">사용 가능한 중량 목록 · 불규칙 간격</option>
-          </select>
-          <div id="weightListFields" hidden>
-            <label for="exerciseWeightList">사용 가능한 중량(kg)</label>
-            <input type="text" id="exerciseWeightList" placeholder="10, 12.5, 15, 17.5, 20, 25"
-              maxlength="4000" autocomplete="off" aria-describedby="weightListHint exerciseIncrementPreview">
-            <small id="weightListHint">쉼표나 공백으로 구분하세요. 덤벨은 한 손, 바벨은 총중량, 케이블과 머신은 표시 중량을 입력하세요.</small>
-          </div>
-          <div id="fixedStepFields">
-          <label for="exerciseIncrementInput" id="exerciseIncrementLabel">총 증량(kg)</label>
-          <input id="exerciseTotalIncrement" type="hidden">
-
-          <input
-            id="exerciseIncrementInput"
-            type="number"
-            min="0.01"
-            max="100"
-            step="any"
-            inputmode="decimal"
-            data-numeric-scrubber
-            data-scrubber-unit="kg"
-            data-scrubber-step="0.25"
-            aria-describedby="exerciseIncrementPreview"
-            required
-          >
-          </div>
-          <output id="exerciseIncrementPreview" for="exerciseWeightInput exerciseIncrementKind exerciseIncrementInput" aria-live="polite"></output>
-        </div>
-      </div>
-
-      <div
-        class="exercise-editor-field full progression-success-field"
-        id="exerciseSuccessRuleField"
-      >
-        <label for="exerciseRequiredSuccessesInput">
-          다음 목표까지 필요한 연속 성공
-        </label>
-
-        <input
-          id="exerciseRequiredSuccessesInput"
-          type="number"
-          min="1"
-          max="10"
-          step="1"
-          inputmode="numeric"
-          data-numeric-scrubber
-          data-scrubber-unit="회"
-          data-scrubber-step="1"
-          required
-        >
-      </div>
-
-      <section
-        class="progression-stage-editor hidden"
-        id="exerciseStageEditor"
-        aria-labelledby="exerciseStageEditorTitle"
-      >
-        <div class="progression-stage-head">
-          <div>
-            <strong id="exerciseStageEditorTitle">
-              반복 단계
-            </strong>
-
-            <p>
-              각 단계의 세트별 목표 반복을 순서대로 입력합니다.
-            </p>
-          </div>
-
-          <button
-            class="ghost-btn progression-stage-add"
-            id="addExerciseStageBtn"
-            type="button"
-          >
-            단계 추가
-          </button>
-        </div>
-
-        <div
-          class="progression-stage-list"
-          id="exerciseStageList"
-        ></div>
-
-        <p class="progression-stage-guide">
-          예: <strong>5 / 5 / 5</strong> 또는
-          <strong>10 / 9 / 7</strong>. 모든 단계는 같은 세트 수를 사용합니다.
-        </p>
-      </section>
-
-      <section class="exercise-editor-field set-plans-section" id="exerciseSetPlansSection">
-        <label for="exerciseSetModeInput">세트별 목표 설정</label>
-        <select id="exerciseSetModeInput">
-          <option value="uniform">기본 · 모든 세트 동일 목표</option>
-          <option value="per-set">고급 · 세트별 목표 / 탑세트·백오프</option>
-        </select>
-
-        <div class="set-plans-editor hidden" id="exerciseSetPlansEditor">
-          <div class="set-plan-presets" role="group" aria-label="세트별 목표 프리셋">
-            <button type="button" class="ghost-btn set-plan-preset-btn" data-set-preset="top-backoff-10">탑세트 + 백오프 (-10%)</button>
-            <button type="button" class="ghost-btn set-plan-preset-btn" data-set-preset="warmup-top-backoff-15">워밍업2 + 탑 + 백오프 (-15%)</button>
-            <button type="button" class="ghost-btn set-plan-preset-btn" data-set-preset="custom">세트별 직접 설정</button>
-          </div>
-
-          <div class="exercise-editor-field set-plan-basis-field">
-            <label for="exerciseBackoffBasisInput">백오프 연동 기준</label>
-            <select id="exerciseBackoffBasisInput">
-              <option value="planned">계획 중량 기준 (기본)</option>
-              <option value="actual">당일 실제 중량 실시간 연동</option>
-            </select>
-          </div>
-
-          <div class="set-plan-list" id="exerciseSetPlanList"></div>
-
-          <button type="button" class="ghost-btn full" id="addSetPlanRowBtn">+ 세트 추가</button>
-        </div>
-      </section>
-
-      <p
-        class="exercise-editor-message"
-        id="exerciseEditorMessage"
-        role="status"
-        aria-live="polite"
-      >
-        변경한 설정은 다음 운동부터 적용됩니다.
-      </p>
-
-      <button
-        class="exercise-delete-btn hidden"
-        id="deleteExerciseEditorBtn"
-        type="button"
-      >
-        이 운동 삭제
-      </button>
-
-      <div class="exercise-editor-actions">
-        <button
-          class="ghost-btn"
-          id="cancelExerciseEditorBtn"
-          type="button"
-        >
-          취소
-        </button>
-
-        <button
-          class="primary-btn"
-          id="saveExerciseEditorBtn"
-          type="submit"
-        >
-          운동 설정 저장
-        </button>
       </div>
     </form>
   </div>
@@ -2721,6 +2815,7 @@
   class="sync-conflict-modal hidden"
   id="syncConflictModal"
   data-layer="sync-conflict"
+  data-modal-variant="editor"
   role="dialog"
   aria-modal="true"
   aria-labelledby="syncConflictTitle"
@@ -2739,7 +2834,7 @@
       </div>
 
       <button
-        class="sync-conflict-close-btn"
+        class="sync-conflict-close-btn modal-close-btn"
         id="closeSyncConflictBtn"
         type="button"
         aria-label="나중에 결정하기"
@@ -2840,6 +2935,7 @@
   class="modal"
   id="fatigueModal"
   data-layer="fatigue"
+  data-modal-variant="sheet"
   data-layer-backdrop
   role="dialog"
   aria-modal="true"
@@ -2869,12 +2965,6 @@
 
     <p
       id="fatigueCompletionSummary"
-      style="
-        font-size: 13px;
-        font-weight: 600;
-        margin-top: 8px;
-        color: var(--ink);
-      "
       role="status"
     ></p>
 
@@ -2961,6 +3051,7 @@
   class="navigation-modal app-dialog-modal"
   id="appDialogModal"
   data-layer="app-dialog"
+  data-modal-variant="dialog"
   data-layer-backdrop
   aria-hidden="true"
 >
@@ -3010,6 +3101,7 @@
   class="modal"
   id="homeRoutineSheetModal"
   data-layer="home-routine-sheet"
+  data-modal-variant="sheet"
   data-layer-backdrop
   role="dialog"
   aria-modal="true"
@@ -3025,7 +3117,7 @@
       </div>
       <button
         type="button"
-        class="exercise-editor-close"
+        class="exercise-editor-close modal-close-btn"
         id="closeHomeRoutineSheetBtn"
         aria-label="루틴 변경 창 닫기"
       >
@@ -3080,6 +3172,7 @@
   class="modal"
   id="workoutMoreModal"
   data-layer="workout-more"
+  data-modal-variant="sheet"
   data-layer-backdrop
   role="dialog"
   aria-modal="true"
@@ -3095,7 +3188,7 @@
       </div>
       <button
         type="button"
-        class="exercise-editor-close"
+        class="exercise-editor-close modal-close-btn"
         id="closeWorkoutMoreBtn"
         aria-label="더보기 메뉴 닫기"
       >
@@ -3126,8 +3219,8 @@
   </div>
   <p role="status" id="exerciseGuideStatus"></p>
 </dialog>
-<script src="./js/config.js?v=v040"></script>
-<script src="./js/layer-manager.js?v=v040"></script>
+<script src="./js/config.js?v=v053"></script>
+<script src="./js/layer-manager.js?v=v053"></script>
 <script src="./js/app-dialog.js?v=v051"></script>
 <script src="./js/error-recovery.js?v=v040"></script>
 <script
@@ -3139,25 +3232,25 @@
 <script src="./js/exercise-library-preferences.js?v=v040"></script>
 <script src="./js/exercise-guides.js"></script>
 <script src="./js/exercise-guide-ui.js"></script>
-<script src="./js/exercise-catalog-ui.js?v=v040"></script>
+<script src="./js/exercise-catalog-ui.js?v=v053"></script>
 <script src="./js/numeric-scrubber.js?v=v040"></script>
-<script src="./js/custom-select.js?v=v052"></script>
+<script src="./js/custom-select.js?v=v053"></script>
 <script src="./js/progression-policy.js"></script>
 <script src="./js/program-periodization.js?v=v050"></script>
 <script src="./js/workout.js?v=v040"></script>
 <script src="./js/progression-engine.js"></script>
 <script src="./js/workout-ui.js?v=v040"></script>
-<script src="./js/routine-ui.js?v=v040"></script>
+<script src="./js/routine-ui.js?v=v053"></script>
 <script src="./js/progression-history.js"></script>
 <script src="./js/history-ui.js"></script>
 <script src="./js/analysis-ui.js?v=v040"></script>
 <script src="./js/sync-conflict-ui.js?v=v040"></script>
-<script src="./js/app.js?v=v040"></script>
+<script src="./js/app.js?v=v053"></script>
 <script src="./js/pwa-update.js?v=v040"></script>
 <script src="./js/accessibility.js?v=v040"></script>
 <script
   type="module"
-  src="./js/routine-schedule.js"
+  src="./js/routine-schedule.js?v=v053"
 ></script>
 
 <script

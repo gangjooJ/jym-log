@@ -66,17 +66,19 @@ function createWorkoutSandbox() {
   return context.window.JYMLog.workout;
 }
 
-test("v0.5.2 config, sw cache, and pwa smoke versions stay in sync", () => {
+test("v0.5.2 config, sw cache, and pwa smoke versions stay in sync (updated for v0.5.3)", () => {
   const config = read("js/config.js");
   const sw = read("sw.js");
   const pwaSmoke = read("tools/pwa_smoke.py");
   const changelog = read("CHANGELOG.md");
 
-  assert.match(config, /version:\s*"v0\.5\.2"/);
-  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.5\.2";/);
+  assert.match(config, /version:\s*"v0\.5\.3"/);
+  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.5\.3";/);
   assert.match(pwaSmoke, /jym-log-v0\.5\.1/);
   assert.match(pwaSmoke, /jym-log-v0\.5\.2/);
+  assert.match(pwaSmoke, /jym-log-v0\.5\.3/);
   assert.match(changelog, /^## \[v0\.5\.2\]/m);
+  assert.match(changelog, /^## \[v0\.5\.3\]/m);
 });
 
 test("v0.5.2 index.html contains core flow markup and keeps single-line controls", () => {
@@ -194,8 +196,8 @@ test("v0.5.2 polish: slogans removed, hero top row deduped, modal copy updated, 
   assert.doesNotMatch(workoutUI, /outerMoveDown/);
 
   // Custom select assets included in index.html & sw.js
-  assert.match(html, /\.\/css\/custom-select\.css\?v=v052/);
-  assert.match(html, /\.\/js\/custom-select\.js\?v=v052/);
-  assert.match(sw, /\.\/css\/custom-select\.css\?v=v052/);
-  assert.match(sw, /\.\/js\/custom-select\.js\?v=v052/);
+  assert.match(html, /\.\/css\/custom-select\.css\?v=v05[23]/);
+  assert.match(html, /\.\/js\/custom-select\.js\?v=v05[23]/);
+  assert.match(sw, /\.\/css\/custom-select\.css\?v=v05[23]/);
+  assert.match(sw, /\.\/js\/custom-select\.js\?v=v05[23]/);
 });

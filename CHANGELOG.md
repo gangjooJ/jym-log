@@ -1,6 +1,23 @@
 # Changelog
 
 JYM Log의 버전별 주요 변경 사항을 기록합니다.
+## [v0.5.3] - 2026-12-24
+
+### UI/UX 개편 3단계: 종목 편집기 2탭 분리 · 모달 디자인 시스템 1원화 · 루틴 화면 정돈
+- **종목 편집기(`#exerciseEditorModal`) 2탭 구조 분리 (`기본 설정` / `증량 · 세트별`)**:
+  - 단일 긴 세로 스크롤 시트를 상단 고정 세그먼트 탭(`#exerciseEditorTabs`: `기본 설정` / `증량 · 세트별`)과 내부 스크롤 본문, 하단 고정 액션 바(메시지 + `삭제` / `취소` / `운동 설정 저장`)의 3단 구조로 개편했습니다.
+  - `기본 설정` 탭에 접힘형 종목 카탈로그 피커(`#exerciseCatalogDetails` + 현재 상태 칩 `#exerciseCatalogSummaryChip`), 종목명·부위·장비, 중량·세트·반복 범위·휴식 시간을 간결하게 배치했습니다.
+  - `증량 · 세트별` 탭에 운동 목적·진행 방식·추천 모드, 증량 단위 및 미리보기, 연속 성공 수, 반복 단계(`#exerciseStageEditor`), 세트별 목표/탑세트·백오프(`#exerciseSetPlansSection`)를 분리 배치했습니다.
+  - 탭 전환 시 모든 입력·`per-set` 상태가 유지되며, 숨겨진 탭의 유효성 오류 발생 시 해당 탭으로 자동 전환해 안내합니다.
+- **모달·시트 디자인 시스템 1원화 및 `<dialog>` 스타일 통일 (`css/modal-system.css`)**:
+  - 파편화된 모달 클래스(`.modal`, `.navigation-modal`, `.exercise-editor-modal`, `.sync-conflict-modal`, `.app-error-modal`, `#appDialogModal`)와 네이티브 `<dialog id="exerciseGuideDialog">`를 3규격(`data-modal-variant`: `dialog` / `sheet` / `editor`), 단일 백드롭·라운드·테두리·패딩·그림자·닫기 버튼·열림/닫힘 트랜지션(210ms, `prefers-reduced-motion` 존중)으로 통일했습니다.
+  - 전역 `z-index` 계층(`#bottomNav` 40 → 일반 모달 1000 → 충돌/오류 1100 → 적층 다이얼로그 1200 → 커스텀 셀렉트 팝오버 1300 → 토스트 1400)과 시맨틱 CSS 변수로 다크모드 흰 배경 충돌 및 `#bottomNav` 겹침을 원천 차단했습니다.
+  - `js/custom-select.js`의 `visualViewport` 클램프, 스크롤 클리핑 자동 닫기, 백드롭 클릭 흡수 가드, `isOpen()` API 및 `js/layer-manager.js`의 Escape 방어 가드를 보강했습니다.
+- **루틴 화면 위계 정돈 및 전 화면 최종 마감**:
+  - 루틴 탭에서 핵심 운동 목록(`#routineList` + `+ 운동 추가`)을 상단으로 올려 모바일 첫 화면에 즉시 노출하고, `루틴 이름 · 설명 편집`(`#routineInfoDetails`)과 `주간 운동 일정`(`#routineScheduleDetails`)을 요약 메타가 표시되는 접힘(`<details>`) 카드로 정리했습니다.
+  - `#elapsed`의 인라인 흰 배경과 `#fatigueCompletionSummary`의 미정의 변수(`var(--ink)`)를 시맨틱 변수로 교체하고 다크모드 위험/경고/배지 색상을 보정했습니다.
+- 서비스 워커 캐시를 `jym-log-v0.5.3`으로 갱신했습니다. (`firestore.rules` 및 최상위 `schemaVersion: 1` 유지)
+
 ## [v0.5.2] - 2026-12-22
 
 ### UI/UX 개편 2단계: 홈 · 운동 진행 · 기록/분석 핵심 동선 개편

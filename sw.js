@@ -1,4 +1,4 @@
-const CACHE_NAME = "jym-log-v0.5.2";
+const CACHE_NAME = "jym-log-v0.5.3";
 
 const APP_SHELL = [
   "./",
@@ -6,8 +6,8 @@ const APP_SHELL = [
   "./mobile-test.html",
   "./js/mobile-sample.js",
 
-  "./css/style.css",
-  "./css/custom-select.css?v=v052",
+  "./css/style.css?v=v053",
+  "./css/custom-select.css?v=v053",
   "./css/app-shell.css?v=v040",
   "./css/progression.css",
   "./css/progression-history.css",
@@ -22,9 +22,10 @@ const APP_SHELL = [
   "./css/exercise-catalog.css?v=v040",
   "./css/numeric-scrubber.css?v=v040",
   "./css/program-periodization.css?v=v050",
+  "./css/modal-system.css?v=v053",
 
-  "./js/config.js?v=v040",
-  "./js/layer-manager.js?v=v040",
+  "./js/config.js?v=v053",
+  "./js/layer-manager.js?v=v053",
   "./js/app-dialog.js?v=v051",
   "./js/error-recovery.js?v=v040",
   "./js/theme.js?v=v040",
@@ -49,9 +50,9 @@ const APP_SHELL = [
   "./js/storage.js",
   "./js/exercise-catalog.js?v=v040",
   "./js/exercise-library-preferences.js?v=v040",
-  "./js/exercise-catalog-ui.js?v=v040",
+  "./js/exercise-catalog-ui.js?v=v053",
   "./js/numeric-scrubber.js?v=v040",
-  "./js/custom-select.js?v=v052",
+  "./js/custom-select.js?v=v053",
   "./js/progression-policy.js",
   "./js/program-periodization.js?v=v050",
   "./js/workout.js?v=v040",
@@ -61,10 +62,10 @@ const APP_SHELL = [
   "./js/progression-replay.js",
   "./js/progression-preview.js",
   "./js/workout-ui.js?v=v040",
-  "./js/routine-ui.js?v=v040",
-  "./js/routine-schedule.js",
+  "./js/routine-ui.js?v=v053",
+  "./js/routine-schedule.js?v=v053",
   "./js/routine-override.js",
-  "./js/app.js?v=v040",
+  "./js/app.js?v=v053",
   "./js/pwa-update.js?v=v040",
   "./js/accessibility.js?v=v040",
 

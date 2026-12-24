@@ -1443,6 +1443,14 @@ document.addEventListener(
       return;
     }
 
+    if (
+      window.JYMLog.customSelect?.isOpen?.() ||
+      event.target?.closest?.("dialog[open]") ||
+      document.querySelector("dialog[open]")
+    ) {
+      return;
+    }
+
     /*
      * 레이어가 열려 있으면
      * layer-manager가 먼저 Escape를 처리합니다.

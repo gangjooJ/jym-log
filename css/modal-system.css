@@ -1,0 +1,849 @@
+/* =========================================================
+ * JYM Log v0.5.3 — Unified Modal & Sheet Design System
+ * Variants:
+ *   - data-modal-variant="dialog" : Centered alert/confirm/prompt
+ *   - data-modal-variant="sheet"  : Bottom sheet overlay
+ *   - data-modal-variant="editor" : Large mobile-sheet / desktop-dialog
+ * Also unifies native <dialog id="exerciseGuideDialog">.
+ * ========================================================= */
+
+:root,
+html[data-theme="light"] {
+  --modal-backdrop: rgba(15, 23, 42, 0.52);
+  --layer-backdrop: rgba(15, 23, 42, 0.52);
+  --modal-backdrop-blur: 6px;
+  --modal-surface: var(--surface);
+  --modal-surface-sub: var(--surface-2);
+  --modal-border: var(--line);
+  --modal-radius-dialog: 24px;
+  --modal-radius-sheet: 26px;
+  --modal-shadow-dialog: 0 24px 56px rgba(15, 23, 42, 0.24), 0 4px 16px rgba(15, 23, 42, 0.08);
+  --modal-shadow-sheet: 0 -18px 48px rgba(15, 23, 42, 0.2), 0 -2px 10px rgba(15, 23, 42, 0.06);
+  --modal-duration: 210ms;
+  --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme="dark"] {
+  --modal-backdrop: rgba(2, 6, 23, 0.72);
+  --layer-backdrop: rgba(2, 6, 23, 0.72);
+  --modal-backdrop-blur: 6px;
+  --modal-surface: var(--surface);
+  --modal-surface-sub: var(--surface-2);
+  --modal-border: var(--line);
+  --modal-shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.62), 0 4px 18px rgba(0, 0, 0, 0.34);
+  --modal-shadow-sheet: 0 -20px 56px rgba(0, 0, 0, 0.56), 0 -2px 12px rgba(0, 0, 0, 0.32);
+}
+
+/* ---------------------------------------------------------
+ * Global z-index layering (prevents #bottomNav / popover clashes)
+ *   #bottomNav              : 40
+ *   modal / sheet / editor  : 1000
+ *   sync-conflict / error   : 1100
+ *   #appDialogModal (stack) : 1200
+ *   .custom-select-popover  : 1300 (in custom-select.css)
+ *   .toast                  : 1400
+ * --------------------------------------------------------- */
+.bottom-nav,
+#bottomNav {
+  z-index: 40;
+}
+
+.modal,
+.navigation-modal,
+.exercise-editor-modal {
+  z-index: 1000;
+}
+
+.sync-conflict-modal,
+.app-error-modal {
+  z-index: 1100;
+}
+
+.navigation-modal.app-dialog-modal,
+#appDialogModal {
+  z-index: 1200;
+}
+
+.toast {
+  z-index: 1400;
+}
+
+/* ---------------------------------------------------------
+ * Unified Overlay Base & Open/Close Transitions (200~220ms)
+ * --------------------------------------------------------- */
+.modal,
+.navigation-modal,
+.exercise-editor-modal,
+.sync-conflict-modal,
+.app-error-modal {
+  position: fixed;
+  inset: 0;
+  background: var(--modal-backdrop);
+  backdrop-filter: blur(var(--modal-backdrop-blur));
+  -webkit-backdrop-filter: blur(var(--modal-backdrop-blur));
+  box-sizing: border-box;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--modal-duration) var(--modal-ease),
+    display var(--modal-duration) allow-discrete;
+}
+
+.modal.show,
+.navigation-modal.show,
+.exercise-editor-modal:not(.hidden),
+.sync-conflict-modal:not(.hidden),
+.app-error-modal:not(.hidden) {
+  opacity: 1;
+  pointer-events: auto;
+  animation: none;
+}
+
+/* Dedicated inner backdrop divs stay transparent to avoid double darkening */
+.navigation-modal-backdrop,
+.app-error-backdrop {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@starting-style {
+  .modal.show,
+  .navigation-modal.show,
+  .exercise-editor-modal:not(.hidden),
+  .sync-conflict-modal:not(.hidden),
+  .app-error-modal:not(.hidden) {
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------
+ * Shared Close Button Style
+ * --------------------------------------------------------- */
+.modal-close-btn,
+.exercise-editor-close,
+.sync-conflict-close-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--modal-border);
+  border-radius: 13px;
+  background: var(--modal-surface-sub);
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.modal-close-btn:active,
+.exercise-editor-close:active,
+.sync-conflict-close-btn:active {
+  transform: scale(0.95);
+}
+
+.modal-close-btn:focus-visible,
+.exercise-editor-close:focus-visible,
+.sync-conflict-close-btn:focus-visible,
+#closeExerciseGuide:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+/* ---------------------------------------------------------
+ * Variant 1: Centered Dialog (data-modal-variant="dialog")
+ * --------------------------------------------------------- */
+[data-modal-variant="dialog"] {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(16px, env(safe-area-inset-top, 0px))
+    max(16px, env(safe-area-inset-right, 0px))
+    calc(16px + env(safe-area-inset-bottom, 0px))
+    max(16px, env(safe-area-inset-left, 0px));
+}
+
+[data-modal-variant="dialog"].show {
+  display: flex;
+}
+
+[data-modal-variant="dialog"] > .navigation-sheet,
+[data-modal-variant="dialog"] > .app-dialog-sheet {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 380px);
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 36px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overflow-wrap: break-word;
+  word-break: keep-all;
+  padding: 22px 20px 20px;
+  border: 1px solid var(--modal-border);
+  border-radius: var(--modal-radius-dialog);
+  background: var(--modal-surface);
+  color: var(--text);
+  box-shadow: var(--modal-shadow-dialog);
+  box-sizing: border-box;
+  transform: translateY(10px) scale(0.97);
+  opacity: 0;
+  transition:
+    transform var(--modal-duration) var(--modal-ease),
+    opacity var(--modal-duration) var(--modal-ease);
+  animation: none;
+}
+
+[data-modal-variant="dialog"].show > .navigation-sheet,
+[data-modal-variant="dialog"].show > .app-dialog-sheet {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+}
+
+@starting-style {
+  [data-modal-variant="dialog"].show > .navigation-sheet,
+  [data-modal-variant="dialog"].show > .app-dialog-sheet {
+    transform: translateY(10px) scale(0.97);
+    opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------
+ * Variant 2: Bottom Sheet (data-modal-variant="sheet")
+ * --------------------------------------------------------- */
+[data-modal-variant="sheet"] {
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  padding:
+    max(12px, env(safe-area-inset-top, 0px))
+    0
+    0;
+}
+
+[data-modal-variant="sheet"].show {
+  display: flex;
+}
+
+[data-modal-variant="sheet"] > .sheet,
+[data-modal-variant="sheet"] > .navigation-sheet {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 430px);
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 16px - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: break-word;
+  word-break: keep-all;
+  padding: 14px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+  border: 1px solid var(--modal-border);
+  border-bottom: 0;
+  border-radius: var(--modal-radius-sheet) var(--modal-radius-sheet) 0 0;
+  background: var(--modal-surface);
+  color: var(--text);
+  box-shadow: var(--modal-shadow-sheet);
+  box-sizing: border-box;
+  transform: translateY(22px);
+  opacity: 0;
+  transition:
+    transform var(--modal-duration) var(--modal-ease),
+    opacity var(--modal-duration) var(--modal-ease);
+  animation: none;
+}
+
+[data-modal-variant="sheet"].show > .sheet,
+[data-modal-variant="sheet"].show > .navigation-sheet {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+@starting-style {
+  [data-modal-variant="sheet"].show > .sheet,
+  [data-modal-variant="sheet"].show > .navigation-sheet {
+    transform: translateY(22px);
+    opacity: 0;
+  }
+}
+
+.sheet-handle {
+  width: 40px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+/* ---------------------------------------------------------
+ * Variant 3: Large Editor Sheet (data-modal-variant="editor")
+ * --------------------------------------------------------- */
+[data-modal-variant="editor"] {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding:
+    max(12px, env(safe-area-inset-top, 0px))
+    0
+    0;
+}
+
+[data-modal-variant="editor"].navigation-modal {
+  display: none;
+}
+
+[data-modal-variant="editor"].navigation-modal.show {
+  display: flex;
+}
+
+[data-modal-variant="editor"].hidden {
+  display: none;
+}
+
+[data-modal-variant="editor"] > .exercise-editor-sheet,
+[data-modal-variant="editor"] > .navigation-sheet,
+[data-modal-variant="editor"] > .sync-conflict-sheet,
+[data-modal-variant="editor"] > .app-error-sheet {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 520px);
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 12px - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: break-word;
+  word-break: keep-all;
+  padding: 20px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+  border: 1px solid var(--modal-border);
+  border-bottom: 0;
+  border-radius: var(--modal-radius-sheet) var(--modal-radius-sheet) 0 0;
+  background: var(--modal-surface);
+  color: var(--text);
+  box-shadow: var(--modal-shadow-sheet);
+  box-sizing: border-box;
+  transform: translateY(24px);
+  opacity: 0;
+  transition:
+    transform var(--modal-duration) var(--modal-ease),
+    opacity var(--modal-duration) var(--modal-ease);
+  animation: none;
+}
+
+[data-modal-variant="editor"].show > .navigation-sheet,
+[data-modal-variant="editor"]:not(.hidden) > .exercise-editor-sheet,
+[data-modal-variant="editor"]:not(.hidden) > .sync-conflict-sheet,
+[data-modal-variant="editor"]:not(.hidden) > .app-error-sheet {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+@starting-style {
+  [data-modal-variant="editor"].show > .navigation-sheet,
+  [data-modal-variant="editor"]:not(.hidden) > .exercise-editor-sheet,
+  [data-modal-variant="editor"]:not(.hidden) > .sync-conflict-sheet,
+  [data-modal-variant="editor"]:not(.hidden) > .app-error-sheet {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (min-width: 700px) {
+  [data-modal-variant="editor"] {
+    align-items: center;
+    padding: 24px;
+  }
+
+  [data-modal-variant="editor"] > .exercise-editor-sheet,
+  [data-modal-variant="editor"] > .navigation-sheet,
+  [data-modal-variant="editor"] > .sync-conflict-sheet,
+  [data-modal-variant="editor"] > .app-error-sheet {
+    max-height: min(calc(var(--visual-viewport-height, 100dvh) - 48px), 820px);
+    border: 1px solid var(--modal-border);
+    border-radius: var(--modal-radius-dialog);
+    box-shadow: var(--modal-shadow-dialog);
+  }
+}
+
+/* ---------------------------------------------------------
+ * Native <dialog id="exerciseGuideDialog"> Unified Styling
+ * --------------------------------------------------------- */
+#exerciseGuideDialog {
+  position: fixed;
+  box-sizing: border-box;
+  width: min(100%, 1080px);
+  height: min(94dvh, 980px);
+  max-width: 100%;
+  max-height: 100%;
+  margin: auto;
+  padding: 0;
+  background: var(--modal-surface);
+  color: var(--text);
+  border: 1px solid var(--modal-border);
+  border-radius: var(--modal-radius-dialog);
+  box-shadow: var(--modal-shadow-dialog);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  opacity: 0;
+  transform: translateY(14px) scale(0.985);
+  transition:
+    opacity var(--modal-duration) var(--modal-ease),
+    transform var(--modal-duration) var(--modal-ease),
+    display var(--modal-duration) allow-discrete,
+    overlay var(--modal-duration) allow-discrete;
+}
+
+#exerciseGuideDialog[open] {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  #exerciseGuideDialog[open] {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
+#exerciseGuideDialog::backdrop {
+  background: var(--modal-backdrop);
+  backdrop-filter: blur(var(--modal-backdrop-blur));
+  -webkit-backdrop-filter: blur(var(--modal-backdrop-blur));
+  opacity: 0;
+  transition:
+    opacity var(--modal-duration) var(--modal-ease),
+    display var(--modal-duration) allow-discrete,
+    overlay var(--modal-duration) allow-discrete;
+}
+
+#exerciseGuideDialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  #exerciseGuideDialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+#exerciseGuideDialog .guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--modal-surface);
+  border-bottom: 1px solid var(--modal-border);
+}
+
+#exerciseGuideDialog .guide-head strong {
+  min-width: 0;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 800;
+  word-break: keep-all;
+}
+
+#closeExerciseGuide {
+  min-height: 44px;
+  min-width: 58px;
+  padding: 0 14px;
+  border: 1px solid var(--modal-border);
+  border-radius: 13px;
+  background: var(--modal-surface-sub);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 760px) {
+  #exerciseGuideDialog {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* ---------------------------------------------------------
+ * Exercise Editor 3-tier Layout (Fixed Top / Scroll Body / Fixed Footer)
+ * --------------------------------------------------------- */
+#exerciseEditorModal > .exercise-editor-sheet {
+  display: flex;
+  flex-direction: column;
+  height: min(calc(var(--visual-viewport-height, 100dvh) - 12px - env(safe-area-inset-top, 0px)), 820px);
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 12px - env(safe-area-inset-top, 0px));
+  overflow: hidden;
+  padding: 0;
+}
+
+.exercise-editor-top {
+  flex: 0 0 auto;
+  padding: 16px 18px 12px;
+  background: var(--modal-surface);
+  border-bottom: 1px solid var(--modal-border);
+  display: grid;
+  gap: 12px;
+}
+
+.exercise-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.exercise-editor-head > div {
+  min-width: 0;
+}
+
+.exercise-editor-head .eyebrow {
+  margin: 0 0 2px;
+  font-size: 11px;
+}
+
+.exercise-editor-head h2 {
+  font-size: 19px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exercise-editor-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--modal-border);
+  border-radius: 13px;
+  background: var(--modal-surface-sub);
+}
+
+.exercise-editor-tab {
+  min-height: 40px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.exercise-editor-tab.is-active {
+  background: var(--modal-surface);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+}
+
+html[data-theme="dark"] .exercise-editor-tab.is-active {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.exercise-editor-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+#exerciseEditorForm {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.exercise-editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 18px 20px;
+}
+
+.exercise-editor-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.exercise-editor-panel[hidden] {
+  display: none !important;
+}
+
+/* Collapsible compact catalog picker inside Basic tab */
+.exercise-catalog-details {
+  border: 1px solid var(--modal-border);
+  border-radius: 16px;
+  background: var(--modal-surface-sub);
+  overflow: hidden;
+}
+
+.exercise-catalog-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 14px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.exercise-catalog-summary::-webkit-details-marker {
+  display: none;
+}
+
+.exercise-catalog-summary-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.exercise-catalog-summary-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.exercise-catalog-summary-chip {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--modal-surface);
+  border: 1px solid var(--modal-border);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.exercise-catalog-summary-chevron {
+  color: var(--muted);
+  font-size: 12px;
+  transition: transform 180ms var(--modal-ease);
+}
+
+.exercise-catalog-details[open] .exercise-catalog-summary-chevron {
+  transform: rotate(180deg);
+}
+
+.exercise-catalog-details > .exercise-catalog-panel {
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-top: 1px solid var(--modal-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.exercise-editor-panel .exercise-metadata-grid {
+  margin-bottom: 0;
+}
+
+.exercise-editor-stack {
+  display: grid;
+  gap: 12px;
+}
+
+.exercise-editor-panel .progression-success-field {
+  margin-top: 0;
+}
+
+.exercise-editor-panel .progression-stage-editor {
+  margin-top: 0;
+}
+
+.exercise-editor-panel .set-plans-section {
+  margin-top: 2px;
+  padding-top: 14px;
+  border-top: 1px solid var(--modal-border);
+}
+
+/* Fixed Footer Action Bar */
+.exercise-editor-footer {
+  flex: 0 0 auto;
+  padding: 10px 18px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: var(--modal-surface);
+  border-top: 1px solid var(--modal-border);
+  display: grid;
+  gap: 8px;
+}
+
+.exercise-editor-footer .exercise-editor-message {
+  min-height: 16px;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.exercise-editor-footer .exercise-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.exercise-editor-footer .exercise-delete-btn {
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 60px;
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 13px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.exercise-editor-footer #cancelExerciseEditorBtn {
+  flex: 0 0 auto;
+  min-width: 62px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 13px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.exercise-editor-footer #saveExerciseEditorBtn {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 13px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+@media (min-width: 700px) {
+  #exerciseEditorModal > .exercise-editor-sheet {
+    height: min(calc(var(--visual-viewport-height, 100dvh) - 48px), 780px);
+  }
+}
+
+/* ---------------------------------------------------------
+ * Dark Mode Semantic Fixes (eliminate remaining white clashes)
+ * --------------------------------------------------------- */
+.workout-elapsed-pill {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+#fatigueCompletionSummary {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 8px;
+  color: var(--text);
+}
+
+html[data-theme="dark"] .exercise-delete-btn {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .sync-conflict-warning {
+  background: rgba(251, 146, 60, 0.14);
+  border-color: rgba(251, 146, 60, 0.4);
+}
+
+html[data-theme="dark"] .sync-conflict-warning strong {
+  color: #fdba74;
+}
+
+html[data-theme="dark"] .sync-conflict-warning p {
+  color: #fed7aa;
+}
+
+html[data-theme="dark"] .sync-conflict-badge {
+  background: rgba(99, 102, 241, 0.22);
+  color: #c7d2fe;
+}
+
+html[data-theme="dark"] .sync-conflict-badge.cloud {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+}
+
+html[data-theme="dark"] .score-btn.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .sync-status[data-state="offline"] {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.36);
+  color: #fde68a;
+}
+
+html[data-theme="dark"] .sync-status[data-state="conflict"] {
+  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .history-schedule-line[data-status="different"],
+html[data-theme="dark"] .session-schedule-card[data-status="different"] {
+  background: rgba(251, 146, 60, 0.12);
+  border-color: rgba(251, 146, 60, 0.36);
+}
+
+html[data-theme="dark"] .app-error-icon {
+  background: rgba(248, 113, 113, 0.16);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .sync-conflict-cloud-btn {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--line);
+}
+
+/* ---------------------------------------------------------
+ * Reduced Motion Accessibility
+ * --------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .modal,
+  .navigation-modal,
+  .exercise-editor-modal,
+  .sync-conflict-modal,
+  .app-error-modal,
+  [data-modal-variant] > *,
+  #exerciseGuideDialog,
+  #exerciseGuideDialog::backdrop,
+  .exercise-catalog-summary-chevron,
+  .exercise-editor-tab,
+  .modal-close-btn,
+  .exercise-editor-close,
+  .sync-conflict-close-btn {
+    transition: none !important;
+    animation: none !important;
+  }
+}

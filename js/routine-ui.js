@@ -216,6 +216,46 @@ const deleteExerciseEditorBtn =
     "deleteExerciseEditorBtn"
   );
 
+const exerciseEditorTabs =
+  document.getElementById(
+    "exerciseEditorTabs"
+  );
+
+const exerciseEditorTabBasic =
+  document.getElementById(
+    "exerciseEditorTabBasic"
+  );
+
+const exerciseEditorTabAdvanced =
+  document.getElementById(
+    "exerciseEditorTabAdvanced"
+  );
+
+const exerciseEditorPanelBasic =
+  document.getElementById(
+    "exerciseEditorPanelBasic"
+  );
+
+const exerciseEditorPanelAdvanced =
+  document.getElementById(
+    "exerciseEditorPanelAdvanced"
+  );
+
+const exerciseEditorBody =
+  document.getElementById(
+    "exerciseEditorBody"
+  );
+
+const exerciseCatalogDetails =
+  document.getElementById(
+    "exerciseCatalogDetails"
+  );
+
+const routineInfoSummaryMeta =
+  document.getElementById(
+    "routineInfoSummaryMeta"
+  );
+
 const addExerciseBtn =
   document.getElementById(
     "addExerciseBtn"
@@ -243,6 +283,7 @@ const layerManager =
 
 let editingExerciseIndex = null;
 let exerciseEditorMode = "edit";
+let activeExerciseEditorTab = "basic";
 let exerciseStageDrafts = [];
 let setPlanMode = "uniform";
 let setPlanDrafts = [];
@@ -345,6 +386,41 @@ function loadIncrement(exercise) {
   exerciseIncrementInput.value = (kind === "list" ? 2.5 : exercise?.increment ?? 2.5) /
     (incrementKind.value === "plates" ? 2 : 1);
   updateIncrementPreview();
+}
+
+function setExerciseEditorTab(tabName) {
+  const nextTab = tabName === "advanced" ? "advanced" : "basic";
+  activeExerciseEditorTab = nextTab;
+  const isBasic = nextTab === "basic";
+
+  window.JYMLog.customSelect?.close?.();
+
+  if (exerciseEditorTabBasic) {
+    exerciseEditorTabBasic.classList.toggle("is-active", isBasic);
+    exerciseEditorTabBasic.setAttribute("aria-selected", String(isBasic));
+    exerciseEditorTabBasic.tabIndex = isBasic ? 0 : -1;
+  }
+
+  if (exerciseEditorTabAdvanced) {
+    exerciseEditorTabAdvanced.classList.toggle("is-active", !isBasic);
+    exerciseEditorTabAdvanced.setAttribute("aria-selected", String(!isBasic));
+    exerciseEditorTabAdvanced.tabIndex = !isBasic ? 0 : -1;
+  }
+
+  if (exerciseEditorPanelBasic) {
+    exerciseEditorPanelBasic.hidden = !isBasic;
+  }
+
+  if (exerciseEditorPanelAdvanced) {
+    exerciseEditorPanelAdvanced.hidden = isBasic;
+  }
+
+  if (exerciseEditorBody) {
+    exerciseEditorBody.scrollTop = 0;
+  }
+
+  syncNumericScrubbers();
+  window.JYMLog.customSelect?.syncAll?.(exerciseEditorForm);
 }
 
 function syncNumericScrubbers() {
@@ -971,6 +1047,13 @@ function renderRoutineMetadata(
   if (routineDescriptionInput) {
     routineDescriptionInput.value =
       routine.description;
+  }
+
+  if (routineInfoSummaryMeta) {
+    const desc = String(routine.description || "").trim();
+    routineInfoSummaryMeta.textContent = desc
+      ? (desc.length > 18 ? `${desc.slice(0, 18)}…` : desc)
+      : "이름·설명 변경";
   }
 }
 
@@ -2172,6 +2255,11 @@ function openExerciseEditor(
 
   syncExerciseTypeFields();
   loadSetPlansForEditor(exercise);
+  if (exerciseCatalogDetails) {
+    const suggestionEl = document.getElementById("exerciseTemplateSuggestion");
+    exerciseCatalogDetails.open = Boolean(suggestionEl && !suggestionEl.classList.contains("hidden"));
+  }
+  setExerciseEditorTab("basic");
 
   showExerciseEditorLayer();
 }
@@ -2249,6 +2337,10 @@ function openExerciseCreator() {
 
   syncExerciseTypeFields();
   loadSetPlansForEditor(null);
+  if (exerciseCatalogDetails) {
+    exerciseCatalogDetails.open = true;
+  }
+  setExerciseEditorTab("basic");
 
   showExerciseEditorLayer();
 }
@@ -2335,11 +2427,43 @@ async function saveExerciseEditor(
     progressionStages =
       readExerciseStageDrafts();
   } catch (error) {
+    setExerciseEditorTab("advanced");
     setExerciseEditorMessage(
       error.message,
       true
     );
     return;
+  }
+
+  updateIncrementPreview();
+
+  if (exerciseEditorForm?.elements) {
+    for (const control of exerciseEditorForm.elements) {
+      if (
+        !control ||
+        control.disabled ||
+        control.type === "hidden" ||
+        typeof control.checkValidity !== "function"
+      ) {
+        continue;
+      }
+      if (!control.checkValidity()) {
+        const panel = control.closest("[data-editor-panel]")?.dataset?.editorPanel;
+        if (panel === "basic" || panel === "advanced") {
+          setExerciseEditorTab(panel);
+        }
+        setExerciseEditorMessage(
+          control.validationMessage || "입력값을 확인해 주세요.",
+          true
+        );
+        try {
+          control.focus?.({ preventScroll: true });
+        } catch {
+          // Ignore focus failures on hidden/native wrapped controls.
+        }
+        return;
+      }
+    }
   }
 
   const strategy =
@@ -2436,6 +2560,8 @@ async function saveExerciseEditor(
         }
       : {})
   };
+
+  setExerciseEditorBusy(true);
 
   saveExerciseEditorBtn.disabled =
     true;
@@ -2622,7 +2748,7 @@ async function deleteExerciseFromRoutine() {
       false;
 
     deleteExerciseEditorBtn.textContent =
-      "이 운동 삭제";
+      "삭제";
   }
 }
 
@@ -3171,6 +3297,22 @@ function initialize(options = {}) {
     );
   }
 
+  if (exerciseEditorTabs) {
+    exerciseEditorTabs.addEventListener("click", (event) => {
+      const tabBtn = event.target.closest("[data-editor-tab]");
+      if (!tabBtn) return;
+      setExerciseEditorTab(tabBtn.dataset.editorTab);
+    });
+
+    exerciseEditorTabs.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const nextTab = activeExerciseEditorTab === "basic" ? "advanced" : "basic";
+      setExerciseEditorTab(nextTab);
+      (nextTab === "basic" ? exerciseEditorTabBasic : exerciseEditorTabAdvanced)?.focus({ preventScroll: true });
+    });
+  }
+
   if (exerciseEditorForm) {
     for (const field of [incrementKind, weightList, exerciseIncrementInput, exerciseWeightInput]) {
       field.addEventListener("input", updateIncrementPreview);
@@ -3364,8 +3506,9 @@ function initialize(options = {}) {
       hiddenClass:
         "hidden",
 
-      initialFocus:
-        "#exerciseCatalogSearchInput",
+      initialFocus: () =>
+        (exerciseCatalogDetails?.open && document.getElementById("exerciseCatalogSearchInput")) ||
+        exerciseNameInput,
 
       closeOnBackdrop:
         true,
