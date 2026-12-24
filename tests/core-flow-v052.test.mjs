@@ -66,19 +66,21 @@ function createWorkoutSandbox() {
   return context.window.JYMLog.workout;
 }
 
-test("v0.5.2 config, sw cache, and pwa smoke versions stay in sync (updated for v0.5.3)", () => {
+test("v0.5.2 config, sw cache, and pwa smoke versions stay in sync (updated for v0.6.0)", () => {
   const config = read("js/config.js");
   const sw = read("sw.js");
   const pwaSmoke = read("tools/pwa_smoke.py");
   const changelog = read("CHANGELOG.md");
 
-  assert.match(config, /version:\s*"v0\.5\.3"/);
-  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.5\.3";/);
+  assert.match(config, /version:\s*"v0\.6\.0"/);
+  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.6\.0";/);
   assert.match(pwaSmoke, /jym-log-v0\.5\.1/);
   assert.match(pwaSmoke, /jym-log-v0\.5\.2/);
   assert.match(pwaSmoke, /jym-log-v0\.5\.3/);
+  assert.match(pwaSmoke, /jym-log-v0\.6\.0/);
   assert.match(changelog, /^## \[v0\.5\.2\]/m);
   assert.match(changelog, /^## \[v0\.5\.3\]/m);
+  assert.match(changelog, /^## \[v0\.6\.0\]/m);
 });
 
 test("v0.5.2 index.html contains core flow markup and keeps single-line controls", () => {

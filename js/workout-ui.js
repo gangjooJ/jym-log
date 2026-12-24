@@ -171,6 +171,28 @@
       "summaryVolume"
     );
 
+  const summaryPrCard =
+    document.getElementById(
+      "summaryPrCard"
+    );
+
+  const summaryPrCount =
+    document.getElementById(
+      "summaryPrCount"
+    );
+
+  const summaryPrList =
+    document.getElementById(
+      "summaryPrList"
+    );
+
+  const summaryViewAnalysisBtn =
+    document.getElementById(
+      "summaryViewAnalysisBtn"
+    );
+
+  let summaryPrRequestId = 0;
+
   const fatigueCompletionSummary =
     document.getElementById(
       "fatigueCompletionSummary"
@@ -2515,6 +2537,239 @@
     }
   }
 
+  function buildSummarySessionSnapshot(completedState = state) {
+    const startedAt = Number(completedState?.startedAt) || 0;
+    const completedAt = Number(completedState?.completedAt) || Date.now();
+    const sessionId =
+      window.JYMLog.sessions?.getCompletedWorkoutSessionId?.(completedState) ||
+      (startedAt > 0 ? `session-${Math.floor(startedAt)}` : "");
+
+    const planEntries =
+      completedState?.sessionPlan &&
+      Array.isArray(completedState.sessionPlan.entries) &&
+      completedState.sessionPlan.entries.length > 0
+        ? completedState.sessionPlan.entries
+        : null;
+
+    const exercises = planEntries
+      ? planEntries.map((entry) => ({
+          status: entry?.status || "active",
+          name: String(entry?.exercise?.name || "").trim(),
+          sets: (Array.isArray(entry?.sets) ? entry.sets : []).map((set) => ({
+            done: Boolean(set?.done),
+            weight: Number(set?.weight) || 0,
+            reps: Number(set?.reps) || 0,
+            kind: set?.kind || set?.setType || null
+          }))
+        }))
+      : (Array.isArray(workout.exercises) ? workout.exercises : []).map((ex, idx) => {
+          const totalSets = Math.max(1, Number(ex?.sets) || 1);
+          const sets = [];
+          for (let sIdx = 0; sIdx < totalSets; sIdx += 1) {
+            const saved = completedState?.sets?.[`${idx}-${sIdx}`];
+            sets.push({
+              done: Boolean(saved?.done),
+              weight: Number(saved?.weight ?? ex?.weight) || 0,
+              reps: Number(saved?.reps ?? ex?.min) || 0,
+              kind: saved?.kind || null
+            });
+          }
+          return {
+            status: "active",
+            name: String(ex?.name || "").trim(),
+            sets
+          };
+        });
+
+    return {
+      id: sessionId,
+      completedAtMillis: completedAt,
+      programContext: completedState?.sessionPlan?.programContext || null,
+      exercises
+    };
+  }
+
+  function findFirstCompletedWorkingExerciseName(sessionSnapshot) {
+    const list = Array.isArray(sessionSnapshot?.exercises)
+      ? sessionSnapshot.exercises
+      : [];
+    for (const ex of list) {
+      if (ex?.status === "skipped") continue;
+      const name = String(ex?.name || "").trim();
+      if (!name) continue;
+      const hasValidWorkingSet = (Array.isArray(ex?.sets) ? ex.sets : []).some((set) => {
+        if (set?.done !== true) return false;
+        const kind = String(set?.kind || "").toLowerCase();
+        if (kind === "warmup") return false;
+        return (Number(set?.weight) || 0) > 0 && (Number(set?.reps) || 0) > 0;
+      });
+      if (hasValidWorkingSet) return name;
+    }
+    return "";
+  }
+
+  function resetSummaryPersonalRecords() {
+    summaryPrRequestId += 1;
+    if (summaryPrCard) summaryPrCard.hidden = true;
+    if (summaryPrCount) summaryPrCount.textContent = "0개 종목";
+    if (summaryPrList) summaryPrList.replaceChildren();
+    if (summaryViewAnalysisBtn) {
+      summaryViewAnalysisBtn.hidden = true;
+      delete summaryViewAnalysisBtn.dataset.trendExercise;
+      summaryViewAnalysisBtn.textContent = "분석에서 추세 보기";
+    }
+  }
+
+  function openSummaryExerciseAnalysis(exerciseName) {
+    const targetName = String(exerciseName || "").trim();
+    if (!targetName) return;
+    window.JYMLog.analysisUI?.selectExercise?.(targetName);
+    if (typeof navigate === "function") {
+      navigate("analysis", { direction: "forward", scrollMode: "top" });
+    }
+  }
+
+  function renderSummaryPrItems(prItems) {
+    if (!summaryPrCard || !summaryPrList) return;
+    const list = Array.isArray(prItems) ? prItems : [];
+
+    if (list.length === 0) {
+      summaryPrCard.hidden = true;
+      summaryPrList.replaceChildren();
+      if (summaryPrCount) summaryPrCount.textContent = "0개 종목";
+      return;
+    }
+
+    if (summaryPrCount) {
+      summaryPrCount.textContent = `${list.length}개 종목`;
+    }
+    summaryPrList.replaceChildren();
+
+    list.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "summary-pr-item";
+
+      const copy = document.createElement("div");
+      copy.className = "summary-pr-item-copy";
+
+      const title = document.createElement("div");
+      title.className = "summary-pr-item-title";
+
+      const nameEl = document.createElement("strong");
+      nameEl.textContent = item.exerciseName;
+      title.appendChild(nameEl);
+
+      if (item.isOneRmPr) {
+        const badge = document.createElement("span");
+        badge.className = "summary-pr-badge";
+        badge.textContent = "1RM PR";
+        title.appendChild(badge);
+      }
+      if (item.isTopWeightPr) {
+        const badge = document.createElement("span");
+        badge.className = "summary-pr-badge";
+        badge.textContent = "최고 중량 PR";
+        title.appendChild(badge);
+      }
+
+      const meta = document.createElement("div");
+      meta.className = "summary-pr-item-meta";
+      const parts = [];
+      if (item.isOneRmPr && item.estimatedOneRm > 0) {
+        parts.push(
+          item.oneRmGain > 0 && item.previousBestOneRm > 0
+            ? `추정 1RM ${item.estimatedOneRm}kg (+${item.oneRmGain}kg)`
+            : `추정 1RM ${item.estimatedOneRm}kg`
+        );
+      }
+      if (item.isTopWeightPr && item.topWeight > 0) {
+        parts.push(
+          item.topWeightGain > 0 && item.previousBestTopWeight > 0
+            ? `최고 ${item.topWeight}kg (+${item.topWeightGain}kg)`
+            : `최고 ${item.topWeight}kg`
+        );
+      }
+      meta.textContent = parts.join(" · ") || `${item.topWeight}kg`;
+
+      copy.append(title, meta);
+
+      const trendBtn = document.createElement("button");
+      trendBtn.type = "button";
+      trendBtn.className = "summary-pr-trend-btn";
+      trendBtn.dataset.summaryTrendExercise = item.exerciseName;
+      trendBtn.textContent = "추세 보기 ↗";
+
+      row.append(copy, trendBtn);
+      summaryPrList.appendChild(row);
+    });
+
+    summaryPrCard.hidden = false;
+  }
+
+  async function renderSummaryPersonalRecords(completedState = state) {
+    const requestId = ++summaryPrRequestId;
+    const sessionSnapshot = buildSummarySessionSnapshot(completedState);
+    const fallbackExercise = findFirstCompletedWorkingExerciseName(sessionSnapshot);
+
+    // 먼저 대표 종목이 있으면 하단 단축 버튼을 즉시 활성화
+    if (summaryViewAnalysisBtn) {
+      if (fallbackExercise) {
+        summaryViewAnalysisBtn.hidden = false;
+        summaryViewAnalysisBtn.dataset.trendExercise = fallbackExercise;
+        summaryViewAnalysisBtn.textContent = "분석에서 추세 보기";
+      } else {
+        summaryViewAnalysisBtn.hidden = true;
+        delete summaryViewAnalysisBtn.dataset.trendExercise;
+      }
+    }
+
+    const engine = window.JYMLog.analyticsEngine;
+    const isDeload =
+      Boolean(sessionSnapshot?.programContext?.isDeload === true) ||
+      sessionSnapshot?.programContext?.blockType === "deload";
+
+    if (isDeload || !engine?.detectSessionPersonalRecords || !fallbackExercise) {
+      renderSummaryPrItems([]);
+      return [];
+    }
+
+    try {
+      let allSessions = [];
+      if (typeof window.JYMLog.analysis?.loadAllWorkoutSessionsForAnalysis === "function") {
+        allSessions = await window.JYMLog.analysis.loadAllWorkoutSessionsForAnalysis();
+      } else if (typeof window.JYMLog.history?.loadRecentWorkoutSessions === "function") {
+        allSessions = await window.JYMLog.history.loadRecentWorkoutSessions(200);
+      } else {
+        renderSummaryPrItems([]);
+        return [];
+      }
+
+      if (requestId !== summaryPrRequestId) {
+        return [];
+      }
+
+      const prItems = engine.detectSessionPersonalRecords(sessionSnapshot, allSessions);
+      renderSummaryPrItems(prItems);
+
+      if (summaryViewAnalysisBtn) {
+        const preferred = prItems[0]?.exerciseName || fallbackExercise;
+        if (preferred) {
+          summaryViewAnalysisBtn.hidden = false;
+          summaryViewAnalysisBtn.dataset.trendExercise = preferred;
+          summaryViewAnalysisBtn.textContent = "분석에서 추세 보기";
+        }
+      }
+
+      return prItems;
+    } catch (error) {
+      if (requestId === summaryPrRequestId) {
+        console.warn("[JYM Log] 요약 PR 판정 실패", error);
+        renderSummaryPrItems([]);
+      }
+      return [];
+    }
+  }
+
   function renderSummary(options = {}) {
     syncState();
 
@@ -2558,6 +2813,10 @@
 
     if (options.skipRecommendations !== true) {
       void renderProgressionRecommendations();
+    }
+
+    if (options.skipPersonalRecords !== true) {
+      void renderSummaryPersonalRecords(state);
     }
   }
 
@@ -2650,6 +2909,7 @@
             ?.classList.contains("active")
         ) {
           await renderProgressionRecommendations();
+          void renderSummaryPersonalRecords(state);
 
           const completedProgramContext = state.sessionPlan?.programContext || null;
           if (completedProgramContext && window.JYMLog.routines?.recordProgramSessionCompletion) {
@@ -2800,7 +3060,8 @@
       );
 
       renderSummary({
-        skipRecommendations: true
+        skipRecommendations: true,
+        skipPersonalRecords: true
       });
 
       if (
@@ -2834,6 +3095,7 @@
        * 추천 적용 버튼을 안전하게 활성화할 수 있습니다.
        */
       await renderProgressionRecommendations();
+      void renderSummaryPersonalRecords(state);
 
       const completedProgramContext = state.sessionPlan?.programContext || null;
       if (completedProgramContext && window.JYMLog.routines?.recordProgramSessionCompletion) {
@@ -4558,6 +4820,18 @@
       }
     });
 
+    summaryPrList?.addEventListener("click", (event) => {
+      const btn = event.target.closest?.("[data-summary-trend-exercise]");
+      if (!btn || !summaryPrList.contains(btn)) {
+        return;
+      }
+      openSummaryExerciseAnalysis(btn.dataset.summaryTrendExercise);
+    });
+
+    summaryViewAnalysisBtn?.addEventListener("click", () => {
+      openSummaryExerciseAnalysis(summaryViewAnalysisBtn.dataset.trendExercise);
+    });
+
     window.addEventListener(
       "jym-log:workout-session-saved",
       () => {
@@ -4575,6 +4849,7 @@
     window.addEventListener(
       "jym-log:user-signed-out",
       () => {
+        resetSummaryPersonalRecords();
         pendingRoutineUpdatePayload = null;
         pendingSetDeleteTarget = null;
         updatePendingRoutineUpdateBanner();

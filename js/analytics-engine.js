@@ -1653,6 +1653,348 @@ function computeProgramBlockSummary(
   };
 }
 
+/**
+ * 단일 완료 세션에서 직전 일반(비-디로딩) 이력 대비 신규 PR(추정 1RM 또는 최고 중량) 종목 검출
+ */
+function detectSessionPersonalRecords(currentSession, allSessions, options = {}) {
+  if (!currentSession || isDeloadSession(currentSession)) {
+    return [];
+  }
+
+  const exercises = Array.isArray(currentSession?.exercises)
+    ? currentSession.exercises
+    : [];
+  const currentGroups = new Map();
+  for (const ex of exercises) {
+    if (ex?.status === "skipped") {
+      continue;
+    }
+    const name = normalizeText(ex?.name);
+    const key = normalizeKey(name);
+    if (!key) {
+      continue;
+    }
+    if (!currentGroups.has(key)) {
+      currentGroups.set(key, { name, items: [] });
+    }
+    currentGroups.get(key).items.push(ex);
+  }
+
+  if (currentGroups.size === 0) {
+    return [];
+  }
+
+  const currentSessionId = normalizeText(currentSession?.id);
+  const currentCompletedAt = getCompletedAtMillis(currentSession);
+  const includeFirstRecord = options.includeFirstRecord === true;
+
+  const priorSessions = getValidSessions(allSessions).filter((session) => {
+    if (isDeloadSession(session)) {
+      return false;
+    }
+    const sessionId = normalizeText(session?.id);
+    if (currentSessionId && sessionId === currentSessionId) {
+      return false;
+    }
+    const completedAt = getCompletedAtMillis(session);
+    if (currentCompletedAt > 0 && completedAt > currentCompletedAt) {
+      return false;
+    }
+    return true;
+  });
+
+  // 이전 이력에서 종목별 역대 최고 추정 1RM 및 최고 중량 집계 (1회 스캔)
+  const priorBestByKey = new Map();
+  for (const session of priorSessions) {
+    const sessionExercises = Array.isArray(session?.exercises)
+      ? session.exercises
+      : [];
+    const grouped = new Map();
+    for (const ex of sessionExercises) {
+      if (ex?.status === "skipped") {
+        continue;
+      }
+      const key = normalizeKey(ex?.name);
+      if (!key || !currentGroups.has(key)) {
+        continue;
+      }
+      if (!grouped.has(key)) {
+        grouped.set(key, []);
+      }
+      grouped.get(key).push(ex);
+    }
+
+    for (const [key, matching] of grouped.entries()) {
+      const point = buildExerciseTrendPoint(session, matching);
+      if (!point) {
+        continue;
+      }
+      const existing = priorBestByKey.get(key) || {
+        bestOneRm: 0,
+        bestTopWeight: 0
+      };
+      if (point.estimatedOneRm > existing.bestOneRm) {
+        existing.bestOneRm = point.estimatedOneRm;
+      }
+      if (point.topWeight > existing.bestTopWeight) {
+        existing.bestTopWeight = point.topWeight;
+      }
+      priorBestByKey.set(key, existing);
+    }
+  }
+
+  const results = [];
+  for (const [key, group] of currentGroups.entries()) {
+    const point = buildExerciseTrendPoint(currentSession, group.items);
+    if (!point) {
+      continue;
+    }
+    const prior = priorBestByKey.get(key) || { bestOneRm: 0, bestTopWeight: 0 };
+    const previousBestOneRm = prior.bestOneRm;
+    const previousBestTopWeight = prior.bestTopWeight;
+    const hasPriorHistory = previousBestOneRm > 0 || previousBestTopWeight > 0;
+    const isOneRmPr =
+      point.estimatedOneRm > 0 && point.estimatedOneRm > previousBestOneRm;
+    const isTopWeightPr =
+      point.topWeight > 0 && point.topWeight > previousBestTopWeight;
+
+    if (!hasPriorHistory && !includeFirstRecord) {
+      continue;
+    }
+    if (hasPriorHistory && !isOneRmPr && !isTopWeightPr) {
+      continue;
+    }
+
+    results.push({
+      exerciseName: group.name,
+      isOneRmPr,
+      isTopWeightPr,
+      isFirstRecord: !hasPriorHistory,
+      estimatedOneRm: point.estimatedOneRm,
+      previousBestOneRm,
+      oneRmGain: round1(point.estimatedOneRm - previousBestOneRm),
+      topWeight: point.topWeight,
+      previousBestTopWeight,
+      topWeightGain: round1(point.topWeight - previousBestTopWeight),
+      topSet: point.topSet,
+      completedAtMillis: currentCompletedAt
+    });
+  }
+
+  return results;
+}
+
+function getFlowSessionVolume(session) {
+  const stats = getSessionSetsStats(session);
+  if (stats.workingSets > 0 || stats.warmupSets > 0) {
+    return roundInt(stats.workingVolume);
+  }
+  return roundInt(Math.max(0, toFiniteNumber(session?.totalVolume, 0)));
+}
+
+/**
+ * 홈 요약 카드 및 주간 리포트 최근 흐름 카드에서 공용으로 사용하는 최근 흐름 집계
+ */
+function computeRecentFlowSummary(sessions, options = {}) {
+  const referenceDate = options.referenceDate
+    ? new Date(options.referenceDate)
+    : new Date();
+  const nowMillis = referenceDate.getTime();
+  const WEEK_MS = 7 * DAY_MS;
+  const FOUR_WEEK_MS = 28 * DAY_MS;
+
+  const validSessions = getValidSessions(sessions).filter((session) => {
+    const completedAt = getCompletedAtMillis(session);
+    return completedAt > 0 && completedAt <= nowMillis;
+  });
+
+  const sortedDesc = [...validSessions].sort((a, b) => {
+    const diff = getCompletedAtMillis(b) - getCompletedAtMillis(a);
+    if (diff !== 0) return diff;
+    return normalizeText(b?.id).localeCompare(normalizeText(a?.id));
+  });
+
+  // 이번 주(월~일) 완료 세션 수 및 연속 운동 주수
+  const thisWeekMonday = getLocalMondayStart(referenceDate);
+  const thisWeekStart = thisWeekMonday.getTime();
+  const thisWeekEnd = getLocalSundayEnd(thisWeekMonday).getTime();
+
+  let thisWeekSessionCount = 0;
+  const activeWeekKeys = new Set();
+  for (const session of sortedDesc) {
+    const completedAt = getCompletedAtMillis(session);
+    if (completedAt >= thisWeekStart && completedAt <= thisWeekEnd) {
+      thisWeekSessionCount += 1;
+    }
+    const mondayKey = formatLocalDateKey(
+      getLocalMondayStart(new Date(completedAt)).getTime()
+    );
+    activeWeekKeys.add(mondayKey);
+  }
+
+  let consecutiveWeeks = 0;
+  const weekCursor = new Date(thisWeekMonday);
+  if (!activeWeekKeys.has(formatLocalDateKey(weekCursor.getTime()))) {
+    weekCursor.setDate(weekCursor.getDate() - 7);
+  }
+  while (activeWeekKeys.has(formatLocalDateKey(weekCursor.getTime()))) {
+    consecutiveWeeks += 1;
+    weekCursor.setDate(weekCursor.getDate() - 7);
+  }
+
+  // 지난(가장 최근) 운동 결과
+  let lastWorkout = null;
+  if (sortedDesc.length > 0) {
+    const latest = sortedDesc[0];
+    const stats = getSessionSetsStats(latest);
+    const totalVol =
+      stats.totalVolumeWithWarmup > 0
+        ? roundInt(stats.totalVolumeWithWarmup)
+        : roundInt(Math.max(0, toFiniteNumber(latest?.totalVolume, 0)));
+    lastWorkout = {
+      sessionId: normalizeText(latest?.id),
+      routineName: normalizeText(latest?.routineName) || "운동 세션",
+      completedAtMillis: getCompletedAtMillis(latest),
+      completedSets: stats.completedSets,
+      workingSets: stats.workingSets,
+      totalVolume: totalVol,
+      workingVolume: roundInt(stats.workingVolume),
+      durationSeconds: getSessionDurationSeconds(latest)
+    };
+  }
+
+  // 최근 4주(28일) vs 이전 4주 비교 및 7일 버킷 최고 주차
+  const currentStart = nowMillis - FOUR_WEEK_MS;
+  const previousStart = currentStart - FOUR_WEEK_MS;
+
+  let fourWeekCount = 0;
+  let previousFourWeekCount = 0;
+  let fourWeekVolume = 0;
+  let previousFourWeekVolume = 0;
+
+  const buckets = Array.from({ length: 4 }, (_, index) => {
+    const weeksAgo = 3 - index;
+    return {
+      index,
+      label: weeksAgo === 0 ? "이번 7일" : `${weeksAgo}주 전`,
+      sessionCount: 0,
+      totalVolume: 0
+    };
+  });
+
+  for (const session of sortedDesc) {
+    const completedAt = getCompletedAtMillis(session);
+    if (completedAt < previousStart) {
+      break;
+    }
+    const vol = getFlowSessionVolume(session);
+    if (completedAt >= currentStart) {
+      fourWeekCount += 1;
+      fourWeekVolume += vol;
+      const rawIdx = Math.floor((completedAt - currentStart) / WEEK_MS);
+      const bucketIdx = Math.min(3, Math.max(0, rawIdx));
+      buckets[bucketIdx].sessionCount += 1;
+      buckets[bucketIdx].totalVolume += vol;
+    } else {
+      previousFourWeekCount += 1;
+      previousFourWeekVolume += vol;
+    }
+  }
+
+  let bestWeek = null;
+  for (const bucket of buckets) {
+    if (bucket.sessionCount <= 0 && bucket.totalVolume <= 0) {
+      continue;
+    }
+    if (
+      !bestWeek ||
+      bucket.totalVolume > bestWeek.totalVolume ||
+      (bucket.totalVolume === bestWeek.totalVolume &&
+        bucket.sessionCount > bestWeek.sessionCount)
+    ) {
+      bestWeek = {
+        label: bucket.label,
+        sessionCount: bucket.sessionCount,
+        totalVolume: roundInt(bucket.totalVolume)
+      };
+    }
+  }
+
+  // 전체 기간(디로딩 제외) 기준 최근 달성 PR (갱신 PR 우선, 없으면 최신 첫 PR)
+  const sortedAsc = [...sortedDesc].reverse();
+  const runningBestByKey = new Map();
+  let latestRenewalPr = null;
+  let latestFirstPr = null;
+
+  for (const session of sortedAsc) {
+    if (isDeloadSession(session)) {
+      continue;
+    }
+    const exercises = Array.isArray(session?.exercises)
+      ? session.exercises
+      : [];
+    const grouped = new Map();
+    for (const ex of exercises) {
+      if (ex?.status === "skipped") {
+        continue;
+      }
+      const name = normalizeText(ex?.name);
+      const key = normalizeKey(name);
+      if (!key) {
+        continue;
+      }
+      if (!grouped.has(key)) {
+        grouped.set(key, { name, items: [] });
+      }
+      grouped.get(key).items.push(ex);
+    }
+
+    for (const [key, group] of grouped.entries()) {
+      const point = buildExerciseTrendPoint(session, group.items);
+      if (!point || point.estimatedOneRm <= 0) {
+        continue;
+      }
+      const prevBest = runningBestByKey.get(key) || 0;
+      if (point.estimatedOneRm > prevBest) {
+        const entry = {
+          exerciseName: group.name,
+          completedAtMillis: point.completedAtMillis,
+          estimatedOneRm: point.estimatedOneRm,
+          previousBestOneRm: prevBest,
+          gain: round1(point.estimatedOneRm - prevBest),
+          topWeight: point.topWeight,
+          topSet: point.topSet,
+          isFirstRecord: prevBest <= 0
+        };
+        runningBestByKey.set(key, point.estimatedOneRm);
+        if (prevBest > 0) {
+          latestRenewalPr = entry;
+        } else {
+          latestFirstPr = entry;
+        }
+      }
+    }
+  }
+
+  return {
+    totalValidSessionCount: validSessions.length,
+    thisWeekSessionCount,
+    consecutiveWeeks,
+    lastWorkout,
+    fourWeek: {
+      sessionCount: fourWeekCount,
+      previousSessionCount: previousFourWeekCount,
+      sessionDelta: fourWeekCount - previousFourWeekCount,
+      totalVolume: roundInt(fourWeekVolume),
+      previousTotalVolume: roundInt(previousFourWeekVolume),
+      volumeDelta: roundInt(fourWeekVolume - previousFourWeekVolume),
+      weeklyAverageSessionCount: round1(fourWeekCount / 4),
+      bestWeek
+    },
+    recentPr: latestRenewalPr || latestFirstPr || null
+  };
+}
+
 const analyticsEngineApi = Object.freeze({
   BODY_PART_LABELS,
   DEFAULT_VOLUME_THRESHOLDS,
@@ -1665,7 +2007,9 @@ const analyticsEngineApi = Object.freeze({
   computeWeeklyReport,
   computeBodyPartVolume,
   computeExerciseTrend,
-  computeProgramBlockSummary
+  computeProgramBlockSummary,
+  detectSessionPersonalRecords,
+  computeRecentFlowSummary
 });
 
 if (typeof window !== "undefined") {
@@ -1684,5 +2028,7 @@ export {
   computeWeeklyReport,
   computeBodyPartVolume,
   computeExerciseTrend,
-  computeProgramBlockSummary
+  computeProgramBlockSummary,
+  detectSessionPersonalRecords,
+  computeRecentFlowSummary
 };

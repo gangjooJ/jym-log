@@ -1,6 +1,24 @@
 # Changelog
 
 JYM Log의 버전별 주요 변경 사항을 기록합니다.
+
+## [v0.6.0] - 2026-12-24
+
+### 성장 대시보드 · 운동 리포트 · 홈/분석 동선 통합
+- **묶음 1 — 순수 집계 엔진 및 장기 기록 페이지네이션 조회 (`js/analytics-engine.js`, `js/history.js`, `js/analysis.js`)**:
+  - 미완료·건너뛴 종목·워밍업 세트를 제외하고 디로딩 세션을 분리 보호하는 순수 집계 엔진(`computePeriodSummary`, `computeWeeklyReport`, `computeBodyPartVolume`, `computeExerciseTrend`, `computeProgramBlockSummary`)을 구축했습니다.
+  - 추정 1RM은 기존 `js/performance.js`의 `calculateEstimatedOneRm(weight, reps)` 단일 기준을 재사용하며, 분모 0/과거 예정 횟수 미확인 시 `NaN`/`Infinity` 대신 `null`과 미확인 사유 메타를 반환합니다.
+  - 기본 `loadRecentWorkoutSessions(200)` 하위 호환을 유지하면서 `startAfter` 페이지네이션 기반 `loadAllWorkoutSessions()`를 추가해 200건 초과 장기 기록을 병합·중복 제거·정렬합니다.
+- **묶음 2 — 주간/월간 리포트 대시보드 & SVG 근력 추세 차트 UI (`js/analysis-charts.js`, `js/analysis-ui.js`, `css/exercise-analysis.css`)**:
+  - 진행 분석(`#screen-analysis`)을 **리포트 / 종목별 성장** 2탭 구조로 개편하고, 주간/월간 요약 KPI, 디로딩 구분 배지, 부위별 작업 세트 분포 바(부족/적정/고볼륨), 프로그램 블록 결산 카드를 추가했습니다.
+  - 종목별 성장 탭에 `4주 / 12주 / 전체` 기간 전환, `추정 1RM / 최고 중량 / 작업 볼륨` 지표 전환, 반응형 인터랙티브 SVG 라인 차트(포인트 탭/키보드 탐색, 디로딩 점선·마름모 마커, PR 강조), 역대 PR 갱신 타임라인을 도입했습니다.
+- **묶음 3 — 홈 ↔ 분석 동선 통합, 완료 요약 PR 강조, 조회 캐시 가드 및 RC 마감**:
+  - 중복된 별도 `#screen-insights` 화면을 제거하고 홈(`#screen-home`)은 오늘 실행 + 요약(이번 주 운동 횟수·연속 운동 주수, 지난 운동 결과, 최근 4주 비교, 최근 PR 요약) 역할에 집중하도록 정리했습니다.
+  - 기존 `#screen-insights`에만 있던 최근 4주 요약·연속 운동 흐름·최고 운동 주차·최근 PR 정보를 진행 분석 주간 리포트의 `최근 4주 흐름` 카드(`#analysisRecentFlowCard`, PR 종목 `추세 보기 ↗` 단축 이동 포함)에 흡수하고, 레거시 `#insights` 링크/해시는 진행 분석 리포트 탭으로 자동 연결됩니다.
+  - 운동 완료 요약(`#screen-summary`)에 신규 PR 달성(추정 1RM PR / 최고 중량 PR) 강조 카드(`#summaryPrCard`)와 `분석에서 추세 보기` 버튼(`#summaryViewAnalysisBtn`)을 추가해 탭 한 번으로 해당 종목의 종목별 성장 화면으로 이동할 수 있게 했습니다.
+  - `loadAllWorkoutSessionsForAnalysis()`와 `analysis-ui.js`에 계정(UID)·요청 세대(generation) 기반 경량 메모리 캐시 가드 및 진행 중 요청 병합을 적용해 탭 전환 시 중복 Firestore 조회를 차단하고, 세션 저장/로그아웃/백업 복원(`jym-log:sessions-invalidated`) 시에만 무효화합니다.
+  - `js/app-health.js` 필수 DOM 점검 목록을 현행 구조에 맞게 최신화하고, 서비스 워커 캐시를 `jym-log-v0.6.0`으로 갱신했습니다. (`firestore.rules` 및 모든 문서 최상위 `schemaVersion: 1` 유지)
+
 ## [v0.5.3] - 2026-12-24
 
 ### UI/UX 개편 3단계: 종목 편집기 2탭 분리 · 모달 디자인 시스템 1원화 · 루틴 화면 정돈

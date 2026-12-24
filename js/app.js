@@ -113,7 +113,6 @@ let tabSwipeState = null;
 const VALID_SCREENS =
   new Set([
     "home",
-    "insights",
     "workout",
     "summary",
     "history",
@@ -125,7 +124,6 @@ const VALID_SCREENS =
 
 const SCREEN_LABELS = {
   home: "오늘의 운동",
-  insights: "최근 흐름",
   workout: "운동 진행",
   summary: "운동 완료",
   history: "운동 기록",
@@ -306,9 +304,15 @@ function restoreScrollAfterLoad(
 function normalizeScreenName(
   name
 ) {
-  const normalizedName =
+  const rawName =
     String(name || "")
       .trim();
+
+  // 레거시 #insights 링크/상태는 진행 분석(주간 리포트)으로 통합
+  const normalizedName =
+    rawName === "insights"
+      ? "analysis"
+      : rawName;
 
   return VALID_SCREENS.has(
     normalizedName
@@ -318,10 +322,11 @@ function normalizeScreenName(
 }
 
 function getScreenFromHash() {
-  return normalizeScreenName(
-    window.location.hash
-      .replace(/^#/, "")
-  );
+  const rawHash = window.location.hash.replace(/^#/, "").trim();
+  if (rawHash === "insights") {
+    analysisUI?.setActiveTab?.("report");
+  }
+  return normalizeScreenName(rawHash);
 }
 
 function getScreenUrl(name) {
@@ -435,7 +440,6 @@ function updateScreenChrome(
 
   const shouldHideBottomNav =
     [
-      "insights",
       "workout",
       "summary",
       "session-detail"
@@ -726,16 +730,6 @@ function renderScreen(
       analysisUI?.load();
   }
 
-  if (
-    normalizedName ===
-      "insights"
-  ) {
-    contentLoadTask =
-      window.JYMLog
-        .homeInsights
-        ?.refresh();
-  }
-
   /*
    * 비동기 로딩으로 화면 높이가 바뀌는 경우
    * 데이터 렌더링 후 저장 위치를 다시 적용합니다.
@@ -874,8 +868,13 @@ function navigate(
   name,
   options = {}
 ) {
+  const rawName = String(name || "").trim();
   const normalizedName =
-    normalizeScreenName(name);
+    normalizeScreenName(rawName);
+
+  if (rawName === "insights") {
+    analysisUI?.setActiveTab?.("report");
+  }
 
   const targetScreen =
     document.getElementById(
@@ -1186,10 +1185,16 @@ document.addEventListener(
     if (navButton) {
       event.preventDefault();
 
+      const rawTarget = String(navButton.dataset.nav || "").trim();
       const targetScreen =
-        normalizeScreenName(
-          navButton.dataset.nav
-        );
+        normalizeScreenName(rawTarget);
+
+      if (
+        navButton.id === "openHomeInsightsBtn" ||
+        rawTarget === "insights"
+      ) {
+        analysisUI?.setActiveTab?.("report");
+      }
 
       /*
       * 완료 화면의 ‘오늘 화면으로’는

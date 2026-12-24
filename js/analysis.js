@@ -593,16 +593,95 @@ async function loadWorkoutAnalysis(
   );
 }
 
+const sessionsCache = {
+  uid: null,
+  sessions: null,
+  inFlight: null,
+  generation: 0
+};
+
+function getAnalysisCurrentUid() {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  return window.JYMLog?.firebase?.auth?.currentUser?.uid || null;
+}
+
+function invalidateAnalysisSessionsCache() {
+  sessionsCache.uid = null;
+  sessionsCache.sessions = null;
+  sessionsCache.inFlight = null;
+  sessionsCache.generation += 1;
+}
+
 async function loadAllWorkoutSessionsForAnalysis(
   options = {}
 ) {
-  return loadAllWorkoutSessions(options);
+  const forceRefresh = options?.forceRefresh === true;
+  const uid = getAnalysisCurrentUid();
+
+  if (!forceRefresh && uid && sessionsCache.uid === uid) {
+    if (Array.isArray(sessionsCache.sessions)) {
+      return sessionsCache.sessions;
+    }
+    if (sessionsCache.inFlight) {
+      return sessionsCache.inFlight;
+    }
+  }
+
+  if (uid && (forceRefresh || sessionsCache.uid !== uid)) {
+    invalidateAnalysisSessionsCache();
+  }
+
+  const reqGen = ++sessionsCache.generation;
+  sessionsCache.uid = uid;
+  sessionsCache.sessions = null;
+
+  const request = loadAllWorkoutSessions(options)
+    .then((result) => {
+      if (
+        uid &&
+        sessionsCache.generation === reqGen &&
+        getAnalysisCurrentUid() === uid
+      ) {
+        sessionsCache.sessions = Array.isArray(result) ? result : [];
+      }
+      return result;
+    })
+    .finally(() => {
+      if (sessionsCache.generation === reqGen) {
+        sessionsCache.inFlight = null;
+      }
+    });
+
+  if (uid) {
+    sessionsCache.inFlight = request;
+  }
+
+  return request;
+}
+
+if (
+  typeof window !== "undefined" &&
+  typeof window.addEventListener === "function"
+) {
+  [
+    "jym-log:workout-session-saved",
+    "jym-log:user-signed-out",
+    "jym-log:user-state-ready",
+    "jym-log:sessions-invalidated"
+  ].forEach((eventName) => {
+    window.addEventListener(eventName, () => {
+      invalidateAnalysisSessionsCache();
+    });
+  });
 }
 
 window.JYMLog.analysis =
   Object.freeze({
     loadWorkoutAnalysis,
     loadAllWorkoutSessionsForAnalysis,
+    invalidateAnalysisSessionsCache,
     calculateWorkoutAnalysis,
     calculateExerciseAnalysis
   });
@@ -612,5 +691,6 @@ export {
   calculateExerciseAnalysis,
   calculateWorkoutAnalysis,
   loadWorkoutAnalysis,
-  loadAllWorkoutSessionsForAnalysis
+  loadAllWorkoutSessionsForAnalysis,
+  invalidateAnalysisSessionsCache
 };
