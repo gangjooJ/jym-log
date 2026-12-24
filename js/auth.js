@@ -28,7 +28,7 @@ import {
 
 import "./sessions.js";
 import "./history.js";
-import "./analysis.js?v=v040";
+import "./analysis.js?v=v060";
 
 const workout =
   window.JYMLog.workout;

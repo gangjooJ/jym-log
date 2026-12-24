@@ -27,8 +27,8 @@
   <link rel="stylesheet" href="./css/error-recovery.css?v=v040" />
   <link rel="stylesheet" href="./css/app-health.css?v=v040" />
   <link rel="stylesheet" href="./css/app-dialog.css?v=v051" />
-  <link rel="stylesheet" href="./css/home-insights.css?v=v040" />
-  <link rel="stylesheet" href="./css/exercise-analysis.css?v=v040" />
+  <link rel="stylesheet" href="./css/home-insights.css?v=v060" />
+  <link rel="stylesheet" href="./css/exercise-analysis.css?v=v060" />
   <link rel="stylesheet" href="./css/exercise-catalog.css?v=v040" />
   <link rel="stylesheet" href="./css/numeric-scrubber.css?v=v040" />
   <link rel="stylesheet" href="./css/program-periodization.css?v=v050" />
@@ -296,7 +296,19 @@
 
       <div class="section-title">
         <h2>최근 흐름</h2>
-        <small>최근 4주</small>
+        <small>이번 주 · 최근 4주</small>
+      </div>
+
+      <div
+        class="card home-last-workout-card"
+        id="homeLastWorkoutCard"
+        hidden
+      >
+        <div class="home-last-workout-main">
+          <span class="home-last-workout-label">지난 운동</span>
+          <strong id="homeLastWorkoutSummary">—</strong>
+        </div>
+        <small id="homeLastWorkoutMeta"></small>
       </div>
 
       <div
@@ -307,7 +319,21 @@
       >
         <div class="metric">
           <div class="metric-label">
-            운동 횟수
+            이번 주 운동
+          </div>
+
+          <strong id="homeThisWeekCount">
+            —
+          </strong>
+
+          <small id="homeStreakMeta">
+            연속 흐름 확인 중
+          </small>
+        </div>
+
+        <div class="metric">
+          <div class="metric-label">
+            최근 4주 운동
           </div>
 
           <strong id="homeRecentWorkoutCount">
@@ -321,7 +347,7 @@
 
         <div class="metric">
           <div class="metric-label">
-            총 운동 볼륨
+            최근 4주 볼륨
           </div>
 
           <strong id="homeRecentVolume">
@@ -332,6 +358,20 @@
             기록 확인 중
           </small>
         </div>
+
+        <div class="metric">
+          <div class="metric-label">
+            최근 PR
+          </div>
+
+          <strong id="homeRecentPrValue">
+            —
+          </strong>
+
+          <small id="homeRecentPrMeta">
+            추정 1RM 기준
+          </small>
+        </div>
       </div>
 
       <p
@@ -340,311 +380,17 @@
         role="status"
         aria-live="polite"
       >
-        최근 8주 완료 기록을 비교하고 있습니다.
+        최근 완료 기록을 집계하고 있습니다.
       </p>
       <button
         class="ghost-btn full home-insights-detail-btn"
         id="openHomeInsightsBtn"
         type="button"
-        data-nav="insights"
+        data-nav="analysis"
       >
-        <span>최근 흐름 자세히 보기</span>
+        <span>진행 분석에서 자세히 보기</span>
         <span aria-hidden="true">›</span>
       </button>
-    </section>
-
-    <section
-      class="screen"
-      id="screen-insights"
-    >
-      <div
-        class="eyebrow"
-        id="insightsPeriodEyebrow"
-      >
-        최근 8주
-      </div>
-
-      <h1 class="insights-detail-title">
-        운동 흐름 자세히 보기
-      </h1>
-
-      <p
-        class="insights-detail-description"
-        id="insightsDetailDescription"
-      >
-        최근 8주와 이전 8주를 비교하고,
-        7일 단위 운동 흐름을 표시합니다.
-      </p>
-
-      <div
-        class="insights-period-control"
-        id="insightsPeriodControl"
-        role="group"
-        aria-label="운동 분석 기간 선택"
-      >
-        <button
-          class="insights-period-btn"
-          type="button"
-          data-insights-weeks="4"
-          aria-pressed="false"
-        >
-          4주
-        </button>
-
-        <button
-          class="insights-period-btn"
-          type="button"
-          data-insights-weeks="8"
-          aria-pressed="true"
-        >
-          8주
-        </button>
-
-        <button
-          class="insights-period-btn"
-          type="button"
-          data-insights-weeks="12"
-          aria-pressed="false"
-        >
-          12주
-        </button>
-      </div>
-
-      <div
-        class="insights-detail-state"
-        id="insightsDetailState"
-        data-state="loading"
-        aria-busy="true"
-      >
-        <div class="section-title">
-          <h2>최근 상태</h2>
-          <small>완료 기록 기준</small>
-        </div>
-
-        <div class="mini-grid insights-summary-grid">
-          <div class="metric">
-            <div class="metric-label">
-              최근 운동일
-            </div>
-
-            <strong id="insightsRecentWorkout">
-              —
-            </strong>
-
-            <small>
-              가장 최근 완료 세션
-            </small>
-          </div>
-
-          <div class="metric">
-            <div class="metric-label">
-              평균 운동 시간
-            </div>
-
-            <strong id="insightsAverageDuration">
-              —
-            </strong>
-
-            <small id="insightsAverageDurationLabel">
-              최근 8주 기준
-            </small>
-          </div>
-        </div>
-
-        <div class="mini-grid insights-summary-grid">
-          <div class="metric">
-            <div
-              class="metric-label"
-              id="insightsPeriodWorkoutLabel"
-            >
-              최근 8주 운동
-            </div>
-
-            <strong id="insightsCurrentWorkoutCount">
-              —
-            </strong>
-
-            <small>
-              완료 세션
-            </small>
-          </div>
-
-          <div class="metric">
-            <div
-              class="metric-label"
-              id="insightsPeriodVolumeLabel"
-            >
-              최근 8주 볼륨
-            </div>
-
-            <strong id="insightsCurrentVolume">
-              —
-            </strong>
-
-            <small>
-              중량 × 반복
-            </small>
-          </div>
-        </div>
-
-        <div class="mini-grid insights-summary-grid">
-          <div class="metric">
-            <div class="metric-label">
-              주당 평균 운동
-            </div>
-
-            <strong id="insightsWeeklyAverageCount">
-              —
-            </strong>
-
-            <small>
-              선택 기간 평균
-            </small>
-          </div>
-
-          <div class="metric">
-            <div class="metric-label">
-              주당 평균 볼륨
-            </div>
-
-            <strong id="insightsWeeklyAverageVolume">
-              —
-            </strong>
-
-            <small>
-              선택 기간 평균
-            </small>
-          </div>
-        </div>
-
-        <div class="card insights-comparison-card">
-          <div class="insights-chart-heading">
-            <div>
-              <h2>이전 기간과 비교</h2>
-
-              <p id="insightsComparisonPeriodLabel">
-                이전 8주와 비교
-              </p>
-            </div>
-          </div>
-
-          <div class="mini-grid insights-comparison-grid">
-            <div class="metric">
-              <div class="metric-label">
-                운동 횟수
-              </div>
-
-              <strong
-                class="insights-trend"
-                id="insightsCountChangePercent"
-                data-trend="neutral"
-              >
-                —
-              </strong>
-
-              <small>
-                동일 길이 이전 기간
-              </small>
-            </div>
-
-            <div class="metric">
-              <div class="metric-label">
-                총 운동 볼륨
-              </div>
-
-              <strong
-                class="insights-trend"
-                id="insightsVolumeChangePercent"
-                data-trend="neutral"
-              >
-                —
-              </strong>
-
-              <small>
-                동일 길이 이전 기간
-              </small>
-            </div>
-          </div>
-        </div>
-
-        <div class="card insights-best-week-card">
-          <div class="insights-best-week-copy">
-            <span>최고 운동 주차</span>
-
-            <strong id="insightsBestWeek">
-              —
-            </strong>
-
-            <small id="insightsBestWeekMeta">
-              기록 확인 중
-            </small>
-          </div>
-
-          <span
-            class="insights-best-week-mark"
-            aria-hidden="true"
-          >
-            ★
-          </span>
-        </div>
-
-        <div class="card insights-chart-card">
-          <div class="insights-chart-heading">
-            <div>
-              <h2>주차별 운동 횟수</h2>
-
-              <p id="insightsCountChartPeriod">
-                7일 단위 · 최근 8주
-              </p>
-            </div>
-
-            <strong>회</strong>
-          </div>
-
-          <div
-            class="insights-bar-chart"
-            id="insightsWeeklyCountChart"
-            aria-label="최근 8주 주차별 운동 횟수"
-          ></div>
-        </div>
-
-        <div class="card insights-chart-card">
-          <div class="insights-chart-heading">
-            <div>
-              <h2>주차별 운동 볼륨</h2>
-
-              <p id="insightsVolumeChartPeriod">
-                7일 단위 · 최근 8주
-              </p>
-            </div>
-
-            <strong>kg</strong>
-          </div>
-
-          <div
-            class="insights-bar-chart"
-            id="insightsWeeklyVolumeChart"
-            aria-label="최근 8주 주차별 운동 볼륨"
-          ></div>
-        </div>
-
-        <button
-          class="secondary-btn full insights-refresh-btn"
-          id="refreshInsightsBtn"
-          type="button"
-        >
-          최근 흐름 다시 계산
-        </button>
-
-        <p
-          class="insights-detail-message"
-          id="insightsDetailMessage"
-          role="status"
-          aria-live="polite"
-        >
-          완료 운동 기록을 불러오고 있습니다.
-        </p>
-      </div>
     </section>
 
     <section class="screen" id="screen-workout">
@@ -739,6 +485,19 @@
       </div>
 
       <div
+        class="card summary-pr-card"
+        id="summaryPrCard"
+        hidden
+        aria-live="polite"
+      >
+        <div class="summary-pr-head">
+          <span class="summary-pr-pill">신규 PR 달성</span>
+          <small id="summaryPrCount">0개 종목</small>
+        </div>
+        <div class="summary-pr-list" id="summaryPrList"></div>
+      </div>
+
+      <div
         class="recommendation"
         id="progressionRecommendation"
         aria-live="polite"
@@ -824,7 +583,17 @@
           aria-live="polite"
         ></p>
       </div>
-      <button class="primary-btn full" style="margin-top:14px" data-nav="home">오늘 화면으로</button>
+      <div class="summary-actions" id="summaryActions">
+        <button
+          type="button"
+          class="secondary-btn full"
+          id="summaryViewAnalysisBtn"
+          hidden
+        >
+          분석에서 추세 보기
+        </button>
+        <button class="primary-btn full" data-nav="home">오늘 화면으로</button>
+      </div>
     </section>
 
     <section class="screen" id="screen-history">
@@ -1203,6 +972,58 @@
           hidden
           aria-label="프로그램 블록 결산"
         ></section>
+
+        <section
+          class="card analysis-report-card analysis-recent-flow-card"
+          id="analysisRecentFlowCard"
+          aria-label="최근 4주 흐름"
+        >
+          <div class="analysis-card-head">
+            <h3>최근 4주 흐름</h3>
+            <small id="analysisFlowUpdatedMeta">완료 기록 기준</small>
+          </div>
+
+          <div class="analysis-flow-grid">
+            <div class="analysis-flow-item">
+              <span class="analysis-flow-label">최근 운동일</span>
+              <strong id="analysisFlowLastDate">—</strong>
+              <small id="analysisFlowLastRoutine">기록 확인 중</small>
+            </div>
+
+            <div class="analysis-flow-item">
+              <span class="analysis-flow-label">연속 운동 흐름</span>
+              <strong id="analysisFlowStreak">—</strong>
+              <small id="analysisFlowThisWeek">이번 주 확인 중</small>
+            </div>
+
+            <div class="analysis-flow-item">
+              <span class="analysis-flow-label">최근 4주 · 주 평균</span>
+              <strong id="analysisFlowFourWeek">—</strong>
+              <small id="analysisFlowFourWeekDelta">비교 확인 중</small>
+            </div>
+
+            <div class="analysis-flow-item">
+              <span class="analysis-flow-label">최고 운동 주차</span>
+              <strong id="analysisFlowBestWeek">—</strong>
+              <small id="analysisFlowBestWeekMeta">기록 확인 중</small>
+            </div>
+          </div>
+
+          <div class="analysis-flow-pr-row" id="analysisFlowRecentPrRow" hidden>
+            <div class="analysis-flow-pr-copy">
+              <span class="analysis-flow-pr-label">최근 PR</span>
+              <strong id="analysisFlowRecentPrText">—</strong>
+              <small id="analysisFlowRecentPrMeta"></small>
+            </div>
+            <button
+              type="button"
+              class="analysis-inline-link-btn"
+              id="analysisFlowRecentPrBtn"
+            >
+              추세 보기 ↗
+            </button>
+          </div>
+        </section>
 
         <p
           class="analysis-state"
@@ -3412,7 +3233,7 @@
   </div>
   <p role="status" id="exerciseGuideStatus"></p>
 </dialog>
-<script src="./js/config.js?v=v053"></script>
+<script src="./js/config.js?v=v060"></script>
 <script src="./js/layer-manager.js?v=v053"></script>
 <script src="./js/reorder-motion.js?v=v053"></script>
 <script src="./js/app-dialog.js?v=v051"></script>
@@ -3433,14 +3254,14 @@
 <script src="./js/program-periodization.js?v=v050"></script>
 <script src="./js/workout.js?v=v053"></script>
 <script src="./js/progression-engine.js"></script>
-<script src="./js/workout-ui.js?v=v053"></script>
+<script src="./js/workout-ui.js?v=v060"></script>
 <script src="./js/routine-ui.js?v=v053"></script>
 <script src="./js/progression-history.js"></script>
 <script src="./js/history-ui.js"></script>
 <script src="./js/analysis-charts.js"></script>
-<script src="./js/analysis-ui.js?v=v040"></script>
+<script src="./js/analysis-ui.js?v=v060"></script>
 <script src="./js/sync-conflict-ui.js?v=v040"></script>
-<script src="./js/app.js?v=v053"></script>
+<script src="./js/app.js?v=v060"></script>
 <script src="./js/pwa-update.js?v=v040"></script>
 <script src="./js/accessibility.js?v=v040"></script>
 <script
@@ -3455,7 +3276,7 @@
 
 <script
   type="module"
-  src="./js/auth.js?v=v040"
+  src="./js/auth.js?v=v060"
 ></script>
 
 <script
@@ -3465,7 +3286,7 @@
 
 <script
   type="module"
-  src="./js/home-insights.js?v=v040"
+  src="./js/home-insights.js?v=v060"
 ></script>
 
 <script
@@ -3475,7 +3296,7 @@
 
 <script
   type="module"
-  src="./js/restore.js?v=v040"
+  src="./js/restore.js?v=v060"
 ></script>
 
 <script
@@ -3485,7 +3306,7 @@
 
 <script
   type="module"
-  src="./js/app-health.js?v=v040"
+  src="./js/app-health.js?v=v060"
 ></script>
 
 

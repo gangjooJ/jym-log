@@ -820,6 +820,11 @@ async function restoreSelectedBackup() {
       );
     }
 
+    window.JYMLog.analysis?.invalidateAnalysisSessionsCache?.();
+    if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent("jym-log:sessions-invalidated"));
+    }
+
     window.setTimeout(
       () => {
         window.location.reload();

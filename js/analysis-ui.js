@@ -7,7 +7,7 @@
     document.currentScript?.src || window.location.href;
 
   const ANALYSIS_MODULE_URL = new URL(
-    "./analysis.js?v=v040",
+    "./analysis.js?v=v060",
     scriptSrc
   ).href;
 
@@ -41,6 +41,7 @@
   let selectedRange = "all";
   let selectedPointIndex = null;
   let cachedSessions = null;
+  let cachedUid = null;
   let lastTrend = null;
 
   // View tabs & panels
@@ -65,6 +66,9 @@
   const bodyPartList = document.getElementById("analysisBodyPartList");
   const bodyPartFootnote = document.getElementById("analysisBodyPartFootnote");
   const programBlockCard = document.getElementById("analysisProgramBlockCard");
+  const recentFlowCard = document.getElementById("analysisRecentFlowCard");
+  const flowRecentPrRow = document.getElementById("analysisFlowRecentPrRow");
+  const flowRecentPrBtn = document.getElementById("analysisFlowRecentPrBtn");
   const reportState = document.getElementById("analysisReportState");
 
   // Exercise tab elements
@@ -625,6 +629,90 @@
     }
   }
 
+  function formatFlowVolume(value) {
+    const vol = Math.max(0, Math.round(Number(value) || 0));
+    return `${vol.toLocaleString()}kg`;
+  }
+
+  function renderRecentFlowCard(sessions, engine) {
+    if (!recentFlowCard || !engine || typeof engine.computeRecentFlowSummary !== "function") {
+      return;
+    }
+
+    const flow = engine.computeRecentFlowSummary(sessions);
+    setText(
+      "analysisFlowUpdatedMeta",
+      flow.totalValidSessionCount > 0
+        ? `전체 ${flow.totalValidSessionCount}건 기준`
+        : "완료 기록 기준"
+    );
+
+    if (flow.lastWorkout) {
+      setText("analysisFlowLastDate", formatShortDate(flow.lastWorkout.completedAtMillis));
+      setText("analysisFlowLastRoutine", flow.lastWorkout.routineName || "운동 세션");
+    } else {
+      setText("analysisFlowLastDate", "기록 없음");
+      setText("analysisFlowLastRoutine", "완료된 운동이 아직 없습니다");
+    }
+
+    setText(
+      "analysisFlowStreak",
+      flow.consecutiveWeeks > 0 ? `${flow.consecutiveWeeks}주 연속` : "0주"
+    );
+    setText("analysisFlowThisWeek", `이번 주 ${flow.thisWeekSessionCount}회 완료`);
+
+    setText(
+      "analysisFlowFourWeek",
+      `${flow.fourWeek.sessionCount}회 · 주 ${flow.fourWeek.weeklyAverageSessionCount}회`
+    );
+    const delta = flow.fourWeek.sessionDelta;
+    if (flow.fourWeek.sessionCount === 0 && flow.fourWeek.previousSessionCount === 0) {
+      setText("analysisFlowFourWeekDelta", "완료 기록 없음");
+    } else if (flow.fourWeek.previousSessionCount === 0) {
+      setText("analysisFlowFourWeekDelta", "최근 4주 첫 기록");
+    } else if (delta === 0) {
+      setText("analysisFlowFourWeekDelta", "이전 4주와 동일");
+    } else {
+      setText(
+        "analysisFlowFourWeekDelta",
+        `이전 4주보다 ${delta > 0 ? "+" : ""}${delta}회`
+      );
+    }
+
+    if (flow.fourWeek.bestWeek) {
+      setText("analysisFlowBestWeek", flow.fourWeek.bestWeek.label);
+      setText(
+        "analysisFlowBestWeekMeta",
+        `${flow.fourWeek.bestWeek.sessionCount}회 · ${formatFlowVolume(flow.fourWeek.bestWeek.totalVolume)}`
+      );
+    } else {
+      setText("analysisFlowBestWeek", "기록 없음");
+      setText("analysisFlowBestWeekMeta", "최근 4주 완료 기록 없음");
+    }
+
+    if (flowRecentPrRow && flowRecentPrBtn) {
+      if (flow.recentPr) {
+        setText(
+          "analysisFlowRecentPrText",
+          `${flow.recentPr.exerciseName} · 1RM ${flow.recentPr.estimatedOneRm}kg`
+        );
+        setText(
+          "analysisFlowRecentPrMeta",
+          flow.recentPr.isFirstRecord
+            ? `${formatFullDate(flow.recentPr.completedAtMillis)} · 첫 PR 기록`
+            : `${formatFullDate(flow.recentPr.completedAtMillis)} · 직전 대비 +${flow.recentPr.gain}kg`
+        );
+        flowRecentPrBtn.dataset.exerciseName = flow.recentPr.exerciseName;
+        flowRecentPrRow.hidden = false;
+      } else {
+        flowRecentPrRow.hidden = true;
+        delete flowRecentPrBtn.dataset.exerciseName;
+        setText("analysisFlowRecentPrText", "—");
+        setText("analysisFlowRecentPrMeta", "");
+      }
+    }
+  }
+
   function renderReportTab(sessions) {
     const engine = window.JYMLog.analyticsEngine;
     const charts = getChartsApi();
@@ -698,6 +786,7 @@
 
     renderBodyPartDistribution(bodyParts, isMonth);
     renderProgramBlockCard(safeSessions, engine);
+    renderRecentFlowCard(safeSessions, engine);
     setReportStatus("");
   }
 
@@ -996,8 +1085,9 @@
     stateMessage.textContent = statusNotes.join(" ");
   }
 
-  function renderFromSessions(sessions) {
+  function renderFromSessions(sessions, uid = null) {
     cachedSessions = Array.isArray(sessions) ? sessions : [];
+    cachedUid = uid ?? (window.JYMLog.firebase?.auth?.currentUser?.uid || null);
     renderReportTab(cachedSessions);
     renderExerciseTab(cachedSessions);
   }
@@ -1044,11 +1134,14 @@
     return window.JYMLog.analyticsEngine;
   }
 
-  async function load(exerciseName = selectedExercise) {
+  async function load(exerciseName = selectedExercise, options = {}) {
     if (!hasRequiredElements()) return null;
 
+    let exerciseChanged = false;
     if (typeof exerciseName === "string" && exerciseName.trim()) {
-      selectedExercise = exerciseName.trim();
+      const trimmed = exerciseName.trim();
+      exerciseChanged = trimmed !== selectedExercise;
+      selectedExercise = trimmed;
       saveSelectedExercise(selectedExercise);
     }
 
@@ -1059,6 +1152,19 @@
       stateMessage.textContent = "로그인 상태를 확인하고 있습니다.";
       setReportStatus("로그인 상태를 확인하고 있습니다.");
       return null;
+    }
+
+    // 경량 캐시 가드: 세션 변경/무효화가 없고 같은 계정이면 탭 전환마다 중복 조회하지 않음
+    if (
+      options?.forceRefresh !== true &&
+      Array.isArray(cachedSessions) &&
+      cachedUid === currentUser.uid
+    ) {
+      if (exerciseChanged) {
+        renderExerciseTab(cachedSessions);
+      }
+      setBusy(false);
+      return cachedSessions;
     }
 
     const myToken = ++loadToken;
@@ -1073,12 +1179,14 @@
         ensureAnalyticsEngine()
       ]);
 
-      const sessions = await analysisApi.loadAllWorkoutSessionsForAnalysis();
+      const sessions = await analysisApi.loadAllWorkoutSessionsForAnalysis({
+        forceRefresh: options?.forceRefresh === true
+      });
       if (myToken !== loadToken) {
         return null;
       }
 
-      renderFromSessions(sessions);
+      renderFromSessions(sessions, currentUser.uid);
       return sessions;
     } catch (error) {
       if (myToken !== loadToken) {
@@ -1114,6 +1222,7 @@
     if (!hasRequiredElements()) return;
     loadToken += 1;
     cachedSessions = null;
+    cachedUid = null;
     lastTrend = null;
     selectedPointIndex = null;
 
@@ -1137,6 +1246,17 @@
       programBlockCard.hidden = true;
       programBlockCard.replaceChildren();
     }
+    setText("analysisFlowUpdatedMeta", "완료 기록 기준");
+    setText("analysisFlowLastDate", "—");
+    setText("analysisFlowLastRoutine", "기록 확인 중");
+    setText("analysisFlowStreak", "—");
+    setText("analysisFlowThisWeek", "이번 주 확인 중");
+    setText("analysisFlowFourWeek", "—");
+    setText("analysisFlowFourWeekDelta", "비교 확인 중");
+    setText("analysisFlowBestWeek", "—");
+    setText("analysisFlowBestWeekMeta", "기록 확인 중");
+    if (flowRecentPrRow) flowRecentPrRow.hidden = true;
+    if (flowRecentPrBtn) delete flowRecentPrBtn.dataset.exerciseName;
     setReportStatus("");
 
     setText("analysisExerciseName", "—");
@@ -1256,14 +1376,46 @@
       }
     });
 
+    flowRecentPrBtn?.addEventListener("click", () => {
+      const exerciseName = flowRecentPrBtn.dataset.exerciseName;
+      if (exerciseName) {
+        selectExercise(exerciseName);
+      }
+    });
+
     window.addEventListener("jym-log:workout-session-saved", () => {
-      void load(selectedExercise);
+      cachedSessions = null;
+      cachedUid = null;
+      window.JYMLog.analysis?.invalidateAnalysisSessionsCache?.();
+      const analysisScreen = document.getElementById("screen-analysis");
+      if (analysisScreen?.classList.contains("active")) {
+        void load(selectedExercise, { forceRefresh: true });
+      }
+    });
+
+    window.addEventListener("jym-log:sessions-invalidated", () => {
+      window.JYMLog.analysis?.invalidateAnalysisSessionsCache?.();
+      reset();
+      const analysisScreen = document.getElementById("screen-analysis");
+      if (
+        analysisScreen?.classList.contains("active") &&
+        window.JYMLog.firebase?.auth?.currentUser?.uid
+      ) {
+        void load(selectedExercise, { forceRefresh: true });
+      }
+    });
+
+    window.addEventListener("jym-log:user-signed-out", () => {
+      window.JYMLog.analysis?.invalidateAnalysisSessionsCache?.();
+      reset();
     });
 
     window.addEventListener("jym-log:user-state-ready", () => {
+      cachedSessions = null;
+      cachedUid = null;
       const analysisScreen = document.getElementById("screen-analysis");
       if (analysisScreen?.classList.contains("active")) {
-        void load(selectedExercise);
+        void load(selectedExercise, { forceRefresh: true });
       }
     });
 

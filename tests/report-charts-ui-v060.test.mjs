@@ -54,7 +54,7 @@ test("analysisCharts formats duration, period deltas, trend changes, and volume 
   );
   assert.deepEqual(
     plain(charts.formatPeriodDelta({ current: 30000, previous: 18000, delta: 12000, ratePct: 66.7 }, "volume")),
-    { text: "+12t (+67%)", trend: "up" }
+    { text: "+12,000kg (+67%)", trend: "up" }
   );
   assert.deepEqual(
     plain(charts.formatPeriodDelta({ current: 4200, previous: 3000, delta: 1200, ratePct: 40 }, "volume")),
@@ -163,9 +163,9 @@ test("v0.6.0 Bundle 2 markup, asset registration, engine wiring, and frozen vers
   const rules = read("firestore.rules");
   const analysisUI = read("js/analysis-ui.js");
 
-  // Version, cache, and schemaVersion stay frozen for Bundle 2
-  assert.match(config, /version:\s*"v0\.5\.3"/);
-  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.5\.3";/);
+  // Version and SW cache aligned with v0.6.0 RC; schemaVersion stays 1
+  assert.match(config, /version:\s*"v0\.6\.0"/);
+  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.6\.0";/);
   const schemaChecks = rules.match(/request\.resource\.data\.schemaVersion\s*==\s*\d+/g) || [];
   assert.ok(schemaChecks.length >= 10);
   for (const check of schemaChecks) {

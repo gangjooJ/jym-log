@@ -582,8 +582,8 @@ test("v0.6.0 묶음 1 에셋 등록·하위 호환·버전/규칙 유지·로드
 
   assert.match(html, /src="\.\/js\/analytics-engine\.js"/);
   assert.match(sw, /"\.\/js\/analytics-engine\.js"/);
-  assert.match(config, /version:\s*"v0\.5\.3"/);
-  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.5\.3";/);
+  assert.match(config, /version:\s*"v0\.6\.0"/);
+  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.6\.0";/);
 
   const schemaChecks = rules.match(/request\.resource\.data\.schemaVersion\s*==\s*\d+/g) || [];
   assert.ok(schemaChecks.length >= 10);
