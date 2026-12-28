@@ -231,11 +231,104 @@ export function generateWarmupSets({
   };
 }
 
+export const WARMUP_CUSTOM_STORAGE_KEY = "jym-log:custom-warmups:v1";
+
+export function normalizeWarmupExerciseKey(exercise = {}) {
+  const raw = String(exercise?.templateId || exercise?.name || exercise?.id || "").trim();
+  if (!raw) return "";
+  return raw.replace(/\s+/g, " ").toLowerCase();
+}
+
+export function normalizeCustomWarmupSteps(steps = []) {
+  if (!Array.isArray(steps)) return [];
+  const out = [];
+  for (const item of steps.slice(0, 10)) {
+    if (!item || typeof item !== "object") continue;
+    const rawW = Number(item.weight);
+    const weight = Number.isFinite(rawW) ? round2(Math.min(1000, Math.max(0, rawW))) : 0;
+    const rawR = Number(item.reps);
+    const reps = Number.isFinite(rawR) ? Math.min(100, Math.max(1, Math.round(rawR))) : 5;
+    const label = String(item.label || "커스텀").trim().slice(0, 24) || "커스텀";
+    out.push({
+      weight,
+      reps,
+      kind: "warmup",
+      rir: null,
+      done: false,
+      label,
+      percent: null
+    });
+  }
+  return out;
+}
+
+function readCustomWarmupMap(storage) {
+  try {
+    const store = storage ?? (typeof window !== "undefined" ? window.localStorage : null);
+    if (!store) return {};
+    const raw = store.getItem(WARMUP_CUSTOM_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeCustomWarmupMap(map, storage) {
+  try {
+    const store = storage ?? (typeof window !== "undefined" ? window.localStorage : null);
+    if (!store) return false;
+    store.setItem(WARMUP_CUSTOM_STORAGE_KEY, JSON.stringify(map));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function getCustomWarmupSteps(exercise = {}, storage) {
+  const key = normalizeWarmupExerciseKey(exercise);
+  if (!key) return null;
+  const map = readCustomWarmupMap(storage);
+  if (!Object.hasOwn(map, key) || !Array.isArray(map[key])) return null;
+  const normalized = normalizeCustomWarmupSteps(map[key]);
+  return normalized.length > 0 ? normalized : null;
+}
+
+export function saveCustomWarmupSteps(exercise = {}, steps = [], storage) {
+  const key = normalizeWarmupExerciseKey(exercise);
+  if (!key) return [];
+  const normalized = normalizeCustomWarmupSteps(steps);
+  const map = readCustomWarmupMap(storage);
+  if (normalized.length === 0) {
+    delete map[key];
+  } else {
+    map[key] = normalized.map(({ weight, reps, label }) => ({ weight, reps, label }));
+  }
+  writeCustomWarmupMap(map, storage);
+  return normalized;
+}
+
+export function clearCustomWarmupSteps(exercise = {}, storage) {
+  const key = normalizeWarmupExerciseKey(exercise);
+  if (!key) return false;
+  const map = readCustomWarmupMap(storage);
+  if (!Object.hasOwn(map, key)) return false;
+  delete map[key];
+  return writeCustomWarmupMap(map, storage);
+}
+
 const warmupGeneratorApi = Object.freeze({
   WARMUP_PRESETS,
+  WARMUP_CUSTOM_STORAGE_KEY,
   resolveReferenceWorkingWeight,
   inferDefaultBarWeight,
-  generateWarmupSets
+  generateWarmupSets,
+  normalizeWarmupExerciseKey,
+  normalizeCustomWarmupSteps,
+  getCustomWarmupSteps,
+  saveCustomWarmupSteps,
+  clearCustomWarmupSteps
 });
 
 if (typeof window !== "undefined") {

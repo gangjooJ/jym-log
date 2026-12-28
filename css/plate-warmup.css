@@ -676,3 +676,214 @@ html[data-theme="dark"] .warmup-kind-pill {
     padding: 0 8px;
   }
 }
+
+/* Inline warmup toggle & 4-chip preset bar (v0.7.1) */
+.workout-quick-tool-btn.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent);
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .workout-quick-tool-btn.is-active {
+  color: #93c5fd;
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  border-color: var(--accent);
+}
+
+.workout-more-status {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.workout-more-status.is-on {
+  color: var(--accent);
+}
+
+html[data-theme="dark"] .workout-more-status.is-on {
+  color: #93c5fd;
+}
+
+.warmup-inline-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.warmup-inline-bar[hidden],
+.warmup-guide-area[hidden] {
+  display: none !important;
+}
+
+.warmup-inline-chip {
+  min-height: 40px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.warmup-inline-chip.is-active {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 16%, var(--surface));
+  color: #b45309;
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .warmup-inline-chip.is-active {
+  color: #fcd34d;
+  background: color-mix(in srgb, var(--warn) 24%, var(--surface));
+  border-color: var(--warn);
+}
+
+.warmup-guide-area {
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.warmup-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.warmup-guide-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #b45309;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme="dark"] .warmup-guide-title {
+  color: #fcd34d;
+}
+
+.warmup-guide-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.warmup-guide-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.warmup-custom-edit-btn {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Custom warmup editor sheet */
+.custom-warmup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.custom-warmup-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.custom-warmup-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.custom-warmup-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.custom-warmup-unit {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.custom-warmup-del-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.custom-warmup-add-btn {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.custom-warmup-footer {
+  margin-top: 14px;
+  display: flex;
+  gap: 8px;
+}
+
+.custom-warmup-footer button {
+  flex: 1 1 0;
+  min-height: 46px;
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .warmup-inline-chip {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  .custom-warmup-row {
+    grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 40px;
+    gap: 4px;
+    padding: 6px;
+  }
+}

@@ -420,84 +420,54 @@
       "applyPlateWeightBtn"
     );
 
-  const warmupGeneratorModal =
+  const warmupPresetBar =
     document.getElementById(
-      "warmupGeneratorModal"
+      "warmupPresetBar"
     );
 
-  const closeWarmupGenBtn =
+  const warmupGuideArea =
     document.getElementById(
-      "closeWarmupGenBtn"
+      "warmupGuideArea"
     );
 
-  const warmupWorkingWeightInput =
+  const workoutMoreWarmupStatus =
     document.getElementById(
-      "warmupWorkingWeightInput"
+      "workoutMoreWarmupStatus"
     );
 
-  const warmupExerciseHint =
+  const customWarmupModal =
     document.getElementById(
-      "warmupExerciseHint"
+      "customWarmupModal"
     );
 
-  const warmupStepDownBtn =
+  const closeCustomWarmupBtn =
     document.getElementById(
-      "warmupStepDownBtn"
+      "closeCustomWarmupBtn"
     );
 
-  const warmupStepUpBtn =
+  const customWarmupExerciseHint =
     document.getElementById(
-      "warmupStepUpBtn"
+      "customWarmupExerciseHint"
     );
 
-  const warmupMetaHint =
+  const customWarmupList =
     document.getElementById(
-      "warmupMetaHint"
+      "customWarmupList"
     );
 
-  const warmupPresetGrid =
+  const addCustomWarmupStepBtn =
     document.getElementById(
-      "warmupPresetGrid"
+      "addCustomWarmupStepBtn"
     );
 
-  const warmupPresetDesc =
+  const resetCustomWarmupBtn =
     document.getElementById(
-      "warmupPresetDesc"
+      "resetCustomWarmupBtn"
     );
 
-  const warmupExistingNotice =
+  const saveCustomWarmupBtn =
     document.getElementById(
-      "warmupExistingNotice"
-    );
-
-  const warmupExistingText =
-    document.getElementById(
-      "warmupExistingText"
-    );
-
-  const warmupModeReplaceBtn =
-    document.getElementById(
-      "warmupModeReplaceBtn"
-    );
-
-  const warmupModePrependBtn =
-    document.getElementById(
-      "warmupModePrependBtn"
-    );
-
-  const warmupCountHint =
-    document.getElementById(
-      "warmupCountHint"
-    );
-
-  const warmupPreviewList =
-    document.getElementById(
-      "warmupPreviewList"
-    );
-
-  const confirmWarmupInsertBtn =
-    document.getElementById(
-      "confirmWarmupInsertBtn"
+      "saveCustomWarmupBtn"
     );
 
   let plateCalcState = {
@@ -507,11 +477,11 @@
     targetSetIndex: 0
   };
 
-  let warmupGenState = {
-    presetId: "standard",
-    workingWeight: 80,
-    barWeight: 20,
-    mode: "replace"
+  const warmupUiByEntry = new Map();
+  let renderWarmupGuide = () => {};
+  let customWarmupDraft = {
+    exercise: null,
+    steps: []
   };
 
   const workoutSetSectionTitle =
@@ -950,6 +920,12 @@
     if (addOptionalBackoffBtn && !visible) {
       addOptionalBackoffBtn.hidden = true;
     }
+    if (warmupPresetBar && !visible) {
+      warmupPresetBar.hidden = true;
+    }
+    if (warmupGuideArea && !visible) {
+      warmupGuideArea.hidden = true;
+    }
     if (!visible) {
       document.getElementById("setOptionsHelp")?.classList.add("hidden");
     }
@@ -1177,10 +1153,10 @@
       addSessionSetBtn.hidden = !canEditSets && usingPlan;
     }
     if (openWarmupGenBtn) {
-      openWarmupGenBtn.disabled = usingPlan && !canEditSets;
+      openWarmupGenBtn.disabled = false;
     }
     if (openWarmupGenFromMoreBtn) {
-      openWarmupGenFromMoreBtn.disabled = usingPlan && !canEditSets;
+      openWarmupGenFromMoreBtn.disabled = false;
     }
 
     for (
@@ -1350,6 +1326,7 @@
     setList.innerHTML =
       rows.join("");
     updateSetHelp();
+    renderWarmupGuide({ exercise, sets: currentEntry?.sets || [], entry: currentEntry });
 
     window.JYMLog
       .numericScrubber
@@ -3892,6 +3869,10 @@
         !weightValid ||
         !repsValid
       );
+
+    if (input.dataset.field === "weight") {
+      renderWarmupGuide();
+    }
   }
 
   function handleSetChange(event) {
@@ -4604,131 +4585,243 @@
       layerManager?.open("plate-calculator");
     }
 
-    function renderWarmupGenerator() {
+    function getWarmupUiKey(ctx) {
+      if (ctx?.currentEntry?.entryId) {
+        return `entry:${ctx.currentEntry.entryId}`;
+      }
+      if (ctx?.exercise?.id) {
+        return `ex:${ctx.exercise.id}`;
+      }
+      return `idx:${ctx?.exerciseIndex ?? 0}`;
+    }
+
+    function getWarmupUiState(ctx) {
+      const key = getWarmupUiKey(ctx);
+      if (!warmupUiByEntry.has(key)) {
+        warmupUiByEntry.set(key, { enabled: false, presetId: "standard" });
+      }
+      return warmupUiByEntry.get(key);
+    }
+
+    function getLiveReferenceWorkingWeight(ctx) {
       const gen = window.JYMLog.warmupGenerator;
-      if (!gen || !warmupGeneratorModal) return;
-
-      const ctx = getActiveWorkoutContext();
-      if (warmupExerciseHint) {
-        warmupExerciseHint.textContent = ctx.exercise?.name || "현재 종목";
-      }
-
-      if (warmupPresetGrid) {
-        warmupPresetGrid.innerHTML = Object.values(gen.WARMUP_PRESETS).map((preset) => {
-          const active = warmupGenState.presetId === preset.id;
-          return `<button type="button" class="warmup-preset-btn ${active ? "is-active" : ""}" data-warmup-preset="${preset.id}" aria-pressed="${String(active)}">${escapeRecommendationHtml(preset.shortLabel)}</button>`;
-        }).join("");
-      }
-
-      const activePreset = gen.WARMUP_PRESETS[warmupGenState.presetId] || gen.WARMUP_PRESETS.standard;
-      if (warmupPresetDesc) {
-        warmupPresetDesc.textContent = activePreset.description;
-      }
-
-      const result = gen.generateWarmupSets({
-        workingWeight: warmupGenState.workingWeight,
-        presetId: warmupGenState.presetId,
-        barWeight: warmupGenState.barWeight,
-        exercise: ctx.exercise || {}
-      });
-
-      if (warmupMetaHint) {
-        if (ctx.exercise?.incrementKind === "list") {
-          warmupMetaHint.textContent = "가용 중량 기준";
-        } else {
-          warmupMetaHint.textContent = warmupGenState.barWeight > 0
-            ? `봉 ${formatKgNumber(warmupGenState.barWeight)}kg · ${formatKgNumber(result.step)}kg 단위`
-            : `${formatKgNumber(result.step)}kg 단위`;
+      const sets = Array.isArray(ctx?.sets) ? ctx.sets : [];
+      // Live DOM input override so typing/stepping updates warmup guide immediately
+      const liveRows = setList ? [...setList.querySelectorAll(".set-row")] : [];
+      const topRow = liveRows.find((row) => row.dataset.setKind === "top");
+      const firstWorkRow = liveRows.find((row) => row.dataset.setKind !== "warmup");
+      const chosenRow = topRow || firstWorkRow;
+      if (chosenRow) {
+        const weightInput = chosenRow.querySelector('[data-field="weight"]');
+        const liveVal = Number(weightInput?.value);
+        if (Number.isFinite(liveVal) && liveVal > 0) {
+          return Math.round(liveVal * 100) / 100;
         }
       }
-
-      const existingWarmups = ctx.sets.filter((s) => s?.kind === "warmup");
-      const existingCount = existingWarmups.length;
-      const completedWarmupCount = existingWarmups.filter((s) => s?.done).length;
-      if (warmupExistingNotice) {
-        warmupExistingNotice.hidden = existingCount === 0;
-        if (existingCount > 0 && warmupExistingText) {
-          warmupExistingText.textContent = `기존 워밍업 ${existingCount}세트가 있습니다.${completedWarmupCount > 0 ? ` (완료 ${completedWarmupCount}세트 포함)` : ""} 어떻게 처리할까요?`;
-        }
+      if (gen?.resolveReferenceWorkingWeight) {
+        return gen.resolveReferenceWorkingWeight(ctx?.exercise || {}, sets);
       }
-      warmupModeReplaceBtn?.classList.toggle("is-active", warmupGenState.mode === "replace");
-      warmupModeReplaceBtn?.setAttribute("aria-pressed", String(warmupGenState.mode === "replace"));
-      warmupModePrependBtn?.classList.toggle("is-active", warmupGenState.mode === "prepend");
-      warmupModePrependBtn?.setAttribute("aria-pressed", String(warmupGenState.mode === "prepend"));
+      const fallback = Number(ctx?.exercise?.weight);
+      return Number.isFinite(fallback) && fallback > 0 ? Math.round(fallback * 100) / 100 : 0;
+    }
 
-      if (warmupCountHint) {
-        warmupCountHint.textContent = `${result.sets.length}세트`;
+    renderWarmupGuide = function renderWarmupGuideImpl(overrideCtx = null) {
+      const gen = window.JYMLog.warmupGenerator;
+      const baseCtx = getActiveWorkoutContext();
+      const ctx = overrideCtx
+        ? {
+            ...baseCtx,
+            exercise: overrideCtx.exercise || baseCtx.exercise,
+            sets: overrideCtx.sets?.length ? overrideCtx.sets : baseCtx.sets,
+            currentEntry: overrideCtx.entry ?? baseCtx.currentEntry
+          }
+        : baseCtx;
+      const ui = getWarmupUiState(ctx);
+      const enabled = Boolean(ui.enabled && ctx.exercise);
+      const presetId = ui.presetId || "standard";
+
+      if (openWarmupGenBtn) {
+        openWarmupGenBtn.classList.toggle("is-active", enabled);
+        openWarmupGenBtn.setAttribute("aria-pressed", String(enabled));
+      }
+      if (openWarmupGenFromMoreBtn) {
+        openWarmupGenFromMoreBtn.setAttribute("aria-pressed", String(enabled));
+      }
+      if (workoutMoreWarmupStatus) {
+        workoutMoreWarmupStatus.textContent = enabled ? "켜짐" : "꺼짐";
+        workoutMoreWarmupStatus.classList.toggle("is-on", enabled);
+      }
+      if (warmupPresetBar) {
+        warmupPresetBar.hidden = !enabled;
+        warmupPresetBar.querySelectorAll("[data-warmup-preset]").forEach((btn) => {
+          const active = btn.dataset.warmupPreset === presetId;
+          btn.classList.toggle("is-active", active);
+          btn.setAttribute("aria-pressed", String(active));
+        });
+      }
+      if (!warmupGuideArea) return;
+      if (!enabled || !gen) {
+        warmupGuideArea.hidden = true;
+        warmupGuideArea.innerHTML = "";
+        return;
       }
 
-      if (warmupPreviewList) {
-        if (result.sets.length === 0) {
-          warmupPreviewList.innerHTML = `<div class="warmup-preview-empty">${escapeRecommendationHtml(result.emptyReason || "생성할 워밍업 세트가 없습니다.")}</div>`;
+      const prefBar = window.JYMLog.plateCalculator?.loadPlatePreferences?.().barWeight ?? 20;
+      const workingWeight = getLiveReferenceWorkingWeight(ctx);
+      const barWeight = gen.inferDefaultBarWeight(ctx.exercise || {}, prefBar);
+
+      let guideSets = [];
+      let emptyReason = null;
+      let metaText = "";
+      let showEditBtn = false;
+
+      if (presetId === "custom") {
+        showEditBtn = true;
+        const saved = gen.getCustomWarmupSteps?.(ctx.exercise || {});
+        if (saved && saved.length > 0) {
+          guideSets = saved;
+          metaText = `커스텀 · ${saved.length}단계`;
         } else {
-          warmupPreviewList.innerHTML = result.sets.map((item, idx) => `
-            <div class="warmup-preview-item">
+          emptyReason = "저장된 커스텀 워밍업이 없습니다. 편집 버튼으로 단계를 설정하세요.";
+          metaText = "커스텀 미설정";
+        }
+      } else {
+        const result = gen.generateWarmupSets({
+          workingWeight,
+          presetId,
+          barWeight,
+          exercise: ctx.exercise || {}
+        });
+        guideSets = result.sets || [];
+        emptyReason = result.emptyReason || null;
+        const presetLabel = gen.WARMUP_PRESETS?.[presetId]?.shortLabel || "표준";
+        metaText = workingWeight > 0
+          ? `${presetLabel} · 기준 ${formatKgNumber(workingWeight)}kg`
+          : presetLabel;
+      }
+
+      const editBtnHtml = showEditBtn
+        ? `<button type="button" class="warmup-custom-edit-btn" data-warmup-action="edit-custom">편집</button>`
+        : "";
+      const cardsHtml = guideSets.length === 0
+        ? `<div class="warmup-preview-empty">${escapeRecommendationHtml(emptyReason || "표시할 워밍업 가이드가 없습니다.")}</div>`
+        : `<div class="warmup-preview-list">${guideSets.map((item, idx) => `
+            <div class="warmup-preview-item" data-warmup-guide-step="${idx + 1}">
               <div class="warmup-preview-left">
                 <span class="warmup-step-badge">W${idx + 1}</span>
                 <div class="warmup-preview-main">
                   <strong class="warmup-preview-weight">${formatKgNumber(item.weight)}kg × ${item.reps}회</strong>
-                  <span class="warmup-preview-sub">${escapeRecommendationHtml(item.label)}</span>
+                  <span class="warmup-preview-sub">${escapeRecommendationHtml(item.label || "커스텀")}</span>
                 </div>
               </div>
               <span class="warmup-kind-pill">워밍업</span>
             </div>
-          `).join("");
-        }
-      }
+          `).join("")}</div>`;
 
-      const effectiveMode = existingCount > 0 ? warmupGenState.mode : "prepend";
-      const remainingCount = effectiveMode === "replace"
-        ? ctx.sets.length - existingCount
-        : ctx.sets.length;
-      const exceedsLimit = remainingCount + result.sets.length > 20;
-
-      if (confirmWarmupInsertBtn) {
-        confirmWarmupInsertBtn.disabled = !ctx.canEdit || !ctx.currentEntry || result.sets.length === 0 || exceedsLimit;
-        if (!ctx.canEdit) {
-          confirmWarmupInsertBtn.textContent = "읽기 전용 종목";
-        } else if (result.sets.length === 0) {
-          confirmWarmupInsertBtn.textContent = "추가할 워밍업 없음";
-        } else if (exceedsLimit) {
-          confirmWarmupInsertBtn.textContent = "세트 한도 초과 (최대 20)";
-        } else {
-          const actionLabel = existingCount > 0 && effectiveMode === "replace" ? "교체" : "삽입";
-          confirmWarmupInsertBtn.textContent = `워밍업 ${result.sets.length}세트 ${actionLabel}`;
-        }
-      }
+      warmupGuideArea.innerHTML = `
+        <div class="warmup-guide-head">
+          <span class="warmup-guide-title">워밍업 가이드 (참고용)</span>
+          <div class="warmup-guide-head-right">
+            <span class="warmup-guide-meta">${escapeRecommendationHtml(metaText)}</span>
+            ${editBtnHtml}
+          </div>
+        </div>
+        ${cardsHtml}
+      `;
+      warmupGuideArea.hidden = false;
     }
 
-    function openWarmupGeneratorModal() {
-      const gen = window.JYMLog.warmupGenerator;
-      if (!gen || !warmupGeneratorModal) {
-        showToast("워밍업 생성기를 불러오지 못했습니다.");
-        return;
-      }
+    function toggleWarmupGuide() {
       const ctx = getActiveWorkoutContext();
-      if (!ctx.exercise || !ctx.currentEntry) {
+      if (!ctx.exercise) {
         showToast("진행 중인 종목이 없습니다.");
         return;
       }
-      if (!ctx.canEdit) {
-        showToast("활성 상태의 운동에만 워밍업 세트를 추가할 수 있습니다.");
+      const ui = getWarmupUiState(ctx);
+      ui.enabled = !ui.enabled;
+      renderWarmupGuide(ctx);
+    }
+
+    function buildDefaultCustomStepsForExercise(ctx) {
+      const gen = window.JYMLog.warmupGenerator;
+      if (!gen) return [{ weight: 20, reps: 10, label: "커스텀" }];
+      const prefBar = window.JYMLog.plateCalculator?.loadPlatePreferences?.().barWeight ?? 20;
+      const workingWeight = getLiveReferenceWorkingWeight(ctx);
+      const barWeight = gen.inferDefaultBarWeight(ctx.exercise || {}, prefBar);
+      const std = gen.generateWarmupSets({
+        workingWeight: workingWeight > 0 ? workingWeight : (Number(ctx.exercise?.weight) || 0),
+        presetId: "standard",
+        barWeight,
+        exercise: ctx.exercise || {}
+      });
+      if (std.sets.length > 0) {
+        return std.sets.map((s) => ({
+          weight: s.weight,
+          reps: s.reps,
+          label: s.label || "커스텀"
+        }));
+      }
+      return [{ weight: barWeight > 0 ? barWeight : 20, reps: 10, label: "커스텀" }];
+    }
+
+    function renderCustomWarmupEditor() {
+      if (!customWarmupList) return;
+      if (customWarmupExerciseHint) {
+        customWarmupExerciseHint.textContent = customWarmupDraft.exercise?.name || "현재 종목";
+      }
+      if (customWarmupDraft.steps.length === 0) {
+        customWarmupList.innerHTML = `<div class="warmup-preview-empty">아래 버튼으로 워밍업 단계를 추가해 주세요.</div>`;
         return;
       }
-      const prefBar = window.JYMLog.plateCalculator?.loadPlatePreferences?.().barWeight ?? 20;
-      const workingWeight = gen.resolveReferenceWorkingWeight(ctx.exercise, ctx.sets);
-      const inferredBar = gen.inferDefaultBarWeight(ctx.exercise, prefBar);
-      warmupGenState = {
-        presetId: warmupGenState.presetId || "standard",
-        workingWeight: workingWeight > 0 ? workingWeight : (Number(ctx.exercise.weight) || 0),
-        barWeight: inferredBar,
-        mode: "replace"
-      };
-      if (warmupWorkingWeightInput) {
-        warmupWorkingWeightInput.value = formatKgNumber(warmupGenState.workingWeight);
+      customWarmupList.innerHTML = customWarmupDraft.steps.map((step, idx) => `
+        <div class="custom-warmup-row" data-custom-step-index="${idx}">
+          <span class="warmup-step-badge">W${idx + 1}</span>
+          <label class="custom-warmup-field">
+            <input type="number" inputmode="decimal" min="0" max="1000" step="0.5" value="${formatKgNumber(step.weight)}" data-custom-warmup-field="weight" data-custom-step-index="${idx}" aria-label="W${idx + 1} 중량 kg" />
+            <span class="custom-warmup-unit">kg</span>
+          </label>
+          <label class="custom-warmup-field">
+            <input type="number" inputmode="numeric" min="1" max="100" step="1" value="${Math.max(1, Math.round(Number(step.reps) || 1))}" data-custom-warmup-field="reps" data-custom-step-index="${idx}" aria-label="W${idx + 1} 반복 횟수" />
+            <span class="custom-warmup-unit">회</span>
+          </label>
+          <button type="button" class="custom-warmup-del-btn" data-custom-warmup-remove="${idx}" aria-label="W${idx + 1} 삭제" ${customWarmupDraft.steps.length <= 1 ? "disabled" : ""}>×</button>
+        </div>
+      `).join("");
+    }
+
+    function openCustomWarmupModal() {
+      const gen = window.JYMLog.warmupGenerator;
+      if (!gen || !customWarmupModal) return;
+      const ctx = getActiveWorkoutContext();
+      if (!ctx.exercise) {
+        showToast("진행 중인 종목이 없습니다.");
+        return;
       }
-      renderWarmupGenerator();
-      layerManager?.open("warmup-generator");
+      const saved = gen.getCustomWarmupSteps?.(ctx.exercise);
+      customWarmupDraft = {
+        exercise: ctx.exercise,
+        steps: saved && saved.length > 0
+          ? saved.map((s) => ({ weight: s.weight, reps: s.reps, label: s.label || "커스텀" }))
+          : buildDefaultCustomStepsForExercise(ctx)
+      };
+      renderCustomWarmupEditor();
+      layerManager?.open("custom-warmup");
+    }
+
+    function selectWarmupPreset(presetId) {
+      const ctx = getActiveWorkoutContext();
+      if (!ctx.exercise) return;
+      const valid = ["standard", "quick", "heavy", "custom"].includes(presetId) ? presetId : "standard";
+      const ui = getWarmupUiState(ctx);
+      ui.enabled = true;
+      ui.presetId = valid;
+      renderWarmupGuide(ctx);
+      if (valid === "custom") {
+        const saved = window.JYMLog.warmupGenerator?.getCustomWarmupSteps?.(ctx.exercise);
+        if (!saved || saved.length === 0) {
+          openCustomWarmupModal();
+        }
+      }
     }
 
     if (plateCalculatorModal) {
@@ -4742,14 +4835,14 @@
       });
     }
 
-    if (warmupGeneratorModal) {
+    if (customWarmupModal) {
       layerManager?.register({
-        id: "warmup-generator",
-        element: warmupGeneratorModal,
+        id: "custom-warmup",
+        element: customWarmupModal,
         showClass: "show",
-        initialFocus: "#confirmWarmupInsertBtn",
+        initialFocus: "#saveCustomWarmupBtn",
         closeOnBackdrop: true,
-        onRequestClose: () => layerManager?.close("warmup-generator")
+        onRequestClose: () => layerManager?.close("custom-warmup")
       });
     }
 
@@ -4840,17 +4933,85 @@
     });
 
     openPlateCalcBtn?.addEventListener("click", openPlateCalculatorModal);
-    openWarmupGenBtn?.addEventListener("click", openWarmupGeneratorModal);
+    openWarmupGenBtn?.addEventListener("click", toggleWarmupGuide);
     openPlateCalcFromMoreBtn?.addEventListener("click", () => {
       closeWorkoutMore({ restoreFocus: false });
       openPlateCalculatorModal();
     });
     openWarmupGenFromMoreBtn?.addEventListener("click", () => {
       closeWorkoutMore({ restoreFocus: false });
-      openWarmupGeneratorModal();
+      toggleWarmupGuide();
     });
     closePlateCalcBtn?.addEventListener("click", () => layerManager?.close("plate-calculator"));
-    closeWarmupGenBtn?.addEventListener("click", () => layerManager?.close("warmup-generator"));
+    closeCustomWarmupBtn?.addEventListener("click", () => layerManager?.close("custom-warmup"));
+
+    warmupPresetBar?.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-warmup-preset]");
+      if (!btn) return;
+      selectWarmupPreset(btn.dataset.warmupPreset || "standard");
+    });
+
+    warmupGuideArea?.addEventListener("click", (event) => {
+      const editBtn = event.target.closest('[data-warmup-action="edit-custom"]');
+      if (!editBtn) return;
+      openCustomWarmupModal();
+    });
+
+    customWarmupList?.addEventListener("input", (event) => {
+      const input = event.target.closest("[data-custom-warmup-field]");
+      if (!input) return;
+      const idx = Number(input.dataset.customStepIndex);
+      const field = input.dataset.customWarmupField;
+      if (!Number.isInteger(idx) || !customWarmupDraft.steps[idx]) return;
+      const val = Number(input.value);
+      if (field === "weight") {
+        customWarmupDraft.steps[idx].weight = Number.isFinite(val) && val >= 0 ? Math.min(1000, Math.round(val * 100) / 100) : 0;
+      } else if (field === "reps") {
+        customWarmupDraft.steps[idx].reps = Number.isFinite(val) && val >= 1 ? Math.min(100, Math.round(val)) : 1;
+      }
+    });
+
+    customWarmupList?.addEventListener("click", (event) => {
+      const delBtn = event.target.closest("[data-custom-warmup-remove]");
+      if (!delBtn || customWarmupDraft.steps.length <= 1) return;
+      const idx = Number(delBtn.dataset.customWarmupRemove);
+      if (!Number.isInteger(idx)) return;
+      customWarmupDraft.steps.splice(idx, 1);
+      renderCustomWarmupEditor();
+    });
+
+    addCustomWarmupStepBtn?.addEventListener("click", () => {
+      if (customWarmupDraft.steps.length >= 10) {
+        showToast("커스텀 워밍업은 최대 10단계까지 설정할 수 있습니다.");
+        return;
+      }
+      const last = customWarmupDraft.steps[customWarmupDraft.steps.length - 1];
+      customWarmupDraft.steps.push({
+        weight: last ? last.weight : 20,
+        reps: last ? last.reps : 5,
+        label: "커스텀"
+      });
+      renderCustomWarmupEditor();
+    });
+
+    resetCustomWarmupBtn?.addEventListener("click", () => {
+      customWarmupDraft.steps = buildDefaultCustomStepsForExercise(getActiveWorkoutContext());
+      renderCustomWarmupEditor();
+      showToast("표준 프리셋 값을 불러왔습니다.");
+    });
+
+    saveCustomWarmupBtn?.addEventListener("click", () => {
+      const gen = window.JYMLog.warmupGenerator;
+      if (!gen || !customWarmupDraft.exercise) return;
+      const saved = gen.saveCustomWarmupSteps(customWarmupDraft.exercise, customWarmupDraft.steps);
+      const ctx = getActiveWorkoutContext();
+      const ui = getWarmupUiState(ctx);
+      ui.enabled = true;
+      ui.presetId = "custom";
+      renderWarmupGuide(ctx);
+      layerManager?.close("custom-warmup");
+      showToast(`커스텀 워밍업 ${saved.length}단계를 저장했습니다.`);
+    });
 
     plateTargetWeightInput?.addEventListener("input", () => {
       const value = Number(plateTargetWeightInput.value);
@@ -4921,73 +5082,6 @@
         showToast(`${formatKgNumber(result.achievedWeight)}kg 적용됨`);
       } catch (error) {
         showToast(error.message || "중량을 적용하지 못했습니다.");
-      }
-    });
-
-    warmupWorkingWeightInput?.addEventListener("input", () => {
-      const value = Number(warmupWorkingWeightInput.value);
-      warmupGenState.workingWeight = Number.isFinite(value) && value >= 0 ? Math.min(1000, value) : 0;
-      renderWarmupGenerator();
-    });
-
-    warmupStepDownBtn?.addEventListener("click", () => {
-      warmupGenState.workingWeight = Math.max(0, Math.round((warmupGenState.workingWeight - 2.5) * 100) / 100);
-      if (warmupWorkingWeightInput) {
-        warmupWorkingWeightInput.value = formatKgNumber(warmupGenState.workingWeight);
-      }
-      renderWarmupGenerator();
-    });
-
-    warmupStepUpBtn?.addEventListener("click", () => {
-      warmupGenState.workingWeight = Math.min(1000, Math.round((warmupGenState.workingWeight + 2.5) * 100) / 100);
-      if (warmupWorkingWeightInput) {
-        warmupWorkingWeightInput.value = formatKgNumber(warmupGenState.workingWeight);
-      }
-      renderWarmupGenerator();
-    });
-
-    warmupPresetGrid?.addEventListener("click", (event) => {
-      const btn = event.target.closest("[data-warmup-preset]");
-      if (!btn) return;
-      warmupGenState.presetId = btn.dataset.warmupPreset || "standard";
-      renderWarmupGenerator();
-    });
-
-    warmupModeReplaceBtn?.addEventListener("click", () => {
-      warmupGenState.mode = "replace";
-      renderWarmupGenerator();
-    });
-
-    warmupModePrependBtn?.addEventListener("click", () => {
-      warmupGenState.mode = "prepend";
-      renderWarmupGenerator();
-    });
-
-    confirmWarmupInsertBtn?.addEventListener("click", () => {
-      const gen = window.JYMLog.warmupGenerator;
-      if (!gen) return;
-      const ctx = getActiveWorkoutContext();
-      if (!ctx.canEdit || !ctx.currentEntry) return;
-      const generated = gen.generateWarmupSets({
-        workingWeight: warmupGenState.workingWeight,
-        presetId: warmupGenState.presetId,
-        barWeight: warmupGenState.barWeight,
-        exercise: ctx.exercise || {}
-      });
-      if (!generated.sets.length) return;
-      const existingCount = ctx.sets.filter((s) => s?.kind === "warmup").length;
-      const mode = existingCount > 0 ? warmupGenState.mode : "prepend";
-      try {
-        const result = workout.insertWarmupSets(ctx.currentEntry.entryId, generated.sets, { mode });
-        renderWorkout();
-        layerManager?.close("warmup-generator");
-        showToast(
-          result.replacedCount > 0
-            ? `워밍업 ${result.insertedCount}세트로 교체했습니다.`
-            : `워밍업 ${result.insertedCount}세트를 추가했습니다.`
-        );
-      } catch (error) {
-        showToast(error.message || "워밍업 세트를 추가하지 못했습니다.");
       }
     });
 
