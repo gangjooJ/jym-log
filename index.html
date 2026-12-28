@@ -34,6 +34,7 @@
   <link rel="stylesheet" href="./css/program-periodization.css?v=v050" />
   <link rel="stylesheet" href="./css/exercise-guide.css" />
   <link rel="stylesheet" href="./css/reorder-motion.css?v=v053" />
+  <link rel="stylesheet" href="./css/plate-warmup.css?v=v070" />
   <link rel="stylesheet" href="./css/modal-system.css?v=v053" />
 </head>
 
@@ -423,6 +424,16 @@
         <div style="text-align:right"><p>증량 단위</p><strong id="incrementText">2.5kg</strong></div>
       </div>
       <div class="previous" id="workoutPreviousBox"><span>직전 수행</span><strong id="previousText">80kg · 5 / 5 / 5 / 5 / 4</strong></div>
+      <div class="workout-quick-tools" id="workoutQuickTools" aria-label="운동 편의 도구">
+        <button type="button" class="workout-quick-tool-btn" id="openPlateCalcBtn" aria-haspopup="dialog">
+          <span class="workout-quick-tool-icon" aria-hidden="true">◎</span>
+          <span>원판 계산</span>
+        </button>
+        <button type="button" class="workout-quick-tool-btn" id="openWarmupGenBtn" aria-haspopup="dialog">
+          <span class="workout-quick-tool-icon" aria-hidden="true">⚡</span>
+          <span>워밍업 생성</span>
+        </button>
+      </div>
 
       <div class="section-title" id="workoutSetSectionTitle"><h2>세트 기록</h2><small>완료 시 타이머 자동 시작</small></div>
       <div class="set-options-head" id="workoutSetOptionsHead">
@@ -3214,6 +3225,14 @@
         <span>오늘 운동 구성</span>
         <span aria-hidden="true">›</span>
       </button>
+      <button type="button" class="ghost-btn full workout-more-item" id="openPlateCalcFromMoreBtn">
+        <span>바벨 원판 계산기</span>
+        <span aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="ghost-btn full workout-more-item" id="openWarmupGenFromMoreBtn">
+        <span>워밍업 세트 자동 생성</span>
+        <span aria-hidden="true">›</span>
+      </button>
       <button type="button" class="ghost-btn full workout-more-item" id="manageWorkoutRoutines">
         <span>운동 유지하고 루틴 관리</span>
         <span aria-hidden="true">›</span>
@@ -3222,6 +3241,174 @@
         <span>이번 운동 취소</span>
         <span aria-hidden="true">›</span>
       </button>
+    </div>
+  </div>
+</div>
+
+<div
+  class="modal"
+  id="plateCalculatorModal"
+  data-layer="plate-calculator"
+  data-modal-variant="sheet"
+  data-layer-backdrop
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="plateCalcTitle"
+  aria-hidden="true"
+>
+  <div class="sheet plate-calc-sheet">
+    <div class="sheet-handle"></div>
+    <div class="home-routine-sheet-head">
+      <div>
+        <p class="eyebrow">헬스장 도구</p>
+        <h2 id="plateCalcTitle">바벨 원판 계산기</h2>
+      </div>
+      <button
+        type="button"
+        class="exercise-editor-close modal-close-btn"
+        id="closePlateCalcBtn"
+        aria-label="바벨 원판 계산기 닫기"
+      >
+        ×
+      </button>
+    </div>
+
+    <div class="tool-sheet-section">
+      <div class="tool-sheet-label-row">
+        <label class="tool-sheet-label" for="plateTargetWeightInput">목표 총 중량</label>
+        <span class="tool-sheet-hint" id="plateExerciseHint">현재 종목</span>
+      </div>
+      <div class="tool-weight-control">
+        <button type="button" class="tool-step-btn" id="plateStepDownBtn">-2.5</button>
+        <div class="tool-weight-input-wrap">
+          <input
+            type="number"
+            id="plateTargetWeightInput"
+            class="tool-weight-input"
+            inputmode="decimal"
+            min="0"
+            max="1000"
+            step="0.5"
+            value="80"
+            aria-label="목표 총 중량 kg"
+          />
+          <span class="tool-weight-unit">kg</span>
+        </div>
+        <button type="button" class="tool-step-btn" id="plateStepUpBtn">+2.5</button>
+      </div>
+    </div>
+
+    <div class="tool-sheet-section">
+      <div class="tool-sheet-label-row">
+        <span class="tool-sheet-label">바벨 봉 무게</span>
+      </div>
+      <div class="plate-bar-grid" id="plateBarPresetGrid" role="group" aria-label="바벨 봉 무게 선택"></div>
+    </div>
+
+    <div class="plate-visual-card" aria-live="polite">
+      <div class="plate-summary-head">
+        <strong class="plate-achieved-total" id="plateAchievedTotal">80kg</strong>
+        <span class="plate-per-side-text" id="platePerSideText">편측 30kg</span>
+      </div>
+      <div class="plate-barbell-stage" id="plateBarbellStage" aria-label="편측 원판 배치 그래픽"></div>
+      <div class="plate-badge-list" id="plateBadgeList"></div>
+      <div class="plate-status-banner is-exact" id="plateStatusBanner" role="status"></div>
+    </div>
+
+    <div class="tool-sheet-section">
+      <div class="tool-sheet-label-row">
+        <span class="tool-sheet-label">보유 원판 선택 (기기 저장)</span>
+        <span class="tool-sheet-hint">편측 기준</span>
+      </div>
+      <div class="plate-inventory-grid" id="plateInventoryGrid" role="group" aria-label="보유 원판 선택"></div>
+    </div>
+
+    <div class="tool-sheet-footer">
+      <button type="button" class="primary-btn full" id="applyPlateWeightBtn">현재 세트에 적용</button>
+    </div>
+  </div>
+</div>
+
+<div
+  class="modal"
+  id="warmupGeneratorModal"
+  data-layer="warmup-generator"
+  data-modal-variant="sheet"
+  data-layer-backdrop
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="warmupGenTitle"
+  aria-hidden="true"
+>
+  <div class="sheet warmup-gen-sheet">
+    <div class="sheet-handle"></div>
+    <div class="home-routine-sheet-head">
+      <div>
+        <p class="eyebrow">헬스장 도구</p>
+        <h2 id="warmupGenTitle">워밍업 자동 생성</h2>
+      </div>
+      <button
+        type="button"
+        class="exercise-editor-close modal-close-btn"
+        id="closeWarmupGenBtn"
+        aria-label="워밍업 자동 생성 닫기"
+      >
+        ×
+      </button>
+    </div>
+
+    <div class="tool-sheet-section">
+      <div class="tool-sheet-label-row">
+        <label class="tool-sheet-label" for="warmupWorkingWeightInput">기준 작업 중량</label>
+        <span class="tool-sheet-hint" id="warmupExerciseHint">현재 종목</span>
+      </div>
+      <div class="tool-weight-control">
+        <button type="button" class="tool-step-btn" id="warmupStepDownBtn">-2.5</button>
+        <div class="tool-weight-input-wrap">
+          <input
+            type="number"
+            id="warmupWorkingWeightInput"
+            class="tool-weight-input"
+            inputmode="decimal"
+            min="0"
+            max="1000"
+            step="0.5"
+            value="80"
+            aria-label="기준 작업 중량 kg"
+          />
+          <span class="tool-weight-unit">kg</span>
+        </div>
+        <button type="button" class="tool-step-btn" id="warmupStepUpBtn">+2.5</button>
+      </div>
+    </div>
+
+    <div class="tool-sheet-section">
+      <div class="tool-sheet-label-row">
+        <span class="tool-sheet-label">램프업 프리셋</span>
+        <span class="tool-sheet-hint" id="warmupMetaHint">2.5kg 단위</span>
+      </div>
+      <div class="warmup-preset-grid" id="warmupPresetGrid" role="group" aria-label="워밍업 프리셋 선택"></div>
+      <p class="warmup-preset-desc" id="warmupPresetDesc"></p>
+    </div>
+
+    <div class="warmup-existing-box" id="warmupExistingNotice" hidden>
+      <p class="warmup-existing-text" id="warmupExistingText"></p>
+      <div class="warmup-mode-grid" role="group" aria-label="기존 워밍업 처리 방식">
+        <button type="button" class="warmup-mode-btn is-active" data-warmup-mode="replace" id="warmupModeReplaceBtn">기존 교체</button>
+        <button type="button" class="warmup-mode-btn" data-warmup-mode="prepend" id="warmupModePrependBtn">앞에 추가</button>
+      </div>
+    </div>
+
+    <div class="tool-sheet-section">
+      <div class="tool-sheet-label-row">
+        <span class="tool-sheet-label">생성 미리보기</span>
+        <span class="tool-sheet-hint" id="warmupCountHint">0세트</span>
+      </div>
+      <div class="warmup-preview-list" id="warmupPreviewList" aria-live="polite"></div>
+    </div>
+
+    <div class="tool-sheet-footer">
+      <button type="button" class="primary-btn full" id="confirmWarmupInsertBtn">워밍업 세트 삽입</button>
     </div>
   </div>
 </div>
@@ -3282,6 +3469,16 @@
 <script
   type="module"
   src="./js/analytics-engine.js"
+></script>
+
+<script
+  type="module"
+  src="./js/plate-calculator.js"
+></script>
+
+<script
+  type="module"
+  src="./js/warmup-generator.js"
 ></script>
 
 <script

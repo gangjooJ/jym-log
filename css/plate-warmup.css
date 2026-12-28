@@ -1,0 +1,678 @@
+/* =========================================================
+ * JYM Log v0.7.0 — Plate Calculator & Warmup Generator
+ * Uses modal-system.css sheet variant + semantic theme tokens
+ * ========================================================= */
+
+.workout-quick-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.workout-quick-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  word-break: keep-all;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.workout-quick-tool-btn:active {
+  transform: scale(0.98);
+}
+
+.workout-quick-tool-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.workout-quick-tool-btn:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.workout-quick-tool-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 14px;
+  flex: 0 0 20px;
+  color: var(--accent);
+}
+
+html[data-theme="dark"] .workout-quick-tool-btn {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--text);
+  box-shadow: none;
+}
+
+/* Warmup row distinction on workout screen */
+.set-row.is-warmup {
+  border-left: 3px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 6%, var(--surface));
+}
+
+.set-row.is-warmup.done {
+  border-left-color: var(--good);
+}
+
+html[data-theme="dark"] .set-row.is-warmup {
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
+}
+
+html[data-theme="dark"] .set-row.is-warmup.done {
+  border-left-color: var(--good);
+  background: #10291f;
+}
+
+/* Shared sheet structure */
+.plate-calc-sheet,
+.warmup-gen-sheet {
+  background: var(--surface);
+  color: var(--text);
+  word-break: keep-all;
+}
+
+.tool-sheet-section {
+  margin-top: 16px;
+}
+
+.tool-sheet-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tool-sheet-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+  letter-spacing: -0.01em;
+}
+
+.tool-sheet-hint {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Weight stepper row */
+.tool-weight-control {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
+  gap: 8px;
+  align-items: center;
+}
+
+.tool-step-btn {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tool-step-btn:active {
+  transform: scale(0.97);
+}
+
+.tool-weight-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.tool-weight-input-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.tool-weight-input,
+.tool-weight-input-wrap > input.tool-weight-input,
+.tool-weight-input-wrap > input.tool-weight-input:focus,
+.tool-weight-input-wrap > input.tool-weight-input:focus-visible,
+html[data-theme="dark"] .tool-weight-input-wrap > input.tool-weight-input {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 900;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  outline: none !important;
+  padding: 0;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.tool-weight-input::-webkit-outer-spin-button,
+.tool-weight-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.tool-weight-unit {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+
+/* Bar preset 2x2 grid */
+.plate-bar-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.plate-bar-chip {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.plate-bar-chip.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent);
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .plate-bar-chip.is-active {
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  color: #93c5fd;
+  border-color: var(--accent);
+}
+
+/* Mini barbell visual stage */
+.plate-visual-card {
+  margin-top: 14px;
+  padding: 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface-2);
+}
+
+.plate-summary-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.plate-achieved-total {
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.plate-per-side-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plate-barbell-stage {
+  display: flex;
+  align-items: center;
+  min-height: 92px;
+  padding: 10px 10px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.plate-barbell-assembly {
+  display: flex;
+  align-items: center;
+  min-width: 100%;
+  height: 70px;
+  flex: 0 0 auto;
+}
+
+.plate-bar-shaft {
+  width: 28px;
+  height: 10px;
+  border-radius: 4px 0 0 4px;
+  background: linear-gradient(180deg, #94a3b8 0%, #64748b 55%, #475569 100%);
+  flex: 0 0 28px;
+}
+
+.plate-bar-collar {
+  width: 8px;
+  height: 28px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #cbd5e1 0%, #64748b 55%, #334155 100%);
+  flex: 0 0 8px;
+}
+
+.plate-bar-sleeve {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 120px;
+  flex: 1 1 auto;
+  height: 70px;
+  padding: 0 6px;
+}
+
+.plate-bar-sleeve::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 14px;
+  transform: translateY(-50%);
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(180deg, #94a3b8 0%, #64748b 60%, #475569 100%);
+  z-index: 0;
+}
+
+.plate-bar-sleeve.is-no-bar::before {
+  height: 10px;
+  opacity: 0.45;
+  border-radius: 4px;
+}
+
+.plate-disc {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: 1px solid rgba(15, 23, 42, 0.28);
+  color: #f8fafc;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  letter-spacing: -0.02em;
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.28), 0 1px 3px rgba(15, 23, 42, 0.25);
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.plate-empty-label {
+  position: relative;
+  z-index: 1;
+  margin-left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Badges list */
+.plate-badge-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.plate-badge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plate-badge-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex: 0 0 9px;
+}
+
+/* Exact / approximate / below-bar banner */
+.plate-status-banner {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+  word-break: keep-all;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.plate-status-banner.is-exact {
+  border-color: color-mix(in srgb, var(--good) 40%, var(--line));
+  background: color-mix(in srgb, var(--good) 10%, var(--surface));
+  color: var(--good);
+}
+
+.plate-status-banner.is-warn {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+  color: #b45309;
+}
+
+html[data-theme="dark"] .plate-status-banner.is-exact {
+  color: #6ee7b7;
+}
+
+html[data-theme="dark"] .plate-status-banner.is-warn {
+  color: #fcd34d;
+}
+
+/* Plate inventory toggles */
+.plate-inventory-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.plate-inv-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0.72;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.plate-inv-chip.is-selected {
+  opacity: 1;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  border-color: var(--accent);
+}
+
+html[data-theme="dark"] .plate-inv-chip.is-selected {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  border-color: var(--accent);
+}
+
+.plate-inv-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: 0 0 8px;
+}
+
+.tool-sheet-footer {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tool-sheet-footer .primary-btn,
+.tool-sheet-footer .secondary-btn,
+.tool-sheet-footer .ghost-btn {
+  min-height: 46px;
+  white-space: nowrap;
+}
+
+/* Warmup generator preset grid */
+.warmup-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.warmup-preset-btn {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.warmup-preset-btn.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent);
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .warmup-preset-btn.is-active {
+  color: #93c5fd;
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+}
+
+.warmup-preset-desc {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* Existing warmup replace/prepend notice */
+.warmup-existing-box {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 42%, var(--line));
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
+}
+
+.warmup-existing-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+
+.warmup-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.warmup-mode-btn {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.warmup-mode-btn.is-active {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 18%, var(--surface));
+  color: #b45309;
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .warmup-mode-btn.is-active {
+  color: #fcd34d;
+  background: color-mix(in srgb, var(--warn) 24%, var(--surface));
+}
+
+/* Warmup preview list */
+.warmup-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.warmup-preview-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.warmup-preview-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.warmup-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--warn) 16%, var(--surface));
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+html[data-theme="dark"] .warmup-step-badge {
+  color: #fcd34d;
+  background: color-mix(in srgb, var(--warn) 22%, var(--surface));
+}
+
+.warmup-preview-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.warmup-preview-weight {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.warmup-preview-sub {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.warmup-kind-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--warn) 38%, var(--line));
+  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
+  color: #b45309;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+html[data-theme="dark"] .warmup-kind-pill {
+  color: #fcd34d;
+}
+
+.warmup-preview-empty {
+  padding: 14px 12px;
+  border-radius: 14px;
+  border: 1px dashed var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  line-height: 1.45;
+}
+
+@media (max-width: 380px) {
+  .plate-inventory-grid {
+    gap: 5px;
+  }
+  .plate-inv-chip {
+    font-size: 11px;
+    padding: 0 4px;
+  }
+  .plate-bar-chip {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+}
