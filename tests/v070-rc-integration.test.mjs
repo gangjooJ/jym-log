@@ -81,7 +81,7 @@ test("정적 자산 등록·쿼리 버전(?v=v070)·ESM 중복 인스턴스 방�
   const sw = read("sw.js");
 
   const requiredV070Assets = [
-    "./css/plate-warmup.css?v=v070",
+    "./css/plate-warmup.css?v=v071",
     "./css/memo-gym-env.css?v=v070",
     "./js/config.js?v=v071",
     "./js/workout.js?v=v071",
@@ -89,7 +89,7 @@ test("정적 자산 등록·쿼리 버전(?v=v070)·ESM 중복 인스턴스 방�
     "./js/routine-ui.js?v=v071",
     "./js/app.js?v=v070",
     "./js/plate-calculator.js?v=v070",
-    "./js/warmup-generator.js?v=v070",
+    "./js/warmup-generator.js?v=v071",
     "./js/gym-environment.js?v=v070"
   ];
   for (const asset of requiredV070Assets) {

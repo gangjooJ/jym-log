@@ -465,7 +465,7 @@ test("정적 자산 등록 및 인라인 워밍업 가이드/버전/캐시 유�
   const swJs = read("sw.js");
   const configJs = read("js/config.js");
 
-  assert.match(indexHtml, /\.\/css\/plate-warmup\.css\?v=v070/);
+  assert.match(indexHtml, /\.\/css\/plate-warmup\.css\?v=v071/);
   assert.match(indexHtml, /\.\/js\/plate-calculator\.js/);
   assert.match(indexHtml, /\.\/js\/warmup-generator\.js/);
   assert.match(indexHtml, /data-layer="plate-calculator"/);
@@ -483,9 +483,9 @@ test("정적 자산 등록 및 인라인 워밍업 가이드/버전/캐시 유�
   assert.doesNotMatch(indexHtml, /id="warmupGeneratorModal"/);
   assert.doesNotMatch(indexHtml, /id="confirmWarmupInsertBtn"/);
 
-  assert.match(swJs, /"\.\/css\/plate-warmup\.css\?v=v070"/);
+  assert.match(swJs, /"\.\/css\/plate-warmup\.css\?v=v071"/);
   assert.match(swJs, /"\.\/js\/plate-calculator\.js\?v=v070"/);
-  assert.match(swJs, /"\.\/js\/warmup-generator\.js\?v=v070"/);
+  assert.match(swJs, /"\.\/js\/warmup-generator\.js\?v=v071"/);
 
   // 이번 묶음에서 유지해야 하는 버전 및 캐시명
   assert.match(configJs, /version:\s*"v0\.7\.1"/);

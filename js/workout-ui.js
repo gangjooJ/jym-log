@@ -4680,10 +4680,10 @@
         const saved = gen.getCustomWarmupSteps?.(ctx.exercise || {});
         if (saved && saved.length > 0) {
           guideSets = saved;
-          metaText = `커스텀 · ${saved.length}단계`;
+          metaText = `워밍업 · 커스텀 (${saved.length}단계)`;
         } else {
           emptyReason = "저장된 커스텀 워밍업이 없습니다. 편집 버튼으로 단계를 설정하세요.";
-          metaText = "커스텀 미설정";
+          metaText = "워밍업 · 커스텀 (미설정)";
         }
       } else {
         const result = gen.generateWarmupSets({
@@ -4696,8 +4696,8 @@
         emptyReason = result.emptyReason || null;
         const presetLabel = gen.WARMUP_PRESETS?.[presetId]?.shortLabel || "표준";
         metaText = workingWeight > 0
-          ? `${presetLabel} · 기준 ${formatKgNumber(workingWeight)}kg`
-          : presetLabel;
+          ? `워밍업 · ${presetLabel} (기준 ${formatKgNumber(workingWeight)}kg)`
+          : `워밍업 · ${presetLabel}`;
       }
 
       const editBtnHtml = showEditBtn
@@ -4720,11 +4720,8 @@
 
       warmupGuideArea.innerHTML = `
         <div class="warmup-guide-head">
-          <span class="warmup-guide-title">워밍업 가이드 (참고용)</span>
-          <div class="warmup-guide-head-right">
-            <span class="warmup-guide-meta">${escapeRecommendationHtml(metaText)}</span>
-            ${editBtnHtml}
-          </div>
+          <span class="warmup-guide-label">${escapeRecommendationHtml(metaText)}</span>
+          ${editBtnHtml}
         </div>
         ${cardsHtml}
       `;
