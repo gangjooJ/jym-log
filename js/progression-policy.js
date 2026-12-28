@@ -2,6 +2,14 @@
   window.JYMLog = window.JYMLog || {};
 
   const POLICY_SCHEMA_VERSION = 1;
+  const MAX_EXERCISE_MEMO_LENGTH = 300;
+  function normalizeExerciseMemo(value) {
+    if (value === null || value === undefined) return "";
+    return String(value)
+      .replace(/\r\n?/g, "\n")
+      .trim()
+      .slice(0, MAX_EXERCISE_MEMO_LENGTH);
+  }
   const goals = Object.freeze({
     unspecified: "미지정", strength: "근력 향상", hypertrophy: "근비대", powerbuilding: "파워빌딩"
   });
@@ -748,6 +756,12 @@
     } else {
       delete baseExercise.availableWeights;
     }
+    const normalizedMemo = normalizeExerciseMemo(exercise?.memo);
+    if (normalizedMemo) {
+      baseExercise.memo = normalizedMemo;
+    } else {
+      delete baseExercise.memo;
+    }
     const isPerSet =
       exercise?.setMode === setModes.PER_SET &&
       Array.isArray(exercise?.setPlans) &&
@@ -1011,6 +1025,8 @@
     setModes,
     progressionRoles,
     goals, setKinds, normalizeGoal, isRir,
+    MAX_EXERCISE_MEMO_LENGTH,
+    normalizeExerciseMemo,
     equipmentStep, weightOptions,
     roundWeight,
     snapWeightToEquipment,

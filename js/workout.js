@@ -2679,6 +2679,43 @@ window.JYMLog.workout = (() => {
     );
   }
 
+  function updateSessionEntryMemo(entryId, memoText) {
+    const memo = typeof progressionPolicy.normalizeExerciseMemo === "function"
+      ? progressionPolicy.normalizeExerciseMemo(memoText)
+      : String(memoText ?? "").replace(/\r\n?/g, "\n").trim().slice(0, 300);
+    let updated = false;
+    if (hasSessionPlan()) {
+      const entries = state.sessionPlan.entries;
+      const entryIndex = entries.findIndex((item) => item.entryId === entryId);
+      if (entryIndex >= 0 && entries[entryIndex]?.exercise) {
+        if (memo) {
+          entries[entryIndex].exercise.memo = memo;
+        } else {
+          delete entries[entryIndex].exercise.memo;
+        }
+        updated = true;
+        if (exercises[entryIndex] && exercises[entryIndex].id === entries[entryIndex].exercise.id) {
+          if (memo) {
+            exercises[entryIndex].memo = memo;
+          } else {
+            delete exercises[entryIndex].memo;
+          }
+        }
+      }
+    } else if (typeof entryId === "number" && exercises[entryId]) {
+      if (memo) {
+        exercises[entryId].memo = memo;
+      } else {
+        delete exercises[entryId].memo;
+      }
+      updated = true;
+    }
+    if (updated) {
+      saveState();
+    }
+    return { entryId, memo, updated };
+  }
+
   return {
     exercises,
     get state() {
@@ -2711,6 +2748,7 @@ window.JYMLog.workout = (() => {
     removeSessionEntry,
     replaceSessionEntry,
     addSessionSet,
+    updateSessionEntryMemo,
     insertWarmupSets,
     removeSessionSet,
     moveSessionSet,

@@ -610,6 +610,7 @@ function buildExerciseResults(
           equipment: normalizedExercise.equipment || "other",
           primaryBodyPart: normalizedExercise.primaryBodyPart || "other",
           source: normalizedExercise.source || "legacy",
+          ...(normalizedExercise.memo ? { memo: normalizedExercise.memo } : {}),
           exerciseIndex,
           order: exerciseIndex,
           name: normalizedExercise.name,
@@ -689,6 +690,7 @@ function buildExerciseResults(
           normalizedExercise
             .source ||
           "legacy",
+        ...(normalizedExercise.memo ? { memo: normalizedExercise.memo } : {}),
 
         exerciseIndex,
         order: exerciseIndex,

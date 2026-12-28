@@ -605,6 +605,15 @@ function validateExerciseInput(
     }
   };
 
+  const normalizedMemo = progressionPolicy.normalizeExerciseMemo(
+    input.memo !== undefined ? input.memo : currentExercise?.memo
+  );
+  if (normalizedMemo) {
+    baseExercise.memo = normalizedMemo;
+  } else {
+    delete baseExercise.memo;
+  }
+
   if (
     input.setMode === "per-set" &&
     Array.isArray(input.setPlans) &&
@@ -2096,6 +2105,53 @@ async function updateActiveRoutineExercise(
   return updatedExercise;
 }
 
+async function updateExerciseMemo(routineId, exerciseId, memoText) {
+  const normalizedId = String(exerciseId || "").trim();
+  if (!normalizedId) {
+    return { updated: false, reason: "invalid-id" };
+  }
+  const targetRoutine =
+    availableRoutines.find((item) => item.id === routineId) ||
+    activeRoutine;
+  if (!targetRoutine || !Array.isArray(targetRoutine.exercises)) {
+    return { updated: false, reason: "routine-not-found" };
+  }
+  const exerciseIndex = targetRoutine.exercises.findIndex(
+    (item) => item.id === normalizedId || item.routineExerciseId === normalizedId
+  );
+  if (exerciseIndex < 0) {
+    return { updated: false, reason: "not-found" };
+  }
+  const memo = progressionPolicy.normalizeExerciseMemo(memoText);
+  const nextExercises = targetRoutine.exercises.map((exercise, index) => {
+    if (index !== exerciseIndex) return exercise;
+    const copy = { ...exercise };
+    if (memo) {
+      copy.memo = memo;
+    } else {
+      delete copy.memo;
+    }
+    return copy;
+  });
+  await saveActiveRoutineExercises(nextExercises, targetRoutine);
+  if (targetRoutine.id === activeRoutine?.id) {
+    activeRoutine = {
+      ...activeRoutine,
+      exercises: activeRoutine.exercises.map((exercise, index) => {
+        if (index !== exerciseIndex) return exercise;
+        const copy = { ...exercise };
+        if (memo) {
+          copy.memo = memo;
+        } else {
+          delete copy.memo;
+        }
+        return copy;
+      })
+    };
+  }
+  return { updated: true, memo };
+}
+
 async function applyActiveRoutineProgressionTransition(
   exerciseIndex,
   transitionInput = {}
@@ -2844,6 +2900,7 @@ window.JYMLog.routines =
 
     updateActiveRoutineMetadata,
     updateActiveRoutineExercise,
+    updateExerciseMemo,
     applyActiveRoutineProgressionTransition,
     applySessionPlanToRoutine,
     addActiveRoutineExercise,
@@ -2913,6 +2970,7 @@ export {
 
   updateActiveRoutineMetadata,
   updateActiveRoutineExercise,
+  updateExerciseMemo,
   applyActiveRoutineProgressionTransition,
   applySessionPlanToRoutine,
   addActiveRoutineExercise,
