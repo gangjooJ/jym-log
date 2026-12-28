@@ -36,6 +36,21 @@
       "workoutStep"
     );
 
+  const workoutRoutineLabel =
+    document.getElementById(
+      "workoutRoutineLabel"
+    );
+
+  const workoutStepCount =
+    document.getElementById(
+      "workoutStepCount"
+    );
+
+  const workoutPlanToolbar =
+    document.getElementById(
+      "workoutPlanToolbar"
+    );
+
   const workoutTitle =
     document.getElementById(
       "workoutTitle"
@@ -49,11 +64,6 @@
   const targetText =
     document.getElementById(
       "targetText"
-    );
-
-  const incrementText =
-    document.getElementById(
-      "incrementText"
     );
 
   const previousText =
@@ -286,21 +296,6 @@
   const openWorkoutMemoBtn =
     document.getElementById(
       "openWorkoutMemoBtn"
-    );
-
-  const workoutMemoBanner =
-    document.getElementById(
-      "workoutMemoBanner"
-    );
-
-  const workoutMemoText =
-    document.getElementById(
-      "workoutMemoText"
-    );
-
-  const editWorkoutMemoBannerBtn =
-    document.getElementById(
-      "editWorkoutMemoBannerBtn"
     );
 
   const openWorkoutMemoFromMoreBtn =
@@ -713,7 +708,6 @@
       workoutTitle &&
       workoutProgress &&
       targetText &&
-      incrementText &&
       previousText &&
       setList &&
       prevExerciseBtn &&
@@ -724,19 +718,110 @@
   const policy = window.JYMLog.progressionPolicy;
   const optionsToggle = document.getElementById("toggleSetOptions");
 
-  function detailText(set) {
-    const kind = Object.hasOwn(policy.setKinds, set.kind) ? policy.setKinds[set.kind] : "미분류";
-    const rir = policy.isRir(set.rir) ? "RIR " + (set.rir === 4 ? "4+" : set.rir) : "";
-    return [kind === "작업 세트" ? "" : kind, rir, set.maxEffort===true ? "최대 반복 평가" : ""].filter(Boolean).join(" · ");
+  function cleanDisplayNumber(value) {
+    const num = Math.round((Number(value) || 0) * 100) / 100;
+    return String(num);
   }
 
-  function setOptions(set, index, exercise, totalSets = exercise.sets, canEditSets = false) {
+  function formatPreviousPerformanceComparison(previousRaw, targetWeight) {
+    const raw = String(previousRaw || "").trim();
+    if (!raw || raw === "이전 기록 없음") {
+      return {
+        hasRecord: false,
+        plainText: "이전 기록 없음",
+        html: "이전 기록 없음",
+        direction: "none",
+        previousWeight: null,
+        delta: null
+      };
+    }
+
+    const weightMatch = raw.match(/^(\d+(?:\.\d+)?)\s*kg/i);
+    if (!weightMatch) {
+      return {
+        hasRecord: true,
+        plainText: raw,
+        html: escapeRecommendationHtml(raw),
+        direction: "none",
+        previousWeight: null,
+        delta: null
+      };
+    }
+
+    const prevWeight = Number(weightMatch[1]);
+    const prevLabel = cleanDisplayNumber(prevWeight);
+    const targetNum = Number(targetWeight);
+    const hasValidTarget = Number.isFinite(targetNum) && targetNum >= 0;
+    const prevCents = Math.round(prevWeight * 100);
+    const targetCents = hasValidTarget ? Math.round(targetNum * 100) : prevCents;
+    const diffCents = prevCents - targetCents;
+
+    let direction = "same";
+    let deltaPlain = "";
+    let deltaHtml = "";
+    if (diffCents < 0) {
+      const absDiff = cleanDisplayNumber(Math.abs(diffCents) / 100);
+      direction = "down";
+      deltaPlain = `(▼${absDiff})`;
+      deltaHtml = `<span class="prev-delta is-down">(▼${escapeRecommendationHtml(absDiff)})</span>`;
+    } else if (diffCents > 0) {
+      const absDiff = cleanDisplayNumber(Math.abs(diffCents) / 100);
+      direction = "up";
+      deltaPlain = `(▲${absDiff})`;
+      deltaHtml = `<span class="prev-delta is-up">(▲${escapeRecommendationHtml(absDiff)})</span>`;
+    }
+
+    let setsRepsText = "";
+    const parts = raw.split("·");
+    if (parts.length >= 2) {
+      const restPart = parts.slice(1).join("·").trim();
+      const crossMatch = restPart.match(/^(\d+)\s*[×xX]\s*([0-9]+(?:\s*[–-]\s*[0-9]+)?)/);
+      if (crossMatch) {
+        setsRepsText = `${crossMatch[1]} × ${crossMatch[2].replace(/\s+/g, "")}`;
+      } else if (restPart.includes("/")) {
+        const repTokens = restPart
+          .split("/")
+          .map((t) => Number(String(t).replace(/[^\d.]/g, "")))
+          .filter((n) => Number.isFinite(n) && n > 0);
+        if (repTokens.length > 0) {
+          const minR = Math.min(...repTokens);
+          const maxR = Math.max(...repTokens);
+          setsRepsText = `${repTokens.length} × ${minR === maxR ? minR : `${minR}–${maxR}`}`;
+        }
+      } else if (restPart) {
+        setsRepsText = restPart;
+      }
+    }
+
+    const suffixPlain = setsRepsText ? ` · ${setsRepsText}` : "";
+    const suffixHtml = setsRepsText ? ` · ${escapeRecommendationHtml(setsRepsText)}` : "";
+
+    return {
+      hasRecord: true,
+      plainText: `${prevLabel}${deltaPlain}${suffixPlain}`,
+      html: `${escapeRecommendationHtml(prevLabel)}${deltaHtml}${suffixHtml}`,
+      direction,
+      previousWeight: prevWeight,
+      delta: diffCents / 100
+    };
+  }
+
+  function detailText(set, options = {}) {
+    const hasPlanMeta = Boolean(options?.hasPlanMeta);
+    const kind = Object.hasOwn(policy.setKinds, set.kind) ? policy.setKinds[set.kind] : "미분류";
+    const kindToken = hasPlanMeta || kind === "작업 세트" ? "" : kind;
+    const rir = policy.isRir(set.rir) ? "RIR " + (set.rir === 4 ? "4+" : set.rir) : "";
+    return [kindToken, rir, set.maxEffort === true ? "최대 반복 평가" : ""].filter(Boolean).join(" · ");
+  }
+
+  function setOptions(set, index, exercise, totalSets = exercise.sets, canEditSets = false, hasPlanMeta = false) {
     const lastAdaptive = index === totalSets-1 && exercise.progressionPolicy?.recommendationMode === "adaptive";
     const options = (labels, value) => Object.entries(labels).map(([id, label]) =>
       `<option value="${id}" ${id === String(value) ? "selected" : ""}>${label}</option>`
     ).join("");
     const title = (index + 1) + "세트 ";
     const setIdAttr = set?.setId ? `data-set-id="${escapeRecommendationHtml(set.setId)}"` : "";
+    const summaryText = detailText(set, { hasPlanMeta });
     const actionsHtml = canEditSets && set?.setId
       ? `<div class="set-detail-actions">
           <div class="set-detail-move-group">
@@ -747,7 +832,7 @@
         </div>`
       : "";
     return `
-      <small class="set-detail-summary">${detailText(set)}</small>
+      <small class="set-detail-summary"${summaryText ? "" : " hidden"}>${escapeRecommendationHtml(summaryText)}</small>
       <div class="set-detail-fields">
         <select data-detail="kind" aria-label="${title}유형">
           ${!Object.hasOwn(policy.setKinds, set.kind) ? '<option value="" disabled selected>미분류</option>' : ""}
@@ -781,11 +866,21 @@
     const value = field === "maxEffort" ? input.checked : field === "rir" ? (input.value === "" ? null : Number(input.value)) : input.value;
     try {
       const set = workout.updateSetDetail(workout.state.activeExercise, Number(row.dataset.set), field, value);
-      row.querySelector(".set-detail-summary").textContent = detailText(set);
+      const hasPlanMeta = row.dataset.hasPlanMeta === "true";
+      const summaryEl = row.querySelector(".set-detail-summary");
+      const nextSummary = detailText(set, { hasPlanMeta });
+      if (summaryEl) {
+        summaryEl.textContent = nextSummary;
+        summaryEl.hidden = !nextSummary;
+      }
       const assessment=row.querySelector(".set-assessment");
       if (assessment) {
         assessment.hidden = set.kind!=="work" || set.rir!==0;
         assessment.querySelector("input").checked = set.maxEffort===true;
+      }
+      if (field === "kind" && hasPlanMeta) {
+        renderWorkout();
+        return;
       }
       updateSetHelp();
     } catch (error) {
@@ -806,9 +901,6 @@
     }
     if (workoutQuickTools) {
       workoutQuickTools.hidden = !visible;
-    }
-    if (!visible && workoutMemoBanner) {
-      workoutMemoBanner.hidden = true;
     }
     if (workoutSetSectionTitle) {
       workoutSetSectionTitle.hidden = !visible;
@@ -840,6 +932,12 @@
       ? planEntries.filter((entry) => entry.status !== "skipped")
       : [];
 
+    const routineLabelText = String(
+      state.routineName ||
+      window.JYMLog.routines?.activeRoutine?.name ||
+      "오늘의 운동"
+    ).trim() || "오늘의 운동";
+
     if (workoutPlanStatus) {
       const skippedCount = planEntries.filter((e) => e.status === "skipped").length;
       const plan = workout.getSessionPlan?.();
@@ -857,11 +955,12 @@
       }
       if (modified) {
         parts.push(`오늘 변경됨${skippedCount > 0 ? ` · 건너뜀 ${skippedCount}개` : ""}`);
-      } else if (parts.length === 0) {
-        parts.push("오늘 운동 구성");
       }
       workoutPlanStatus.textContent = parts.join(" · ");
       workoutPlanStatus.classList.toggle("is-deload", Boolean(progCtx?.isDeload));
+      if (workoutPlanToolbar) {
+        workoutPlanToolbar.hidden = parts.length === 0;
+      }
     }
 
     if (usingPlan && navigableEntries.length === 0) {
@@ -869,7 +968,12 @@
       if (workoutEntryStatusBadge) {
         workoutEntryStatusBadge.hidden = true;
       }
-      workoutStep.textContent = `운동 0 / ${planEntries.length}`;
+      if (workoutRoutineLabel && workoutStepCount) {
+        workoutRoutineLabel.textContent = routineLabelText;
+        workoutStepCount.textContent = `0 / ${planEntries.length}`;
+      } else {
+        workoutStep.textContent = `${routineLabelText} 0 / ${planEntries.length}`;
+      }
       workoutTitle.textContent = "모든 운동 건너뜀";
       workoutProgress.style.width = "0%";
       prevExerciseBtn.disabled = true;
@@ -922,8 +1026,12 @@
       : exerciseIndex;
     const displayPos = activePos >= 0 ? activePos : 0;
 
-    workoutStep.textContent =
-      `운동 ${displayPos + 1} / ${totalCount}`;
+    if (workoutRoutineLabel && workoutStepCount) {
+      workoutRoutineLabel.textContent = routineLabelText;
+      workoutStepCount.textContent = `${displayPos + 1} / ${totalCount}`;
+    } else {
+      workoutStep.textContent = `${routineLabelText} ${displayPos + 1} / ${totalCount}`;
+    }
 
     const goal = policy.normalizeGoal(exercise.goal);
     document.getElementById("workoutGoal").textContent =
@@ -935,17 +1043,6 @@
     const currentMemo = typeof policy.normalizeExerciseMemo === "function"
       ? policy.normalizeExerciseMemo(exercise.memo)
       : String(exercise.memo || "").trim();
-    if (workoutMemoBanner && workoutMemoText) {
-      if (currentMemo) {
-        workoutMemoBanner.hidden = false;
-        workoutMemoText.textContent = currentMemo;
-        workoutMemoText.classList.remove("is-expanded");
-        workoutMemoText.setAttribute("aria-expanded", "false");
-      } else {
-        workoutMemoBanner.hidden = true;
-        workoutMemoText.textContent = "";
-      }
-    }
     if (openWorkoutMemoBtn) {
       openWorkoutMemoBtn.classList.toggle("has-memo", Boolean(currentMemo));
     }
@@ -971,20 +1068,20 @@
       : exercise.sets;
 
     targetText.textContent =
-      `${exercise.weight}kg · ${setCount} × ${
+      `${cleanDisplayNumber(exercise.weight)}kg · ${setCount} × ${
         exercise.min === exercise.max
           ? exercise.min
           : `${exercise.min}–${exercise.max}`
       }`;
 
-    incrementText.textContent =
-      exercise.incrementKind === "list" && !exercise.increment ? "최고 중량" : `${exercise.increment}kg`;
-
     if (exercise.progressionPolicy?.recommendationMode === "adaptive" && exercise.plannedReps) {
-      targetText.textContent = exercise.weight + "kg · " + exercise.setTargets.join(" / ") + "회";
+      targetText.textContent = cleanDisplayNumber(exercise.weight) + "kg · " + exercise.setTargets.join(" / ") + "회";
     }
-    previousText.textContent =
-      exercise.previous || "이전 기록 없음";
+    const prevComparison = formatPreviousPerformanceComparison(
+      exercise.previous,
+      exercise.weight
+    );
+    previousText.innerHTML = prevComparison.html;
 
     prevExerciseBtn.disabled =
       displayPos === 0;
@@ -1073,6 +1170,8 @@
         `;
       }
 
+      const hasPlanMeta = Boolean(planMetaMarkup);
+
       rows.push(`
         <div
           class="set-row-wrap"
@@ -1081,10 +1180,11 @@
           data-set-editable="${rowEditable ? "true" : "false"}"
         >
         <div
-          class="set-row ${rowEditable ? "has-drag-handle" : ""} ${planMetaMarkup ? "has-plan-meta" : ""} ${set.kind === "warmup" ? "is-warmup" : ""} ${set.done ? "done" : ""}"
+          class="set-row ${rowEditable ? "has-drag-handle" : ""} ${hasPlanMeta ? "has-plan-meta" : ""} ${set.kind === "warmup" ? "is-warmup" : ""} ${set.done ? "done" : ""}"
           data-set="${setIndex}"
           data-set-id="${setIdValue}"
           data-set-kind="${escapeRecommendationHtml(set.kind || "work")}"
+          data-has-plan-meta="${hasPlanMeta ? "true" : "false"}"
           data-set-editable="${rowEditable ? "true" : "false"}"
         >
           ${planMetaMarkup}
@@ -1163,7 +1263,7 @@
           >
             ${set.done ? "✓" : "완료"}
           </button>
-          ${setOptions(set, setIndex, exercise, setCount, canEditSets)}
+          ${setOptions(set, setIndex, exercise, setCount, canEditSets, hasPlanMeta)}
         </div>
         </div>
       `);
@@ -4502,12 +4602,7 @@
       });
     }
 
-    workoutMemoText?.addEventListener("click", () => {
-      const expanded = workoutMemoText.classList.toggle("is-expanded");
-      workoutMemoText.setAttribute("aria-expanded", String(expanded));
-    });
     openWorkoutMemoBtn?.addEventListener("click", openExerciseMemoModal);
-    editWorkoutMemoBannerBtn?.addEventListener("click", openExerciseMemoModal);
     openWorkoutMemoFromMoreBtn?.addEventListener("click", () => {
       closeWorkoutMore({ restoreFocus: false });
       openExerciseMemoModal();
@@ -5858,7 +5953,9 @@
       refreshAfterSync,
       renderWorkout,
       renderSummary,
-      requestWorkoutFinish
+      requestWorkoutFinish,
+      formatPreviousPerformanceComparison,
+      formatSetDetailSummary: detailText
     });
 })();
 

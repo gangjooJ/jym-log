@@ -396,28 +396,23 @@
     </section>
 
     <section class="screen" id="screen-workout">
-      <div class="workout-head">
-        <div>
-          <div class="eyebrow" id="workoutStep">운동 1 / 5</div>
-          <h1 id="workoutTitle">벤치프레스</h1>
-          <span class="session-badge is-replaced" id="workoutEntryStatusBadge" hidden style="margin-top:6px">부분 교체(보존)</span>
+      <div class="workout-meta-row">
+        <div class="workout-step-line" id="workoutStep">
+          <span class="workout-routine-label" id="workoutRoutineLabel">오늘의 운동</span>
+          <span class="workout-step-count" id="workoutStepCount">1 / 5</span>
         </div>
-        <div class="workout-guide-action">
-          <span class="pill workout-elapsed-pill" id="elapsed">00:00</span>
-          <button type="button" class="guide-button" id="workoutGuide" aria-haspopup="dialog" hidden>3D 가이드</button>
-        </div>
+        <span class="pill workout-elapsed-pill" id="elapsed">00:00</span>
       </div>
       <div class="progress-wrap"><div class="progress-bar" id="workoutProgress"></div></div>
-      <div class="session-plan-toolbar">
-        <span id="workoutPlanStatus" class="workout-plan-status">오늘 운동 구성</span>
+      <div class="session-plan-toolbar" id="workoutPlanToolbar" hidden>
+        <span id="workoutPlanStatus" class="workout-plan-status"></span>
       </div>
-
-      <div class="workout-memo-banner" id="workoutMemoBanner" hidden>
-        <div class="workout-memo-body">
-          <span class="workout-memo-kicker">종목 메모</span>
-          <button type="button" class="workout-memo-text" id="workoutMemoText" aria-expanded="false"></button>
+      <div class="workout-title-row">
+        <div class="workout-title-copy">
+          <h1 id="workoutTitle">벤치프레스</h1>
+          <span class="session-badge is-replaced" id="workoutEntryStatusBadge" hidden>부분 교체(보존)</span>
         </div>
-        <button type="button" class="workout-memo-edit-btn" id="editWorkoutMemoBannerBtn" aria-label="종목 메모 수정">수정</button>
+        <button type="button" class="guide-button" id="workoutGuide" aria-haspopup="dialog" hidden>3D 가이드</button>
       </div>
 
       <div class="card" id="workoutAllSkippedEmpty" hidden style="text-align:center;padding:24px 16px;margin:12px 0">
@@ -428,11 +423,11 @@
         <button type="button" class="primary-btn full" id="openSessionPlanFromEmptyBtn">오늘 운동 구성 열기</button>
       </div>
 
-      <div class="target-box" id="workoutTargetBox">
-        <div><p>오늘 목표</p><strong id="targetText">80kg · 5 × 5</strong></div>
-        <div style="text-align:right"><p>증량 단위</p><strong id="incrementText">2.5kg</strong></div>
+      <div class="workout-target-line" id="workoutTargetBox">
+        <span class="workout-target-label">오늘 목표</span>
+        <strong class="workout-target-value" id="targetText">80kg · 5 × 5</strong>
       </div>
-      <div class="previous" id="workoutPreviousBox"><span>직전 수행</span><strong id="previousText">80kg · 5 / 5 / 5 / 5 / 4</strong></div>
+      <div class="previous" id="workoutPreviousBox"><span>직전 수행</span><strong id="previousText">이전 기록 없음</strong></div>
       <div class="workout-quick-tools" id="workoutQuickTools" aria-label="운동 편의 도구">
         <button type="button" class="workout-quick-tool-btn" id="openPlateCalcBtn" aria-haspopup="dialog">
           <span class="workout-quick-tool-icon" aria-hidden="true">◎</span>

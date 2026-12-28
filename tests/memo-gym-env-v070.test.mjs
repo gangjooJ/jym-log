@@ -336,6 +336,84 @@ test("gym-environment: 알림음·진동 토글, 미리 듣기, 휴식 종료 1�
   assert.equal(vibrateCalls.length, 2);
 });
 
+test("운동 화면 상단 직전 수행 비교 포맷 및 세트 카드 중복 라벨 미노출", () => {
+  const windowObj = {
+    JYMLog: {
+      workout: {
+        exercises: [],
+        state: { activeExercise: 0, sets: {}, started: false, completed: false }
+      },
+      layerManager: { register: () => {}, isOpen: () => false, open: () => {}, close: () => {} }
+    },
+    addEventListener: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {}
+  };
+  windowObj.window = windowObj;
+  const ctx = vm.createContext({
+    window: windowObj,
+    document: {
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    console,
+    Date,
+    Math,
+    Object,
+    Array,
+    Map,
+    Set,
+    String,
+    Number,
+    Boolean,
+    JSON,
+    RegExp,
+    Error,
+    setInterval: () => 1,
+    clearInterval: () => {}
+  });
+  vm.runInContext(read("js/progression-policy.js"), ctx, { filename: "js/progression-policy.js" });
+  vm.runInContext(read("js/workout-ui.js"), ctx, { filename: "js/workout-ui.js" });
+  const { formatPreviousPerformanceComparison, formatSetDetailSummary } = windowObj.JYMLog.workoutUI;
+
+  const down = formatPreviousPerformanceComparison("47.5kg · 4 × 5", 50);
+  assert.equal(down.direction, "down");
+  assert.equal(down.plainText, "47.5(▼2.5) · 4 × 5");
+  assert.match(down.html, /class="prev-delta is-down"\>\(▼2\.5\)</);
+
+  const up = formatPreviousPerformanceComparison("52.5kg · 4 × 5", 50);
+  assert.equal(up.direction, "up");
+  assert.equal(up.plainText, "52.5(▲2.5) · 4 × 5");
+  assert.match(up.html, /class="prev-delta is-up"\>\(▲2\.5\)</);
+
+  const same = formatPreviousPerformanceComparison("50.0kg · 4 × 5", 50);
+  assert.equal(same.direction, "same");
+  assert.equal(same.plainText, "50 · 4 × 5");
+  assert.doesNotMatch(same.html, /prev-delta/);
+
+  const slash = formatPreviousPerformanceComparison("80kg · 5 / 5 / 5 / 5 / 4", 80);
+  assert.equal(slash.direction, "same");
+  assert.equal(slash.plainText, "80 · 5 × 4–5");
+
+  const none = formatPreviousPerformanceComparison("이전 기록 없음", 50);
+  assert.equal(none.hasRecord, false);
+  assert.equal(none.plainText, "이전 기록 없음");
+
+  const empty = formatPreviousPerformanceComparison("", 50);
+  assert.equal(empty.hasRecord, false);
+  assert.equal(empty.plainText, "이전 기록 없음");
+
+  // 세트 카드 하단 요약 중복 제거: per-set(hasPlanMeta=true)일 때 유형 라벨 생략
+  assert.equal(formatSetDetailSummary({ kind: "top", rir: null }, { hasPlanMeta: true }), "");
+  assert.equal(formatSetDetailSummary({ kind: "backoff", rir: null }, { hasPlanMeta: true }), "");
+  assert.equal(formatSetDetailSummary({ kind: "backoff", rir: 2 }, { hasPlanMeta: true }), "RIR 2");
+  // uniform(hasPlanMeta=false)일 때는 워밍업 라벨 유지
+  assert.equal(formatSetDetailSummary({ kind: "warmup", rir: null }, { hasPlanMeta: false }), "워밍업");
+  assert.equal(formatSetDetailSummary({ kind: "work", rir: null }, { hasPlanMeta: false }), "");
+});
+
 test("정적 자산 등록·스타일 순서·버전/캐시/스키마 유지 검증", () => {
   const indexHtml = read("index.html");
   const swJs = read("sw.js");
@@ -344,7 +422,13 @@ test("정적 자산 등록·스타일 순서·버전/캐시/스키마 유지 검
   assert.match(indexHtml, /\.\/css\/memo-gym-env\.css\?v=v070/);
   assert.match(indexHtml, /\.\/js\/gym-environment\.js/);
   assert.match(indexHtml, /id="exerciseMemoInput"/);
-  assert.match(indexHtml, /id="workoutMemoBanner"[^>]*hidden/);
+  assert.doesNotMatch(indexHtml, /id="workoutMemoBanner"/);
+  assert.doesNotMatch(indexHtml, /id="incrementText"/);
+  assert.match(indexHtml, /id="workoutRoutineLabel"/);
+  assert.match(indexHtml, /id="workoutStepCount"/);
+  assert.match(indexHtml, /class="workout-target-line" id="workoutTargetBox"/);
+  assert.match(indexHtml, /id="openWorkoutMemoBtn"/);
+  assert.match(indexHtml, /class="memo-indicator-dot"/);
   assert.match(indexHtml, /id="exerciseMemoModal"/);
   assert.match(indexHtml, /id="gymEnvCard"/);
 

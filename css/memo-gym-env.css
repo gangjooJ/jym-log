@@ -46,85 +46,148 @@
   display: inline-block;
 }
 
-/* Compact memo banner on workout screen */
-.workout-memo-banner {
+/* Workout screen 3-row header hierarchy */
+.workout-meta-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 10px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
-  border-left: 3px solid var(--accent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
-  color: var(--text);
-  word-break: keep-all;
 }
 
-html[data-theme="dark"] .workout-memo-banner {
-  border-color: color-mix(in srgb, var(--accent) 36%, var(--line));
-  border-left-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-}
-
-.workout-memo-body {
+.workout-step-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   min-width: 0;
   flex: 1 1 auto;
 }
 
-.workout-memo-kicker {
-  display: block;
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--accent);
-  margin-bottom: 2px;
+.workout-routine-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.workout-memo-text {
-  margin: 0;
+.workout-step-count {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+#screen-workout .progress-wrap {
+  margin: 8px 0 10px;
+}
+
+#screen-workout .session-plan-toolbar {
+  margin: 0 0 8px;
+}
+
+.workout-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.workout-title-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.workout-title-copy h1 {
+  font-size: 26px;
+  line-height: 1.18;
+  word-break: keep-all;
+}
+
+.workout-title-copy .session-badge {
+  margin-top: 6px;
+}
+
+/* Borderless single-line target & slim previous comparison spacing */
+.workout-target-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 8px;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--text);
+}
+
+.workout-target-label {
   font-size: 13px;
-  font-weight: 600;
-  line-height: 1.45;
-  text-align: left;
-  width: 100%;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  white-space: pre-wrap;
-  word-break: keep-all;
-  cursor: pointer;
-}
-
-.workout-memo-text.is-expanded {
-  display: block;
-  -webkit-line-clamp: unset;
-  overflow: visible;
-}
-
-.workout-memo-edit-btn {
-  min-height: 44px;
-  min-width: 52px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
+  color: var(--muted);
   white-space: nowrap;
-  flex: 0 0 auto;
 }
 
-html[data-theme="dark"] .workout-memo-edit-btn {
-  background: var(--surface-2);
-  border-color: var(--line);
+.workout-target-value {
+  font-size: 16px;
+  font-weight: 900;
   color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+#workoutPreviousBox {
+  margin-top: 8px;
+  gap: 10px;
+}
+
+#workoutPreviousBox #previousText {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  font-weight: 700;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.prev-delta.is-down {
+  color: #2563eb;
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .prev-delta.is-down {
+  color: #60a5fa;
+}
+
+.prev-delta.is-up {
+  color: #dc2626;
+  font-weight: 800;
+}
+
+html[data-theme="dark"] .prev-delta.is-up {
+  color: #f87171;
+}
+
+#workoutQuickTools {
+  margin-top: 12px;
+}
+
+/* Slimmer set cards & hidden empty summary row */
+#screen-workout .set-row {
+  padding: 10px;
+  row-gap: 6px;
+}
+
+#screen-workout .set-row .set-plan-meta {
+  margin-bottom: 0;
+}
+
+#screen-workout .set-detail-summary[hidden] {
+  display: none !important;
+}
+
+#screen-workout .set-detail-summary:not([hidden]) {
+  margin-top: 2px;
+  line-height: 1.3;
 }
 
 /* Shared memo textarea rules (exercise editor + inline sheet) */
