@@ -34,8 +34,9 @@
   <link rel="stylesheet" href="./css/program-periodization.css?v=v050" />
   <link rel="stylesheet" href="./css/exercise-guide.css" />
   <link rel="stylesheet" href="./css/reorder-motion.css?v=v053" />
-  <link rel="stylesheet" href="./css/plate-warmup.css?v=v070" />
+  <link rel="stylesheet" href="./css/plate-warmup.css?v=v071" />
   <link rel="stylesheet" href="./css/memo-gym-env.css?v=v070" />
+  <link rel="stylesheet" href="./css/autoreg-preset.css?v=v071" />
   <link rel="stylesheet" href="./css/modal-system.css?v=v053" />
 </head>
 
@@ -433,7 +434,7 @@
           <span class="workout-quick-tool-icon" aria-hidden="true">◎</span>
           <span>원판 계산</span>
         </button>
-        <button type="button" class="workout-quick-tool-btn" id="openWarmupGenBtn" aria-haspopup="dialog">
+        <button type="button" class="workout-quick-tool-btn" id="openWarmupGenBtn" aria-pressed="false" aria-controls="warmupPresetBar warmupGuideArea">
           <span class="workout-quick-tool-icon" aria-hidden="true">⚡</span>
           <span>워밍업</span>
         </button>
@@ -444,14 +445,23 @@
         </button>
       </div>
 
+      <div class="warmup-inline-bar" id="warmupPresetBar" role="group" aria-label="워밍업 프리셋 선택" hidden>
+        <button type="button" class="warmup-inline-chip is-active" data-warmup-preset="standard" aria-pressed="true">표준</button>
+        <button type="button" class="warmup-inline-chip" data-warmup-preset="quick" aria-pressed="false">빠른</button>
+        <button type="button" class="warmup-inline-chip" data-warmup-preset="heavy" aria-pressed="false">고중량</button>
+        <button type="button" class="warmup-inline-chip" data-warmup-preset="custom" aria-pressed="false">커스텀</button>
+      </div>
+
       <div class="section-title" id="workoutSetSectionTitle"><h2>세트 기록</h2><small>완료 시 타이머 자동 시작</small></div>
       <div class="set-options-head" id="workoutSetOptionsHead">
         <span id="workoutGoal"></span>
         <button type="button" id="toggleSetOptions" aria-expanded="false" aria-controls="setList">세트 유형 · RIR</button>
       </div>
       <p id="setOptionsHelp" class="hidden">RIR은 세트를 마친 뒤 더 할 수 있었던 횟수예요. 입력은 선택 사항입니다.</p>
+      <div class="warmup-guide-area" id="warmupGuideArea" hidden aria-live="polite"></div>
       <div class="sets" id="setList"></div>
       <button type="button" class="secondary-btn full" id="addSessionSetBtn" style="margin-top:8px;min-height:44px">+ 세트 추가</button>
+      <button type="button" class="optional-backoff-btn" id="addOptionalBackoffBtn" hidden>+ 선택 백오프 1×8~10 추가</button>
 
       <div
         class="timer-card hidden"
@@ -516,6 +526,13 @@
         </div>
         <div class="summary-pr-list" id="summaryPrList"></div>
       </div>
+
+      <section
+        class="card summary-autoreg-card"
+        id="summaryAutoregCard"
+        hidden
+        aria-live="polite"
+      ></section>
 
       <div
         class="recommendation"
@@ -2729,6 +2746,23 @@
                 목표 세트와 반복을 달성하면 설정한 중량만큼 증가합니다.
               </small>
             </div>
+
+            <div class="exercise-editor-field">
+              <label for="exerciseAutoregRuleInput">자동 조절 규칙 (RPE/RIR)</label>
+              <select id="exerciseAutoregRuleInput" aria-describedby="exerciseAutoregRuleSummary">
+                <option value="">기본(더블 프로그레션)</option>
+                <option value="LOGIC_STEP_DOWN">스텝다운 (4×5→4×4→3×3)</option>
+                <option value="LOGIC_TOP_BACK">탑·백오프 독립 증량</option>
+                <option value="LOGIC_OHP_STEP_DOWN">OHP 반복 누적 스텝다운</option>
+                <option value="LOGIC_DEADLIFT_RPE">데드리프트 RPE 차등</option>
+              </select>
+              <small
+                class="autoreg-rule-summary"
+                id="exerciseAutoregRuleSummary"
+              >
+                기존 v0.7.0 더블 프로그레션 규칙으로 동작합니다.
+              </small>
+            </div>
           </div>
 
           <div class="exercise-editor-field full">
@@ -3290,9 +3324,9 @@
         <span>바벨 원판 계산기</span>
         <span aria-hidden="true">›</span>
       </button>
-      <button type="button" class="ghost-btn full workout-more-item" id="openWarmupGenFromMoreBtn">
-        <span>워밍업 세트 자동 생성</span>
-        <span aria-hidden="true">›</span>
+      <button type="button" class="ghost-btn full workout-more-item" id="openWarmupGenFromMoreBtn" aria-pressed="false">
+        <span>워밍업 가이드</span>
+        <span class="workout-more-status" id="workoutMoreWarmupStatus">꺼짐</span>
       </button>
       <button type="button" class="ghost-btn full workout-more-item" id="openWorkoutMemoFromMoreBtn">
         <span>종목 메모 편집</span>
@@ -3396,27 +3430,27 @@
 
 <div
   class="modal"
-  id="warmupGeneratorModal"
-  data-layer="warmup-generator"
+  id="customWarmupModal"
+  data-layer="custom-warmup"
   data-modal-variant="sheet"
   data-layer-backdrop
   role="dialog"
   aria-modal="true"
-  aria-labelledby="warmupGenTitle"
+  aria-labelledby="customWarmupTitle"
   aria-hidden="true"
 >
-  <div class="sheet warmup-gen-sheet">
+  <div class="sheet custom-warmup-sheet">
     <div class="sheet-handle"></div>
     <div class="home-routine-sheet-head">
       <div>
-        <p class="eyebrow">헬스장 도구</p>
-        <h2 id="warmupGenTitle">워밍업 자동 생성</h2>
+        <p class="eyebrow">종목별 저장</p>
+        <h2 id="customWarmupTitle">커스텀 워밍업 편집</h2>
       </div>
       <button
         type="button"
         class="exercise-editor-close modal-close-btn"
-        id="closeWarmupGenBtn"
-        aria-label="워밍업 자동 생성 닫기"
+        id="closeCustomWarmupBtn"
+        aria-label="커스텀 워밍업 편집 닫기"
       >
         ×
       </button>
@@ -3424,56 +3458,16 @@
 
     <div class="tool-sheet-section">
       <div class="tool-sheet-label-row">
-        <label class="tool-sheet-label" for="warmupWorkingWeightInput">기준 작업 중량</label>
-        <span class="tool-sheet-hint" id="warmupExerciseHint">현재 종목</span>
+        <span class="tool-sheet-label">단계 설정</span>
+        <span class="tool-sheet-hint" id="customWarmupExerciseHint">현재 종목</span>
       </div>
-      <div class="tool-weight-control">
-        <button type="button" class="tool-step-btn" id="warmupStepDownBtn">-2.5</button>
-        <div class="tool-weight-input-wrap">
-          <input
-            type="number"
-            id="warmupWorkingWeightInput"
-            class="tool-weight-input"
-            inputmode="decimal"
-            min="0"
-            max="1000"
-            step="0.5"
-            value="80"
-            aria-label="기준 작업 중량 kg"
-          />
-          <span class="tool-weight-unit">kg</span>
-        </div>
-        <button type="button" class="tool-step-btn" id="warmupStepUpBtn">+2.5</button>
-      </div>
+      <div class="custom-warmup-list" id="customWarmupList"></div>
+      <button type="button" class="ghost-btn full custom-warmup-add-btn" id="addCustomWarmupStepBtn">+ 단계 추가</button>
     </div>
 
-    <div class="tool-sheet-section">
-      <div class="tool-sheet-label-row">
-        <span class="tool-sheet-label">램프업 프리셋</span>
-        <span class="tool-sheet-hint" id="warmupMetaHint">2.5kg 단위</span>
-      </div>
-      <div class="warmup-preset-grid" id="warmupPresetGrid" role="group" aria-label="워밍업 프리셋 선택"></div>
-      <p class="warmup-preset-desc" id="warmupPresetDesc"></p>
-    </div>
-
-    <div class="warmup-existing-box" id="warmupExistingNotice" hidden>
-      <p class="warmup-existing-text" id="warmupExistingText"></p>
-      <div class="warmup-mode-grid" role="group" aria-label="기존 워밍업 처리 방식">
-        <button type="button" class="warmup-mode-btn is-active" data-warmup-mode="replace" id="warmupModeReplaceBtn">기존 교체</button>
-        <button type="button" class="warmup-mode-btn" data-warmup-mode="prepend" id="warmupModePrependBtn">앞에 추가</button>
-      </div>
-    </div>
-
-    <div class="tool-sheet-section">
-      <div class="tool-sheet-label-row">
-        <span class="tool-sheet-label">생성 미리보기</span>
-        <span class="tool-sheet-hint" id="warmupCountHint">0세트</span>
-      </div>
-      <div class="warmup-preview-list" id="warmupPreviewList" aria-live="polite"></div>
-    </div>
-
-    <div class="tool-sheet-footer">
-      <button type="button" class="primary-btn full" id="confirmWarmupInsertBtn">워밍업 세트 삽입</button>
+    <div class="custom-warmup-footer">
+      <button type="button" class="ghost-btn" id="resetCustomWarmupBtn">표준값 불러오기</button>
+      <button type="button" class="primary-btn" id="saveCustomWarmupBtn">저장</button>
     </div>
   </div>
 </div>
@@ -3528,6 +3522,42 @@
   </div>
 </div>
 
+<div
+  class="modal"
+  id="presetPreviewModal"
+  data-layer="preset-preview"
+  data-modal-variant="sheet"
+  data-layer-backdrop
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="presetPreviewTitle"
+  aria-hidden="true"
+>
+  <div class="sheet preset-preview-sheet">
+    <div class="sheet-handle"></div>
+    <div class="home-routine-sheet-head">
+      <div>
+        <p class="eyebrow">추천 프리셋 미리보기</p>
+        <h2 id="presetPreviewTitle">주 4회 파워빌딩 v3.1</h2>
+      </div>
+      <button
+        type="button"
+        class="exercise-editor-close modal-close-btn"
+        id="closePresetPreviewBtn"
+        aria-label="프리셋 미리보기 닫기"
+      >
+        ×
+      </button>
+    </div>
+    <div class="preset-preview-body" id="presetPreviewBody"></div>
+    <p class="preset-preview-message" id="presetPreviewMessage" role="status" aria-live="polite"></p>
+    <div class="preset-preview-footer">
+      <button type="button" class="ghost-btn" id="cancelPresetPreviewBtn">닫기</button>
+      <button type="button" class="primary-btn" id="confirmApplyPresetBtn">원탭 적용하기</button>
+    </div>
+  </div>
+</div>
+
 <dialog id="exerciseGuideDialog" aria-labelledby="exerciseGuideTitle">
   <div class="guide-head">
     <strong id="exerciseGuideTitle"></strong>
@@ -3535,7 +3565,7 @@
   </div>
   <p role="status" id="exerciseGuideStatus"></p>
 </dialog>
-<script src="./js/config.js?v=v070"></script>
+<script src="./js/config.js?v=v071"></script>
 <script src="./js/layer-manager.js?v=v053"></script>
 <script src="./js/reorder-motion.js?v=v053"></script>
 <script src="./js/app-dialog.js?v=v051"></script>
@@ -3553,11 +3583,13 @@
 <script src="./js/numeric-scrubber.js?v=v040"></script>
 <script src="./js/custom-select.js?v=v053"></script>
 <script src="./js/progression-policy.js"></script>
+<script src="./js/autoreg-progression.js?v=v071"></script>
 <script src="./js/program-periodization.js?v=v050"></script>
-<script src="./js/workout.js?v=v070"></script>
+<script src="./js/program-presets.js?v=v071"></script>
+<script src="./js/workout.js?v=v071"></script>
 <script src="./js/progression-engine.js"></script>
-<script src="./js/workout-ui.js?v=v070"></script>
-<script src="./js/routine-ui.js?v=v070"></script>
+<script src="./js/workout-ui.js?v=v071"></script>
+<script src="./js/routine-ui.js?v=v071"></script>
 <script src="./js/progression-history.js"></script>
 <script src="./js/history-ui.js"></script>
 <script src="./js/analysis-charts.js"></script>
@@ -3568,7 +3600,7 @@
 <script src="./js/accessibility.js?v=v040"></script>
 <script
   type="module"
-  src="./js/routine-schedule.js?v=v053"
+  src="./js/routine-schedule.js?v=v071"
 ></script>
 
 <script
@@ -3593,7 +3625,7 @@
 
 <script
   type="module"
-  src="./js/warmup-generator.js?v=v070"
+  src="./js/warmup-generator.js?v=v071"
 ></script>
 
 <script

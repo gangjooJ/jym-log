@@ -1010,11 +1010,44 @@ window.addEventListener(
   }
 );
 
+async function applyPresetSchedule(dayRoutineMap = {}) {
+  if (!activeUserId) {
+    throw new Error("일정을 저장할 로그인 사용자를 찾을 수 없습니다.");
+  }
+  const nextWeek = { ...cloneValue(currentSchedule.week || createDefaultWeek()) };
+  const validKeys = new Set(DAY_ORDER.map((d) => d.key));
+  for (const [dayKey, entry] of Object.entries(dayRoutineMap || {})) {
+    if (!validKeys.has(dayKey)) continue;
+    if (entry && entry.routineId) {
+      nextWeek[dayKey] = {
+        type: "routine",
+        routineId: String(entry.routineId)
+      };
+    } else {
+      nextWeek[dayKey] = createManualEntry();
+    }
+  }
+  const nextSchedule = {
+    ...cloneValue(currentSchedule),
+    userId: activeUserId,
+    schemaVersion: SCHEDULE_SCHEMA_VERSION,
+    week: nextWeek
+  };
+  await saveScheduleData(nextSchedule);
+  currentSchedule = normalizeSchedule(nextSchedule, activeUserId);
+  scheduleLoaded = true;
+  renderScheduleEditor();
+  renderHomeSchedule();
+  emitScheduleReady();
+  return cloneValue(currentSchedule);
+}
+
 window.JYMLog.routineSchedule =
   Object.freeze({
     loadSchedule,
     saveSchedule,
     applyTodaySchedule,
+    applyPresetSchedule,
     removeRoutineReferences,
 
     get schedule() {

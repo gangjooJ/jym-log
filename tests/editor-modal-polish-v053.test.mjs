@@ -18,8 +18,8 @@ test("v0.5.3 version, SW cache, pwa_smoke, CHANGELOG, and schemaVersion stay ali
   const changelog = read("CHANGELOG.md");
   const rules = read("firestore.rules");
 
-  assert.match(config, /version:\s*"v0\.7\.0"/);
-  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.7\.0";/);
+  assert.match(config, /version:\s*"v0\.7\.1"/);
+  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.7\.1";/);
   assert.match(sw, /\.\/css\/modal-system\.css\?v=v053/);
   assert.match(html, /\.\/css\/modal-system\.css\?v=v053/);
   assert.match(sw, /\.\/css\/custom-select\.css\?v=v053/);
@@ -30,9 +30,11 @@ test("v0.5.3 version, SW cache, pwa_smoke, CHANGELOG, and schemaVersion stay ali
   assert.match(pwaSmoke, /jym-log-v0\.5\.3/);
   assert.match(pwaSmoke, /jym-log-v0\.6\.0/);
   assert.match(pwaSmoke, /jym-log-v0\.7\.0/);
+  assert.match(pwaSmoke, /jym-log-v0\.7\.1/);
   assert.match(changelog, /^## \[v0\.5\.3\]/m);
   assert.match(changelog, /^## \[v0\.6\.0\]/m);
   assert.match(changelog, /^## \[v0\.7\.0\]/m);
+  assert.match(changelog, /^## \[v0\.7\.1\]/m);
 
   const schemaChecks = rules.match(/request\.resource\.data\.schemaVersion\s*==\s*\d+/g) || [];
   assert.ok(schemaChecks.length >= 10);
@@ -178,8 +180,8 @@ test("v0.5.3 global rounded inputs & shared reorder-motion assets are registered
   assert.match(html, /\.\/js\/reorder-motion\.js\?v=v053/);
   assert.match(sw, /\.\/css\/reorder-motion\.css\?v=v053/);
   assert.match(sw, /\.\/js\/reorder-motion\.js\?v=v053/);
-  assert.match(sw, /\.\/js\/workout\.js\?v=v070/);
-  assert.match(sw, /\.\/js\/workout-ui\.js\?v=v070/);
+  assert.match(sw, /\.\/js\/workout\.js\?v=v071/);
+  assert.match(sw, /\.\/js\/workout-ui\.js\?v=v071/);
 
   // Global rounded input styling
   assert.match(modalCss, /--border:\s*var\(--line\)/);

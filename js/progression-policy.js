@@ -27,6 +27,45 @@
     EXCLUDED: "excluded"
   });
   const VALID_PROGRESSION_ROLES = new Set(Object.values(progressionRoles));
+  const AUTOREG_RULES = Object.freeze({
+    LOGIC_STEP_DOWN: "LOGIC_STEP_DOWN",
+    LOGIC_TOP_BACK: "LOGIC_TOP_BACK",
+    LOGIC_OHP_STEP_DOWN: "LOGIC_OHP_STEP_DOWN",
+    LOGIC_DEADLIFT_RPE: "LOGIC_DEADLIFT_RPE"
+  });
+  const VALID_AUTOREG_RULES = new Set(Object.values(AUTOREG_RULES));
+
+  function normalizeAutoregRule(value) {
+    const key = String(value || "").trim();
+    return VALID_AUTOREG_RULES.has(key) ? key : null;
+  }
+
+  function normalizeRir(value) {
+    if (value === null || value === undefined || value === "" || typeof value === "boolean") {
+      return null;
+    }
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 0 || n > 4 || Math.round(n * 2) !== n * 2) {
+      return null;
+    }
+    return n;
+  }
+
+  function rirToRpe(rir) {
+    const normalized = normalizeRir(rir);
+    return normalized === null ? null : Math.round((10 - normalized) * 10) / 10;
+  }
+
+  function rpeToRir(rpe) {
+    if (rpe === null || rpe === undefined || rpe === "" || typeof rpe === "boolean") {
+      return null;
+    }
+    const n = Number(rpe);
+    if (!Number.isFinite(n) || n < 6 || n > 10 || Math.round(n * 2) !== n * 2) {
+      return null;
+    }
+    return Math.round((10 - n) * 10) / 10;
+  }
 
   function roundWeight(value) {
     const number = Number(value);
@@ -352,7 +391,7 @@
     return Object.hasOwn(goals, value) ? value : "unspecified";
   }
   function isRir(value) {
-    return Number.isInteger(value) && value >= 0 && value <= 4;
+    return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 4 && Math.round(value * 2) === value * 2;
   }
 
   const STRATEGIES = Object.freeze({
@@ -593,6 +632,14 @@
   }
 
   function getCurrentTarget(exercise, policyInput, stateInput) {
+    const autoregRule = normalizeAutoregRule(exercise?.autoregRule);
+    const autoregApi = window.JYMLog?.autoregProgression;
+    if (autoregRule && autoregApi?.getRuleTarget) {
+      const ruleTarget = autoregApi.getRuleTarget(exercise, exercise?.autoregState);
+      if (ruleTarget) {
+        return ruleTarget;
+      }
+    }
     const policy = normalizePolicy(exercise, policyInput);
     const state = normalizeState(policy, stateInput ?? exercise?.progressionState);
     const stage = policy.stages[state.currentStageIndex] || policy.stages[0];
@@ -762,11 +809,40 @@
     } else {
       delete baseExercise.memo;
     }
+    const autoregRule = normalizeAutoregRule(exercise?.autoregRule);
+    if (autoregRule) {
+      baseExercise.autoregRule = autoregRule;
+      const autoregApi = window.JYMLog?.autoregProgression;
+      baseExercise.autoregState = autoregApi?.normalizeAutoregState
+        ? autoregApi.normalizeAutoregState(autoregRule, exercise?.autoregState, {
+            ...baseExercise,
+            setMode: exercise?.setMode,
+            setPlans: exercise?.setPlans
+          })
+        : (exercise?.autoregState && typeof exercise.autoregState === "object"
+            ? cloneValue(exercise.autoregState)
+            : { stageIndex: 0, stallCount: 0, highRpeStreak: 0 });
+    } else {
+      delete baseExercise.autoregRule;
+      delete baseExercise.autoregState;
+    }
+    if (isRir(exercise?.targetRir)) {
+      baseExercise.targetRir = exercise.targetRir;
+    } else {
+      delete baseExercise.targetRir;
+    }
     const isPerSet =
       exercise?.setMode === setModes.PER_SET &&
       Array.isArray(exercise?.setPlans) &&
       exercise.setPlans.length > 0;
 
+    if (autoregRule && window.JYMLog?.autoregProgression?.normalizeAutoregState) {
+      baseExercise.autoregState = window.JYMLog.autoregProgression.normalizeAutoregState(
+        autoregRule,
+        baseExercise.autoregState,
+        isPerSet ? { ...baseExercise, setMode: setModes.PER_SET, setPlans: exercise.setPlans } : baseExercise
+      );
+    }
     if (isPerSet) {
       const setPlans = normalizeSetPlans(exercise.setPlans, baseExercise);
       const rep = getRepresentativeSetPlan(setPlans);
@@ -1003,6 +1079,12 @@
             setPlans: cloneValue(normalizedExercise.setPlans)
           }
         : {}),
+      ...(normalizedExercise.autoregRule
+        ? {
+            autoregRule: normalizedExercise.autoregRule,
+            autoregState: cloneValue(normalizedExercise.autoregState || {})
+          }
+        : {}),
       policy: cloneValue(normalizedExercise.progressionPolicy),
       state: cloneValue(normalizedExercise.progressionState),
       target: cloneValue(target)
@@ -1015,6 +1097,7 @@
       snapshot.goal, exercise.equipment, snapshot.incrementKind, snapshot.increment,
       snapshot.policy, snapshot.target,
       ...(snapshot.setMode === setModes.PER_SET ? [snapshot.setMode, snapshot.setPlans] : []),
+      ...(snapshot.autoregRule ? [snapshot.autoregRule, snapshot.autoregState] : []),
       ...(snapshot.availableWeights ? [snapshot.availableWeights] : [])]);
   }
 
@@ -1025,6 +1108,8 @@
     setModes,
     progressionRoles,
     goals, setKinds, normalizeGoal, isRir,
+    normalizeRir, rirToRpe, rpeToRir,
+    AUTOREG_RULES, normalizeAutoregRule,
     MAX_EXERCISE_MEMO_LENGTH,
     normalizeExerciseMemo,
     equipmentStep, weightOptions,

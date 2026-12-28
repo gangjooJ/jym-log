@@ -692,6 +692,17 @@
         currentSessionSaved
       });
     }
+    const autoregApi = window.JYMLog.autoregProgression;
+    if (exercise?.autoregRule && autoregApi?.evaluateExercise) {
+      return autoregApi.evaluateExercise({
+        exercise,
+        exerciseIndex,
+        state,
+        sessions,
+        currentExerciseResult,
+        currentSessionSaved
+      });
+    }
     const model = currentExerciseResult
       ? buildSessionModel(currentExerciseResult, exercise, exerciseIndex)
       : buildExerciseModel(exercise, exerciseIndex);
@@ -1121,6 +1132,17 @@
         currentSessionSaved
       });
     }
+    const autoregApi = window.JYMLog.autoregProgression;
+    if (exercise?.autoregRule && autoregApi?.evaluateExercise) {
+      return autoregApi.evaluateExercise({
+        exercise,
+        exerciseIndex,
+        state,
+        sessions,
+        currentExerciseResult,
+        currentSessionSaved
+      });
+    }
     if (
       exercise?.setMode === "per-set" &&
       Array.isArray(exercise?.setPlans) &&
@@ -1407,6 +1429,20 @@
                 exerciseIndex
               )
             : null;
+
+        const autoregApi = window.JYMLog.autoregProgression;
+        if (exercise?.autoregRule && autoregApi?.evaluateExercise) {
+          return autoregApi.evaluateExercise({
+            exercise,
+            exerciseIndex,
+            state,
+            sessions,
+            currentExerciseResult,
+            currentSession,
+            currentSessionSaved: Boolean(currentExerciseResult),
+            currentSessionId: currentSession?.id || null
+          });
+        }
 
         if (
           exercise?.setMode === "per-set" &&

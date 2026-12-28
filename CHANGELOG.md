@@ -2,6 +2,22 @@
 
 JYM Log의 버전별 주요 변경 사항을 기록합니다.
 
+## [v0.7.1] - 2026-12-28
+
+### RPE/RIR 기반 자동 조절 증량 엔진 · "주 4회 파워빌딩 v3.1" 원탭 프리셋
+- **자동 조절 증량 엔진 (`js/autoreg-progression.js`, `js/progression-policy.js`, `js/progression-engine.js`)**:
+  - 0.5 단위 RPE/RIR 정규화(`normalizeRir`, `rirToRpe`, `rpeToRir`, `0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4`) 및 기존 비-자동조절 종목의 v0.7.0 100% 하위 호환을 보장했습니다.
+  - 공통 보호 규칙: 디로딩 세션(`programContext.isDeload === true`) 완전 동결 및 오늘 수행하지 않은 다른 루틴 종목 진행 상태 보존.
+  - 4종 규칙 구현: `LOGIC_STEP_DOWN`(스쿼트 `4×5 → 4×4 → 3×3` + 선택 백오프 `1×8~10`), `LOGIC_TOP_BACK`(`groupProgression` 탑/백오프 독립 증량 · 피로 보류 토글 · 탑 하한 2회 RPE≥9 시 탑만 -10% 리셋), `LOGIC_OHP_STEP_DOWN`(비대칭 누적 `5/5/5/5 → 6/5/5/5 → 6/6/5/5` · RPE 8.5 유지 · RPE 감소 적응 판정 · `4×4 → 3×3`), `LOGIC_DEADLIFT_RPE`(`1×5` 차등 증량 + `2×3` 전환/리셋 제안).
+  - 전신 피로 vs 개별 리셋 판정(`evaluateDeloadVsReset`): 1개 종목 한계 시 `individual_reset`, 2개 이상 동시 정체·RPE 상승 시 `full_deload`(1주 무게 유지 · 세트 50% 축소 · 상태 동결) 권장 메타를 반환합니다.
+- **UI 연동 (`index.html`, `css/autoreg-preset.css`, `js/routine-ui.js`, `js/workout-ui.js`)**:
+  - 종목 편집기(`#exerciseEditorModal` 증량·세트별 탭) 자동 조절 규칙 드롭다운(`#exerciseAutoregRuleInput`) 및 한 줄 요약(`#exerciseAutoregRuleSummary`) 추가.
+  - 운동 화면 0.5 단위 RPE/RIR 선택, OHP 비대칭 세트별 상단 목표 표시, Stage 3(`3×3`) 선택 백오프 원탭 추가 버튼(`#addOptionalBackoffBtn`).
+  - 완료 요약(`#screen-summary`) 다음 세션 자동 판정 카드(`#summaryAutoregCard`): 종목별 판정 배지·적용/보류 버튼·백오프 피로 보류 토글·전신 디로딩 권장 배너.
+- **"주 4회 파워빌딩 v3.1" 원탭 프리셋 (`js/program-presets.js`, `js/routines.js`, `js/routine-schedule.js`, `js/program-periodization.js`)**:
+  - 비파괴 적용(기존 루틴·기록 보존, 동일 프리셋 중복 방지)으로 5개 루틴(월 상체 A · 화 하체 A · 목 상체 B · 금 하체 B - A · 예비 하체 B - B)과 주간 일정(월·화·목·금A), 12주 주기화(7주 디로딩 · 11주 테이퍼 · 12주 5회 RPE 9 측정 안내 `weekNotes`)를 원탭으로 세팅합니다.
+- **버전 · 캐시 · 검증**: `js/config.js`(`v0.7.1`), `sw.js`(`jym-log-v0.7.1`), `tools/pwa_smoke.py`, `tests/autoreg-preset-v071.test.mjs` 추가 (`firestore.rules` 및 최상위 `schemaVersion: 1` 유지).
+
 ## [v0.7.0] - 2026-12-28
 
 ### 헬스장 실전 편의 기능 · 운동 화면 정보 밀도 개편

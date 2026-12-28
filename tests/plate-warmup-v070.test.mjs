@@ -13,9 +13,15 @@ import {
 
 import {
   WARMUP_PRESETS,
+  WARMUP_CUSTOM_STORAGE_KEY,
   resolveReferenceWorkingWeight,
   inferDefaultBarWeight,
-  generateWarmupSets
+  generateWarmupSets,
+  normalizeWarmupExerciseKey,
+  normalizeCustomWarmupSteps,
+  getCustomWarmupSteps,
+  saveCustomWarmupSteps,
+  clearCustomWarmupSteps
 } from "../js/warmup-generator.js";
 
 import {
@@ -415,24 +421,73 @@ test("workout.js insertWarmupSets: 상단 삽입·교체·추가·per-set 호환
   assert.equal(firstSet.progressionRole, "excluded");
 });
 
-test("정적 자산 등록 및 버전/캐시 유지 점검", () => {
+test("커스텀 워밍업 종목별 저장·정규화·조회·삭제", () => {
+  const storeData = new Map();
+  const mockStorage = {
+    getItem: (k) => (storeData.has(k) ? storeData.get(k) : null),
+    setItem: (k, v) => { storeData.set(k, String(v)); },
+    removeItem: (k) => { storeData.delete(k); }
+  };
+
+  const ex = { templateId: "bench-press", name: "벤치프레스" };
+  assert.equal(normalizeWarmupExerciseKey(ex), "bench-press");
+  assert.equal(normalizeWarmupExerciseKey({ name: "  바벨   스쿼트 " }), "바벨 스쿼트");
+  assert.equal(getCustomWarmupSteps(ex, mockStorage), null);
+
+  const saved = saveCustomWarmupSteps(ex, [
+    { weight: 20, reps: 12 },
+    { weight: 50.123, reps: 6.4, label: "중간" },
+    { weight: -5, reps: 0 }
+  ], mockStorage);
+  assert.equal(saved.length, 3);
+  assert.equal(saved[0].weight, 20);
+  assert.equal(saved[0].reps, 12);
+  assert.equal(saved[0].kind, "warmup");
+  assert.equal(saved[0].label, "커스텀");
+  assert.equal(saved[1].weight, 50.12);
+  assert.equal(saved[1].reps, 6);
+  assert.equal(saved[1].label, "중간");
+  assert.equal(saved[2].weight, 0);
+  assert.equal(saved[2].reps, 1);
+
+  assert.ok(storeData.has(WARMUP_CUSTOM_STORAGE_KEY));
+  const reloaded = getCustomWarmupSteps({ templateId: "bench-press" }, mockStorage);
+  assert.equal(reloaded.length, 3);
+  assert.equal(reloaded[1].weight, 50.12);
+  assert.equal(normalizeCustomWarmupSteps(Array.from({ length: 15 }, () => ({ weight: 20, reps: 5 }))).length, 10);
+
+  assert.equal(clearCustomWarmupSteps(ex, mockStorage), true);
+  assert.equal(getCustomWarmupSteps(ex, mockStorage), null);
+});
+
+test("정적 자산 등록 및 인라인 워밍업 가이드/버전/캐시 유지 점검", () => {
   const indexHtml = read("index.html");
   const swJs = read("sw.js");
   const configJs = read("js/config.js");
 
-  assert.match(indexHtml, /\.\/css\/plate-warmup\.css\?v=v070/);
+  assert.match(indexHtml, /\.\/css\/plate-warmup\.css\?v=v071/);
   assert.match(indexHtml, /\.\/js\/plate-calculator\.js/);
   assert.match(indexHtml, /\.\/js\/warmup-generator\.js/);
   assert.match(indexHtml, /data-layer="plate-calculator"/);
-  assert.match(indexHtml, /data-layer="warmup-generator"/);
   assert.match(indexHtml, /data-modal-variant="sheet"[\s\S]*plate-calc-sheet/);
-  assert.match(indexHtml, /data-modal-variant="sheet"[\s\S]*warmup-gen-sheet/);
 
-  assert.match(swJs, /"\.\/css\/plate-warmup\.css\?v=v070"/);
+  // 인라인 워밍업 토글 + 4종 프리셋 바 + 읽기 전용 가이드 영역 + 커스텀 편집 시트
+  assert.match(indexHtml, /id="openWarmupGenBtn"[^>]*aria-pressed="false"/);
+  assert.match(indexHtml, /id="warmupPresetBar"[^>]*hidden/);
+  for (const preset of ["standard", "quick", "heavy", "custom"]) {
+    assert.match(indexHtml, new RegExp(`data-warmup-preset="${preset}"`));
+  }
+  assert.match(indexHtml, /id="warmupGuideArea"[^>]*hidden/);
+  assert.match(indexHtml, /data-layer="custom-warmup"/);
+  assert.match(indexHtml, /id="customWarmupModal"/);
+  assert.doesNotMatch(indexHtml, /id="warmupGeneratorModal"/);
+  assert.doesNotMatch(indexHtml, /id="confirmWarmupInsertBtn"/);
+
+  assert.match(swJs, /"\.\/css\/plate-warmup\.css\?v=v071"/);
   assert.match(swJs, /"\.\/js\/plate-calculator\.js\?v=v070"/);
-  assert.match(swJs, /"\.\/js\/warmup-generator\.js\?v=v070"/);
+  assert.match(swJs, /"\.\/js\/warmup-generator\.js\?v=v071"/);
 
   // 이번 묶음에서 유지해야 하는 버전 및 캐시명
-  assert.match(configJs, /version:\s*"v0\.7\.0"/);
-  assert.match(swJs, /const CACHE_NAME = "jym-log-v0\.7\.0";/);
+  assert.match(configJs, /version:\s*"v0\.7\.1"/);
+  assert.match(swJs, /const CACHE_NAME = "jym-log-v0\.7\.1";/);
 });

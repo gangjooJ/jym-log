@@ -182,15 +182,15 @@ window.JYMLog.workout = (() => {
     const minReps = Number(
       exercise?.setTargets?.[setIndex] ?? exercise?.min ?? 1
     ) || 1;
-    const maxReps = Math.max(
-      minReps,
-      Number(exercise?.max ?? minReps) || minReps
-    );
+    const successReps = Number(
+      exercise?.successSetTargets?.[setIndex] ?? exercise?.max ?? minReps
+    ) || minReps;
+    const maxReps = Math.max(minReps, successReps);
     return {
       weight: Number(exercise?.weight) || 0,
       minReps,
       maxReps,
-      rir: null
+      rir: progressionPolicy.isRir(exercise?.targetRir) ? exercise.targetRir : null
     };
   }
 
@@ -1496,6 +1496,55 @@ window.JYMLog.workout = (() => {
     return newSet;
   }
 
+  function addOptionalBackoffSet(entryId) {
+    assertEditableWorkout();
+    const entries = state.sessionPlan.entries;
+    const entry = entries.find((item) => item.entryId === entryId);
+    if (!entry || entry.status !== "active") {
+      throw new Error("백오프 세트를 추가할 활성 운동을 찾을 수 없습니다.");
+    }
+    const autoregApi = window.JYMLog.autoregProgression;
+    const mainWeight = Number(entry.exercise?.weight) || 0;
+    const spec = autoregApi?.buildOptionalBackoffSet
+      ? autoregApi.buildOptionalBackoffSet(mainWeight, entry.exercise, 0.75)
+      : {
+          kind: "backoff",
+          targetWeight: progressionPolicy.snapWeightToEquipment(mainWeight * 0.75, entry.exercise),
+          minReps: 8,
+          maxReps: 10,
+          reps: 8,
+          targetRir: 2
+        };
+    if (!Array.isArray(entry.sets)) {
+      entry.sets = [];
+    }
+    if (entry.sets.length >= 20) {
+      throw new Error("세트는 운동당 최대 20개까지 추가할 수 있습니다.");
+    }
+    const newSet = buildSessionSet(entry.exercise, entry.sets.length, {
+      weight: spec.targetWeight,
+      reps: spec.minReps,
+      kind: "backoff",
+      rir: null,
+      done: false,
+      target: {
+        weight: spec.targetWeight,
+        minReps: spec.minReps,
+        maxReps: spec.maxReps,
+        rir: spec.targetRir ?? 2
+      }
+    });
+    newSet.optional = true;
+    entry.sets.push(newSet);
+    if (entry.exercise) {
+      entry.exercise.sets = entry.sets.length;
+    }
+    state.sessionPlan.modified = true;
+    syncLegacyStateFromSessionPlan();
+    saveState();
+    return newSet;
+  }
+
   function insertWarmupSets(entryId, warmupSets, options = {}) {
     assertEditableWorkout();
     const entries = state.sessionPlan.entries;
@@ -2748,6 +2797,7 @@ window.JYMLog.workout = (() => {
     removeSessionEntry,
     replaceSessionEntry,
     addSessionSet,
+    addOptionalBackoffSet,
     updateSessionEntryMemo,
     insertWarmupSets,
     removeSessionSet,

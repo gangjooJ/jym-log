@@ -72,17 +72,19 @@ test("v0.5.2 config, sw cache, and pwa smoke versions stay in sync (updated for 
   const pwaSmoke = read("tools/pwa_smoke.py");
   const changelog = read("CHANGELOG.md");
 
-  assert.match(config, /version:\s*"v0\.7\.0"/);
-  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.7\.0";/);
+  assert.match(config, /version:\s*"v0\.7\.1"/);
+  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.7\.1";/);
   assert.match(pwaSmoke, /jym-log-v0\.5\.1/);
   assert.match(pwaSmoke, /jym-log-v0\.5\.2/);
   assert.match(pwaSmoke, /jym-log-v0\.5\.3/);
   assert.match(pwaSmoke, /jym-log-v0\.6\.0/);
   assert.match(pwaSmoke, /jym-log-v0\.7\.0/);
+  assert.match(pwaSmoke, /jym-log-v0\.7\.1/);
   assert.match(changelog, /^## \[v0\.5\.2\]/m);
   assert.match(changelog, /^## \[v0\.5\.3\]/m);
   assert.match(changelog, /^## \[v0\.6\.0\]/m);
   assert.match(changelog, /^## \[v0\.7\.0\]/m);
+  assert.match(changelog, /^## \[v0\.7\.1\]/m);
 });
 
 test("v0.5.2 index.html contains core flow markup and keeps single-line controls", () => {

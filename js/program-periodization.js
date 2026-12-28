@@ -187,6 +187,16 @@
     const currentDayIndex = clampInteger(raw.currentDayIndex ?? 0, 0, Math.max(0, days.length - 1), 0);
     const cycleCount = clampInteger(raw.cycleCount ?? 1, 1, 999, 1);
     const completedSlots = normalizeCompletedSlots(raw.completedSlots, totalWeeks, days.length);
+    const weekNotes = {};
+    if (raw.weekNotes && typeof raw.weekNotes === "object") {
+      Object.entries(raw.weekNotes).forEach(([k, v]) => {
+        const w = Number(k);
+        const text = String(v || "").trim();
+        if (Number.isInteger(w) && w >= 1 && w <= totalWeeks && text) {
+          weekNotes[String(w)] = text;
+        }
+      });
+    }
 
     return {
       schemaVersion: PROGRAM_SCHEMA_VERSION,
@@ -201,6 +211,7 @@
       deloadWeeks,
       manualDeload: raw.manualDeload === true,
       deloadConfig,
+      ...(Object.keys(weekNotes).length > 0 ? { weekNotes } : {}),
       days,
       completedSlots,
       createdAtMillis: Number(raw.createdAtMillis) > 0 ? Number(raw.createdAtMillis) : Date.now(),

@@ -420,84 +420,54 @@
       "applyPlateWeightBtn"
     );
 
-  const warmupGeneratorModal =
+  const warmupPresetBar =
     document.getElementById(
-      "warmupGeneratorModal"
+      "warmupPresetBar"
     );
 
-  const closeWarmupGenBtn =
+  const warmupGuideArea =
     document.getElementById(
-      "closeWarmupGenBtn"
+      "warmupGuideArea"
     );
 
-  const warmupWorkingWeightInput =
+  const workoutMoreWarmupStatus =
     document.getElementById(
-      "warmupWorkingWeightInput"
+      "workoutMoreWarmupStatus"
     );
 
-  const warmupExerciseHint =
+  const customWarmupModal =
     document.getElementById(
-      "warmupExerciseHint"
+      "customWarmupModal"
     );
 
-  const warmupStepDownBtn =
+  const closeCustomWarmupBtn =
     document.getElementById(
-      "warmupStepDownBtn"
+      "closeCustomWarmupBtn"
     );
 
-  const warmupStepUpBtn =
+  const customWarmupExerciseHint =
     document.getElementById(
-      "warmupStepUpBtn"
+      "customWarmupExerciseHint"
     );
 
-  const warmupMetaHint =
+  const customWarmupList =
     document.getElementById(
-      "warmupMetaHint"
+      "customWarmupList"
     );
 
-  const warmupPresetGrid =
+  const addCustomWarmupStepBtn =
     document.getElementById(
-      "warmupPresetGrid"
+      "addCustomWarmupStepBtn"
     );
 
-  const warmupPresetDesc =
+  const resetCustomWarmupBtn =
     document.getElementById(
-      "warmupPresetDesc"
+      "resetCustomWarmupBtn"
     );
 
-  const warmupExistingNotice =
+  const saveCustomWarmupBtn =
     document.getElementById(
-      "warmupExistingNotice"
-    );
-
-  const warmupExistingText =
-    document.getElementById(
-      "warmupExistingText"
-    );
-
-  const warmupModeReplaceBtn =
-    document.getElementById(
-      "warmupModeReplaceBtn"
-    );
-
-  const warmupModePrependBtn =
-    document.getElementById(
-      "warmupModePrependBtn"
-    );
-
-  const warmupCountHint =
-    document.getElementById(
-      "warmupCountHint"
-    );
-
-  const warmupPreviewList =
-    document.getElementById(
-      "warmupPreviewList"
-    );
-
-  const confirmWarmupInsertBtn =
-    document.getElementById(
-      "confirmWarmupInsertBtn"
+      "saveCustomWarmupBtn"
     );
 
   let plateCalcState = {
@@ -507,11 +477,11 @@
     targetSetIndex: 0
   };
 
-  let warmupGenState = {
-    presetId: "standard",
-    workingWeight: 80,
-    barWeight: 20,
-    mode: "replace"
+  const warmupUiByEntry = new Map();
+  let renderWarmupGuide = () => {};
+  let customWarmupDraft = {
+    exercise: null,
+    steps: []
   };
 
   const workoutSetSectionTitle =
@@ -608,6 +578,16 @@
     document.getElementById(
       "addSessionSetBtn"
     );
+  const addOptionalBackoffBtn =
+    document.getElementById(
+      "addOptionalBackoffBtn"
+    );
+  const summaryAutoregCard =
+    document.getElementById(
+      "summaryAutoregCard"
+    );
+  const deferredAutoregIndexes = new Set();
+  const autoregBackoffHolds = new Map();
 
   const confirmSetDeleteModal =
     document.getElementById(
@@ -806,11 +786,19 @@
     };
   }
 
+  function formatRirRpeText(rir) {
+    if (!policy.isRir(rir)) return "";
+    if (rir >= 4) return "RIR 4+";
+    const rpe = policy.rirToRpe ? policy.rirToRpe(rir) : (10 - rir);
+    const fmt = (n) => Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10);
+    return `RPE ${fmt(rpe)} (RIR ${fmt(rir)})`;
+  }
+
   function detailText(set, options = {}) {
     const hasPlanMeta = Boolean(options?.hasPlanMeta);
     const kind = Object.hasOwn(policy.setKinds, set.kind) ? policy.setKinds[set.kind] : "미분류";
     const kindToken = hasPlanMeta || kind === "작업 세트" ? "" : kind;
-    const rir = policy.isRir(set.rir) ? "RIR " + (set.rir === 4 ? "4+" : set.rir) : "";
+    const rir = formatRirRpeText(set.rir);
     return [kindToken, rir, set.maxEffort === true ? "최대 반복 평가" : ""].filter(Boolean).join(" · ");
   }
 
@@ -818,6 +806,21 @@
     const lastAdaptive = index === totalSets-1 && exercise.progressionPolicy?.recommendationMode === "adaptive";
     const options = (labels, value) => Object.entries(labels).map(([id, label]) =>
       `<option value="${id}" ${id === String(value) ? "selected" : ""}>${label}</option>`
+    ).join("");
+    const rpeOptions = [
+      ["3", "RPE 7 (RIR 3)"],
+      ["2.5", "RPE 7.5 (RIR 2.5)"],
+      ["2", "RPE 8 (RIR 2)"],
+      ["1.5", "RPE 8.5 (RIR 1.5)"],
+      ["1", "RPE 9 (RIR 1)"],
+      ["0.5", "RPE 9.5 (RIR 0.5)"],
+      ["0", "RPE 10 (RIR 0)"],
+      ["4", "RIR 4+"],
+      ["3.5", "RPE 6.5 (RIR 3.5)"]
+    ];
+    const currentRirKey = policy.isRir(set.rir) ? String(set.rir) : "";
+    const rpeOptionsHtml = rpeOptions.map(([val, label]) =>
+      `<option value="${val}" ${val === currentRirKey ? "selected" : ""}>${label}</option>`
     ).join("");
     const title = (index + 1) + "세트 ";
     const setIdAttr = set?.setId ? `data-set-id="${escapeRecommendationHtml(set.setId)}"` : "";
@@ -838,9 +841,9 @@
           ${!Object.hasOwn(policy.setKinds, set.kind) ? '<option value="" disabled selected>미분류</option>' : ""}
           ${options(policy.setKinds, set.kind)}
         </select>
-        <select data-detail="rir" aria-label="${title}RIR">
-          <option value="">RIR 선택</option>
-          ${options(["RIR 0", "RIR 1", "RIR 2", "RIR 3", "RIR 4+"], set.rir)}
+        <select data-detail="rir" aria-label="${title}RPE/RIR">
+          <option value="">RPE/RIR 선택</option>
+          ${rpeOptionsHtml}
         </select>
         ${lastAdaptive ? `<label class="set-assessment" ${set.kind==="work"&&set.rir===0?"":"hidden"}>
           <input type="checkbox" data-detail="maxEffort" ${set.maxEffort===true?"checked":""}>
@@ -913,6 +916,15 @@
     }
     if (addSessionSetBtn) {
       addSessionSetBtn.hidden = !visible;
+    }
+    if (addOptionalBackoffBtn && !visible) {
+      addOptionalBackoffBtn.hidden = true;
+    }
+    if (warmupPresetBar && !visible) {
+      warmupPresetBar.hidden = true;
+    }
+    if (warmupGuideArea && !visible) {
+      warmupGuideArea.hidden = true;
     }
     if (!visible) {
       document.getElementById("setOptionsHelp")?.classList.add("hidden");
@@ -1074,8 +1086,34 @@
           : `${exercise.min}–${exercise.max}`
       }`;
 
-    if (exercise.progressionPolicy?.recommendationMode === "adaptive" && exercise.plannedReps) {
+    const autoregApi = window.JYMLog.autoregProgression;
+    const autoregTarget = exercise.autoregRule && autoregApi?.getRuleTarget
+      ? autoregApi.getRuleTarget(exercise, exercise.autoregState)
+      : null;
+    if (exercise.autoregRule === "LOGIC_OHP_STEP_DOWN" && autoregTarget) {
+      targetText.textContent = `${cleanDisplayNumber(exercise.weight)}kg · ${autoregTarget.successSetTargets.join(" / ")} · RPE ${cleanDisplayNumber(autoregTarget.targetRpe)}`;
+    } else if (exercise.progressionPolicy?.recommendationMode === "adaptive" && exercise.plannedReps) {
       targetText.textContent = cleanDisplayNumber(exercise.weight) + "kg · " + exercise.setTargets.join(" / ") + "회";
+    }
+    if (addOptionalBackoffBtn) {
+      const entrySets = currentEntry?.sets || [];
+      const hasBackoffAlready = entrySets.some((s) => s?.kind === "backoff");
+      const canOfferBackoff = Boolean(
+        usingPlan &&
+        currentEntry?.status === "active" &&
+        !hasBackoffAlready &&
+        autoregTarget &&
+        (exercise.autoregRule === "LOGIC_STEP_DOWN" || exercise.autoregRule === "LOGIC_OHP_STEP_DOWN") &&
+        autoregTarget.stageIndex === 2
+      );
+      addOptionalBackoffBtn.hidden = !canOfferBackoff;
+      if (canOfferBackoff) {
+        const boSpec = autoregApi?.buildOptionalBackoffSet?.(exercise.weight, exercise, 0.75);
+        addOptionalBackoffBtn.textContent = boSpec
+          ? `+ 선택 백오프 1×8~10 추가 (${cleanDisplayNumber(boSpec.targetWeight)}kg)`
+          : "+ 선택 백오프 1×8~10 추가";
+        addOptionalBackoffBtn.dataset.entryId = currentEntry.entryId;
+      }
     }
     const prevComparison = formatPreviousPerformanceComparison(
       exercise.previous,
@@ -1115,10 +1153,10 @@
       addSessionSetBtn.hidden = !canEditSets && usingPlan;
     }
     if (openWarmupGenBtn) {
-      openWarmupGenBtn.disabled = usingPlan && !canEditSets;
+      openWarmupGenBtn.disabled = false;
     }
     if (openWarmupGenFromMoreBtn) {
-      openWarmupGenFromMoreBtn.disabled = usingPlan && !canEditSets;
+      openWarmupGenFromMoreBtn.disabled = false;
     }
 
     for (
@@ -1160,7 +1198,7 @@
         const repsLabel = set.minReps != null && set.maxReps != null
           ? (set.minReps === set.maxReps ? `${set.minReps}회` : `${set.minReps}–${set.maxReps}회`)
           : "";
-        const rirLabel = set.targetRir != null ? ` · RIR ${set.targetRir === 4 ? "4+" : set.targetRir}` : "";
+        const rirLabel = set.targetRir != null ? ` · ${formatRirRpeText(set.targetRir)}` : "";
         const overrideLabel = set.manualWeightOverride ? " · 수동" : "";
         planMetaMarkup = `
           <div class="set-plan-meta">
@@ -1168,6 +1206,22 @@
             <span class="set-plan-target-text">목표 ${Number(set.targetWeight ?? set.weight ?? 0)}kg × ${escapeRecommendationHtml(repsLabel)}${escapeRecommendationHtml(rirLabel + overrideLabel)}</span>
           </div>
         `;
+      } else if (
+        autoregTarget &&
+        exercise.autoregRule === "LOGIC_OHP_STEP_DOWN" &&
+        set.kind !== "warmup" &&
+        set.kind !== "backoff"
+      ) {
+        const targetRepsForSet = autoregTarget.successSetTargets?.[setIndex];
+        if (targetRepsForSet != null) {
+          const rpeLabel = autoregTarget.targetRpe != null ? ` · RPE ${cleanDisplayNumber(autoregTarget.targetRpe)}` : "";
+          planMetaMarkup = `
+            <div class="set-autoreg-target-strip">
+              <span>목표 ${cleanDisplayNumber(exercise.weight)}kg × ${targetRepsForSet}회${escapeRecommendationHtml(rpeLabel)}</span>
+              <span>${setIndex + 1}세트</span>
+            </div>
+          `;
+        }
       }
 
       const hasPlanMeta = Boolean(planMetaMarkup);
@@ -1272,6 +1326,7 @@
     setList.innerHTML =
       rows.join("");
     updateSetHelp();
+    renderWarmupGuide({ exercise, sets: currentEntry?.sets || [], entry: currentEntry });
 
     window.JYMLog
       .numericScrubber
@@ -1695,6 +1750,7 @@
     recommendation
   ) {
     if (
+      recommendation?.autoregRule ||
       !isProgressionAction(
         recommendation?.action
       )
@@ -1833,6 +1889,8 @@
     action
   ) {
     if (action === "add-rep") return {label:"반복 증가", className:"advance"};
+    if (action === "step-down") return {label:"단계 하향", className:"repeat"};
+    if (action === "reset-proposal") return {label:"리셋 제안", className:"repeat"};
     if (action === "review") return {label:"검토", className:"repeat"};
     if (action === "skip") return {label:"판정 보류", className:"manual"};
     if (action === "increase") {
@@ -2024,6 +2082,114 @@
     `;
   }
 
+  function getAutoregBadgeLabel(action, isDeload) {
+    if (isDeload) return "디로딩 동결";
+    if (action === "increase") return "증량";
+    if (action === "advance-stage") return "반복 누적";
+    if (action === "step-down") return "단계 하향";
+    if (action === "reset-proposal") return "리셋 제안";
+    if (action === "maintain") return "유지";
+    return "보류";
+  }
+
+  function renderSummaryAutoregCard(recommendations) {
+    if (!summaryAutoregCard) return;
+    const autoregApi = window.JYMLog.autoregProgression;
+    const autoregItems = (Array.isArray(recommendations) ? recommendations : [])
+      .map((rec, index) => ({ rec, index }))
+      .filter(({ rec }) => Boolean(rec?.autoregRule));
+    if (autoregItems.length === 0) {
+      summaryAutoregCard.hidden = true;
+      summaryAutoregCard.innerHTML = "";
+      return;
+    }
+
+    const deloadEval = autoregApi?.evaluateDeloadVsReset
+      ? autoregApi.evaluateDeloadVsReset(autoregItems.map((x) => x.rec))
+      : { recommendation: "none" };
+
+    const deloadBannerHtml = deloadEval.recommendation === "full_deload"
+      ? `<div class="autoreg-deload-banner" data-autoreg-deload-banner>
+          <strong>전신 디로딩 권장 (1주)</strong>
+          <p>${escapeRecommendationHtml(deloadEval.reason)}</p>
+          <p>권장 계획: 무게 유지 · 세트 50% 축소 · 자동 조절 상태 동결</p>
+          <div class="autoreg-verdict-actions">
+            <button type="button" class="primary-btn" data-autoreg-action="apply-full-deload">1주 디로딩 적용</button>
+            <button type="button" class="ghost-btn" data-autoreg-action="dismiss-deload">보류</button>
+          </div>
+        </div>`
+      : "";
+
+    const itemsHtml = autoregItems.map(({ rec, index }) => {
+      const badgeClass = rec.isDeload ? "is-deload" : `is-${rec.action}`;
+      const badgeLabel = getAutoregBadgeLabel(rec.action, rec.isDeload);
+      const isDeferred = deferredAutoregIndexes.has(index);
+      const holdBackoff = autoregBackoffHolds.get(index) ?? Boolean(rec.holdBackoff);
+      const matched = findExerciseForRecommendation(rec);
+      const alreadyApplied = Boolean(
+        rec.sessionId &&
+        matched?.exercise?.lastRecommendationSession === rec.sessionId
+      );
+      const canApplyAction = Boolean(
+        !rec.isDeload &&
+        !isDeferred &&
+        !alreadyApplied &&
+        matched?.exercise &&
+        ["increase", "advance-stage", "step-down", "reset-proposal"].includes(rec.action)
+      );
+      const holdToggleHtml = rec.supportsBackoffHold && !rec.isDeload
+        ? `<label class="autoreg-backoff-hold-toggle">
+            <input type="checkbox" data-autoreg-backoff-hold="${index}" ${holdBackoff ? "checked" : ""}>
+            <span>백오프 피로 보류 (백오프 중량 유지)</span>
+          </label>`
+        : "";
+      let actionHtml = "";
+      if (alreadyApplied) {
+        actionHtml = `<p class="autoreg-verdict-status">다음 세션 목표에 적용 완료</p>`;
+      } else if (isDeferred) {
+        actionHtml = `<p class="autoreg-verdict-status is-deferred">이번 제안은 보류했습니다.</p>`;
+      } else if (canApplyAction) {
+        const applyLabel = rec.action === "reset-proposal"
+          ? "리셋 적용"
+          : rec.action === "step-down"
+            ? "단계 전환 적용"
+            : "다음 목표 적용";
+        actionHtml = `
+          <div class="autoreg-verdict-actions">
+            <button type="button" class="primary-btn" data-autoreg-action="apply" data-autoreg-index="${index}">${applyLabel}</button>
+            <button type="button" class="ghost-btn" data-autoreg-action="defer" data-autoreg-index="${index}">보류</button>
+          </div>
+        `;
+      }
+      return `
+        <article class="autoreg-verdict-item" data-autoreg-rule="${escapeRecommendationHtml(rec.autoregRule)}" data-autoreg-verdict-action="${escapeRecommendationHtml(rec.action)}">
+          <div class="autoreg-verdict-top">
+            <span class="autoreg-verdict-name">${escapeRecommendationHtml(rec.exerciseName)}</span>
+            <span class="autoreg-verdict-badge ${badgeClass}">${escapeRecommendationHtml(badgeLabel)}</span>
+          </div>
+          <div class="autoreg-verdict-headline">${escapeRecommendationHtml(rec.text)}</div>
+          <p class="autoreg-verdict-reason">${escapeRecommendationHtml(rec.reason)}</p>
+          ${rec.incrementReason ? `<p class="autoreg-verdict-note">${escapeRecommendationHtml(rec.incrementReason)}</p>` : ""}
+          ${holdToggleHtml}
+          ${actionHtml}
+        </article>
+      `;
+    }).join("");
+
+    summaryAutoregCard.innerHTML = `
+      <div class="summary-autoreg-head">
+        <div class="summary-autoreg-head-left">
+          <span class="summary-autoreg-eyebrow">RPE/RIR 자동 조절</span>
+          <h2>다음 세션 자동 판정</h2>
+        </div>
+        <span class="summary-autoreg-count">${autoregItems.length}개 종목</span>
+      </div>
+      ${deloadBannerHtml}
+      <div class="summary-autoreg-list">${itemsHtml}</div>
+    `;
+    summaryAutoregCard.hidden = false;
+  }
+
   function renderRecommendationList(
     recommendations
   ) {
@@ -2038,6 +2204,7 @@
           ...recommendation
         })
       );
+    renderSummaryAutoregCard(latestRecommendations);
 
     selectedRecommendationIndexes =
       new Set(
@@ -3702,6 +3869,10 @@
         !weightValid ||
         !repsValid
       );
+
+    if (input.dataset.field === "weight") {
+      renderWarmupGuide();
+    }
   }
 
   function handleSetChange(event) {
@@ -4414,131 +4585,240 @@
       layerManager?.open("plate-calculator");
     }
 
-    function renderWarmupGenerator() {
+    function getWarmupUiKey(ctx) {
+      if (ctx?.currentEntry?.entryId) {
+        return `entry:${ctx.currentEntry.entryId}`;
+      }
+      if (ctx?.exercise?.id) {
+        return `ex:${ctx.exercise.id}`;
+      }
+      return `idx:${ctx?.exerciseIndex ?? 0}`;
+    }
+
+    function getWarmupUiState(ctx) {
+      const key = getWarmupUiKey(ctx);
+      if (!warmupUiByEntry.has(key)) {
+        warmupUiByEntry.set(key, { enabled: false, presetId: "standard" });
+      }
+      return warmupUiByEntry.get(key);
+    }
+
+    function getLiveReferenceWorkingWeight(ctx) {
       const gen = window.JYMLog.warmupGenerator;
-      if (!gen || !warmupGeneratorModal) return;
-
-      const ctx = getActiveWorkoutContext();
-      if (warmupExerciseHint) {
-        warmupExerciseHint.textContent = ctx.exercise?.name || "현재 종목";
-      }
-
-      if (warmupPresetGrid) {
-        warmupPresetGrid.innerHTML = Object.values(gen.WARMUP_PRESETS).map((preset) => {
-          const active = warmupGenState.presetId === preset.id;
-          return `<button type="button" class="warmup-preset-btn ${active ? "is-active" : ""}" data-warmup-preset="${preset.id}" aria-pressed="${String(active)}">${escapeRecommendationHtml(preset.shortLabel)}</button>`;
-        }).join("");
-      }
-
-      const activePreset = gen.WARMUP_PRESETS[warmupGenState.presetId] || gen.WARMUP_PRESETS.standard;
-      if (warmupPresetDesc) {
-        warmupPresetDesc.textContent = activePreset.description;
-      }
-
-      const result = gen.generateWarmupSets({
-        workingWeight: warmupGenState.workingWeight,
-        presetId: warmupGenState.presetId,
-        barWeight: warmupGenState.barWeight,
-        exercise: ctx.exercise || {}
-      });
-
-      if (warmupMetaHint) {
-        if (ctx.exercise?.incrementKind === "list") {
-          warmupMetaHint.textContent = "가용 중량 기준";
-        } else {
-          warmupMetaHint.textContent = warmupGenState.barWeight > 0
-            ? `봉 ${formatKgNumber(warmupGenState.barWeight)}kg · ${formatKgNumber(result.step)}kg 단위`
-            : `${formatKgNumber(result.step)}kg 단위`;
+      const sets = Array.isArray(ctx?.sets) ? ctx.sets : [];
+      // Live DOM input override so typing/stepping updates warmup guide immediately
+      const liveRows = setList ? [...setList.querySelectorAll(".set-row")] : [];
+      const topRow = liveRows.find((row) => row.dataset.setKind === "top");
+      const firstWorkRow = liveRows.find((row) => row.dataset.setKind !== "warmup");
+      const chosenRow = topRow || firstWorkRow;
+      if (chosenRow) {
+        const weightInput = chosenRow.querySelector('[data-field="weight"]');
+        const liveVal = Number(weightInput?.value);
+        if (Number.isFinite(liveVal) && liveVal > 0) {
+          return Math.round(liveVal * 100) / 100;
         }
       }
-
-      const existingWarmups = ctx.sets.filter((s) => s?.kind === "warmup");
-      const existingCount = existingWarmups.length;
-      const completedWarmupCount = existingWarmups.filter((s) => s?.done).length;
-      if (warmupExistingNotice) {
-        warmupExistingNotice.hidden = existingCount === 0;
-        if (existingCount > 0 && warmupExistingText) {
-          warmupExistingText.textContent = `기존 워밍업 ${existingCount}세트가 있습니다.${completedWarmupCount > 0 ? ` (완료 ${completedWarmupCount}세트 포함)` : ""} 어떻게 처리할까요?`;
-        }
+      if (gen?.resolveReferenceWorkingWeight) {
+        return gen.resolveReferenceWorkingWeight(ctx?.exercise || {}, sets);
       }
-      warmupModeReplaceBtn?.classList.toggle("is-active", warmupGenState.mode === "replace");
-      warmupModeReplaceBtn?.setAttribute("aria-pressed", String(warmupGenState.mode === "replace"));
-      warmupModePrependBtn?.classList.toggle("is-active", warmupGenState.mode === "prepend");
-      warmupModePrependBtn?.setAttribute("aria-pressed", String(warmupGenState.mode === "prepend"));
+      const fallback = Number(ctx?.exercise?.weight);
+      return Number.isFinite(fallback) && fallback > 0 ? Math.round(fallback * 100) / 100 : 0;
+    }
 
-      if (warmupCountHint) {
-        warmupCountHint.textContent = `${result.sets.length}세트`;
+    renderWarmupGuide = function renderWarmupGuideImpl(overrideCtx = null) {
+      const gen = window.JYMLog.warmupGenerator;
+      const baseCtx = getActiveWorkoutContext();
+      const ctx = overrideCtx
+        ? {
+            ...baseCtx,
+            exercise: overrideCtx.exercise || baseCtx.exercise,
+            sets: overrideCtx.sets?.length ? overrideCtx.sets : baseCtx.sets,
+            currentEntry: overrideCtx.entry ?? baseCtx.currentEntry
+          }
+        : baseCtx;
+      const ui = getWarmupUiState(ctx);
+      const enabled = Boolean(ui.enabled && ctx.exercise);
+      const presetId = ui.presetId || "standard";
+
+      if (openWarmupGenBtn) {
+        openWarmupGenBtn.classList.toggle("is-active", enabled);
+        openWarmupGenBtn.setAttribute("aria-pressed", String(enabled));
+      }
+      if (openWarmupGenFromMoreBtn) {
+        openWarmupGenFromMoreBtn.setAttribute("aria-pressed", String(enabled));
+      }
+      if (workoutMoreWarmupStatus) {
+        workoutMoreWarmupStatus.textContent = enabled ? "켜짐" : "꺼짐";
+        workoutMoreWarmupStatus.classList.toggle("is-on", enabled);
+      }
+      if (warmupPresetBar) {
+        warmupPresetBar.hidden = !enabled;
+        warmupPresetBar.querySelectorAll("[data-warmup-preset]").forEach((btn) => {
+          const active = btn.dataset.warmupPreset === presetId;
+          btn.classList.toggle("is-active", active);
+          btn.setAttribute("aria-pressed", String(active));
+        });
+      }
+      if (!warmupGuideArea) return;
+      if (!enabled || !gen) {
+        warmupGuideArea.hidden = true;
+        warmupGuideArea.innerHTML = "";
+        return;
       }
 
-      if (warmupPreviewList) {
-        if (result.sets.length === 0) {
-          warmupPreviewList.innerHTML = `<div class="warmup-preview-empty">${escapeRecommendationHtml(result.emptyReason || "생성할 워밍업 세트가 없습니다.")}</div>`;
+      const prefBar = window.JYMLog.plateCalculator?.loadPlatePreferences?.().barWeight ?? 20;
+      const workingWeight = getLiveReferenceWorkingWeight(ctx);
+      const barWeight = gen.inferDefaultBarWeight(ctx.exercise || {}, prefBar);
+
+      let guideSets = [];
+      let emptyReason = null;
+      let metaText = "";
+      let showEditBtn = false;
+
+      if (presetId === "custom") {
+        showEditBtn = true;
+        const saved = gen.getCustomWarmupSteps?.(ctx.exercise || {});
+        if (saved && saved.length > 0) {
+          guideSets = saved;
+          metaText = `워밍업 · 커스텀 (${saved.length}단계)`;
         } else {
-          warmupPreviewList.innerHTML = result.sets.map((item, idx) => `
-            <div class="warmup-preview-item">
+          emptyReason = "저장된 커스텀 워밍업이 없습니다. 편집 버튼으로 단계를 설정하세요.";
+          metaText = "워밍업 · 커스텀 (미설정)";
+        }
+      } else {
+        const result = gen.generateWarmupSets({
+          workingWeight,
+          presetId,
+          barWeight,
+          exercise: ctx.exercise || {}
+        });
+        guideSets = result.sets || [];
+        emptyReason = result.emptyReason || null;
+        const presetLabel = gen.WARMUP_PRESETS?.[presetId]?.shortLabel || "표준";
+        metaText = workingWeight > 0
+          ? `워밍업 · ${presetLabel} (기준 ${formatKgNumber(workingWeight)}kg)`
+          : `워밍업 · ${presetLabel}`;
+      }
+
+      const editBtnHtml = showEditBtn
+        ? `<button type="button" class="warmup-custom-edit-btn" data-warmup-action="edit-custom">편집</button>`
+        : "";
+      const cardsHtml = guideSets.length === 0
+        ? `<div class="warmup-preview-empty">${escapeRecommendationHtml(emptyReason || "표시할 워밍업 가이드가 없습니다.")}</div>`
+        : `<div class="warmup-preview-list">${guideSets.map((item, idx) => `
+            <div class="warmup-preview-item" data-warmup-guide-step="${idx + 1}">
               <div class="warmup-preview-left">
                 <span class="warmup-step-badge">W${idx + 1}</span>
                 <div class="warmup-preview-main">
                   <strong class="warmup-preview-weight">${formatKgNumber(item.weight)}kg × ${item.reps}회</strong>
-                  <span class="warmup-preview-sub">${escapeRecommendationHtml(item.label)}</span>
+                  <span class="warmup-preview-sub">${escapeRecommendationHtml(item.label || "커스텀")}</span>
                 </div>
               </div>
               <span class="warmup-kind-pill">워밍업</span>
             </div>
-          `).join("");
-        }
-      }
+          `).join("")}</div>`;
 
-      const effectiveMode = existingCount > 0 ? warmupGenState.mode : "prepend";
-      const remainingCount = effectiveMode === "replace"
-        ? ctx.sets.length - existingCount
-        : ctx.sets.length;
-      const exceedsLimit = remainingCount + result.sets.length > 20;
-
-      if (confirmWarmupInsertBtn) {
-        confirmWarmupInsertBtn.disabled = !ctx.canEdit || !ctx.currentEntry || result.sets.length === 0 || exceedsLimit;
-        if (!ctx.canEdit) {
-          confirmWarmupInsertBtn.textContent = "읽기 전용 종목";
-        } else if (result.sets.length === 0) {
-          confirmWarmupInsertBtn.textContent = "추가할 워밍업 없음";
-        } else if (exceedsLimit) {
-          confirmWarmupInsertBtn.textContent = "세트 한도 초과 (최대 20)";
-        } else {
-          const actionLabel = existingCount > 0 && effectiveMode === "replace" ? "교체" : "삽입";
-          confirmWarmupInsertBtn.textContent = `워밍업 ${result.sets.length}세트 ${actionLabel}`;
-        }
-      }
+      warmupGuideArea.innerHTML = `
+        <div class="warmup-guide-head">
+          <span class="warmup-guide-label">${escapeRecommendationHtml(metaText)}</span>
+          ${editBtnHtml}
+        </div>
+        ${cardsHtml}
+      `;
+      warmupGuideArea.hidden = false;
     }
 
-    function openWarmupGeneratorModal() {
-      const gen = window.JYMLog.warmupGenerator;
-      if (!gen || !warmupGeneratorModal) {
-        showToast("워밍업 생성기를 불러오지 못했습니다.");
-        return;
-      }
+    function toggleWarmupGuide() {
       const ctx = getActiveWorkoutContext();
-      if (!ctx.exercise || !ctx.currentEntry) {
+      if (!ctx.exercise) {
         showToast("진행 중인 종목이 없습니다.");
         return;
       }
-      if (!ctx.canEdit) {
-        showToast("활성 상태의 운동에만 워밍업 세트를 추가할 수 있습니다.");
+      const ui = getWarmupUiState(ctx);
+      ui.enabled = !ui.enabled;
+      renderWarmupGuide(ctx);
+    }
+
+    function buildDefaultCustomStepsForExercise(ctx) {
+      const gen = window.JYMLog.warmupGenerator;
+      if (!gen) return [{ weight: 20, reps: 10, label: "커스텀" }];
+      const prefBar = window.JYMLog.plateCalculator?.loadPlatePreferences?.().barWeight ?? 20;
+      const workingWeight = getLiveReferenceWorkingWeight(ctx);
+      const barWeight = gen.inferDefaultBarWeight(ctx.exercise || {}, prefBar);
+      const std = gen.generateWarmupSets({
+        workingWeight: workingWeight > 0 ? workingWeight : (Number(ctx.exercise?.weight) || 0),
+        presetId: "standard",
+        barWeight,
+        exercise: ctx.exercise || {}
+      });
+      if (std.sets.length > 0) {
+        return std.sets.map((s) => ({
+          weight: s.weight,
+          reps: s.reps,
+          label: s.label || "커스텀"
+        }));
+      }
+      return [{ weight: barWeight > 0 ? barWeight : 20, reps: 10, label: "커스텀" }];
+    }
+
+    function renderCustomWarmupEditor() {
+      if (!customWarmupList) return;
+      if (customWarmupExerciseHint) {
+        customWarmupExerciseHint.textContent = customWarmupDraft.exercise?.name || "현재 종목";
+      }
+      if (customWarmupDraft.steps.length === 0) {
+        customWarmupList.innerHTML = `<div class="warmup-preview-empty">아래 버튼으로 워밍업 단계를 추가해 주세요.</div>`;
         return;
       }
-      const prefBar = window.JYMLog.plateCalculator?.loadPlatePreferences?.().barWeight ?? 20;
-      const workingWeight = gen.resolveReferenceWorkingWeight(ctx.exercise, ctx.sets);
-      const inferredBar = gen.inferDefaultBarWeight(ctx.exercise, prefBar);
-      warmupGenState = {
-        presetId: warmupGenState.presetId || "standard",
-        workingWeight: workingWeight > 0 ? workingWeight : (Number(ctx.exercise.weight) || 0),
-        barWeight: inferredBar,
-        mode: "replace"
-      };
-      if (warmupWorkingWeightInput) {
-        warmupWorkingWeightInput.value = formatKgNumber(warmupGenState.workingWeight);
+      customWarmupList.innerHTML = customWarmupDraft.steps.map((step, idx) => `
+        <div class="custom-warmup-row" data-custom-step-index="${idx}">
+          <span class="warmup-step-badge">W${idx + 1}</span>
+          <label class="custom-warmup-field">
+            <input type="number" inputmode="decimal" min="0" max="1000" step="0.5" value="${formatKgNumber(step.weight)}" data-custom-warmup-field="weight" data-custom-step-index="${idx}" aria-label="W${idx + 1} 중량 kg" />
+            <span class="custom-warmup-unit">kg</span>
+          </label>
+          <label class="custom-warmup-field">
+            <input type="number" inputmode="numeric" min="1" max="100" step="1" value="${Math.max(1, Math.round(Number(step.reps) || 1))}" data-custom-warmup-field="reps" data-custom-step-index="${idx}" aria-label="W${idx + 1} 반복 횟수" />
+            <span class="custom-warmup-unit">회</span>
+          </label>
+          <button type="button" class="custom-warmup-del-btn" data-custom-warmup-remove="${idx}" aria-label="W${idx + 1} 삭제" ${customWarmupDraft.steps.length <= 1 ? "disabled" : ""}>×</button>
+        </div>
+      `).join("");
+    }
+
+    function openCustomWarmupModal() {
+      const gen = window.JYMLog.warmupGenerator;
+      if (!gen || !customWarmupModal) return;
+      const ctx = getActiveWorkoutContext();
+      if (!ctx.exercise) {
+        showToast("진행 중인 종목이 없습니다.");
+        return;
       }
-      renderWarmupGenerator();
-      layerManager?.open("warmup-generator");
+      const saved = gen.getCustomWarmupSteps?.(ctx.exercise);
+      customWarmupDraft = {
+        exercise: ctx.exercise,
+        steps: saved && saved.length > 0
+          ? saved.map((s) => ({ weight: s.weight, reps: s.reps, label: s.label || "커스텀" }))
+          : buildDefaultCustomStepsForExercise(ctx)
+      };
+      renderCustomWarmupEditor();
+      layerManager?.open("custom-warmup");
+    }
+
+    function selectWarmupPreset(presetId) {
+      const ctx = getActiveWorkoutContext();
+      if (!ctx.exercise) return;
+      const valid = ["standard", "quick", "heavy", "custom"].includes(presetId) ? presetId : "standard";
+      const ui = getWarmupUiState(ctx);
+      ui.enabled = true;
+      ui.presetId = valid;
+      renderWarmupGuide(ctx);
+      if (valid === "custom") {
+        const saved = window.JYMLog.warmupGenerator?.getCustomWarmupSteps?.(ctx.exercise);
+        if (!saved || saved.length === 0) {
+          openCustomWarmupModal();
+        }
+      }
     }
 
     if (plateCalculatorModal) {
@@ -4552,14 +4832,14 @@
       });
     }
 
-    if (warmupGeneratorModal) {
+    if (customWarmupModal) {
       layerManager?.register({
-        id: "warmup-generator",
-        element: warmupGeneratorModal,
+        id: "custom-warmup",
+        element: customWarmupModal,
         showClass: "show",
-        initialFocus: "#confirmWarmupInsertBtn",
+        initialFocus: "#saveCustomWarmupBtn",
         closeOnBackdrop: true,
-        onRequestClose: () => layerManager?.close("warmup-generator")
+        onRequestClose: () => layerManager?.close("custom-warmup")
       });
     }
 
@@ -4650,17 +4930,85 @@
     });
 
     openPlateCalcBtn?.addEventListener("click", openPlateCalculatorModal);
-    openWarmupGenBtn?.addEventListener("click", openWarmupGeneratorModal);
+    openWarmupGenBtn?.addEventListener("click", toggleWarmupGuide);
     openPlateCalcFromMoreBtn?.addEventListener("click", () => {
       closeWorkoutMore({ restoreFocus: false });
       openPlateCalculatorModal();
     });
     openWarmupGenFromMoreBtn?.addEventListener("click", () => {
       closeWorkoutMore({ restoreFocus: false });
-      openWarmupGeneratorModal();
+      toggleWarmupGuide();
     });
     closePlateCalcBtn?.addEventListener("click", () => layerManager?.close("plate-calculator"));
-    closeWarmupGenBtn?.addEventListener("click", () => layerManager?.close("warmup-generator"));
+    closeCustomWarmupBtn?.addEventListener("click", () => layerManager?.close("custom-warmup"));
+
+    warmupPresetBar?.addEventListener("click", (event) => {
+      const btn = event.target.closest("[data-warmup-preset]");
+      if (!btn) return;
+      selectWarmupPreset(btn.dataset.warmupPreset || "standard");
+    });
+
+    warmupGuideArea?.addEventListener("click", (event) => {
+      const editBtn = event.target.closest('[data-warmup-action="edit-custom"]');
+      if (!editBtn) return;
+      openCustomWarmupModal();
+    });
+
+    customWarmupList?.addEventListener("input", (event) => {
+      const input = event.target.closest("[data-custom-warmup-field]");
+      if (!input) return;
+      const idx = Number(input.dataset.customStepIndex);
+      const field = input.dataset.customWarmupField;
+      if (!Number.isInteger(idx) || !customWarmupDraft.steps[idx]) return;
+      const val = Number(input.value);
+      if (field === "weight") {
+        customWarmupDraft.steps[idx].weight = Number.isFinite(val) && val >= 0 ? Math.min(1000, Math.round(val * 100) / 100) : 0;
+      } else if (field === "reps") {
+        customWarmupDraft.steps[idx].reps = Number.isFinite(val) && val >= 1 ? Math.min(100, Math.round(val)) : 1;
+      }
+    });
+
+    customWarmupList?.addEventListener("click", (event) => {
+      const delBtn = event.target.closest("[data-custom-warmup-remove]");
+      if (!delBtn || customWarmupDraft.steps.length <= 1) return;
+      const idx = Number(delBtn.dataset.customWarmupRemove);
+      if (!Number.isInteger(idx)) return;
+      customWarmupDraft.steps.splice(idx, 1);
+      renderCustomWarmupEditor();
+    });
+
+    addCustomWarmupStepBtn?.addEventListener("click", () => {
+      if (customWarmupDraft.steps.length >= 10) {
+        showToast("커스텀 워밍업은 최대 10단계까지 설정할 수 있습니다.");
+        return;
+      }
+      const last = customWarmupDraft.steps[customWarmupDraft.steps.length - 1];
+      customWarmupDraft.steps.push({
+        weight: last ? last.weight : 20,
+        reps: last ? last.reps : 5,
+        label: "커스텀"
+      });
+      renderCustomWarmupEditor();
+    });
+
+    resetCustomWarmupBtn?.addEventListener("click", () => {
+      customWarmupDraft.steps = buildDefaultCustomStepsForExercise(getActiveWorkoutContext());
+      renderCustomWarmupEditor();
+      showToast("표준 프리셋 값을 불러왔습니다.");
+    });
+
+    saveCustomWarmupBtn?.addEventListener("click", () => {
+      const gen = window.JYMLog.warmupGenerator;
+      if (!gen || !customWarmupDraft.exercise) return;
+      const saved = gen.saveCustomWarmupSteps(customWarmupDraft.exercise, customWarmupDraft.steps);
+      const ctx = getActiveWorkoutContext();
+      const ui = getWarmupUiState(ctx);
+      ui.enabled = true;
+      ui.presetId = "custom";
+      renderWarmupGuide(ctx);
+      layerManager?.close("custom-warmup");
+      showToast(`커스텀 워밍업 ${saved.length}단계를 저장했습니다.`);
+    });
 
     plateTargetWeightInput?.addEventListener("input", () => {
       const value = Number(plateTargetWeightInput.value);
@@ -4731,73 +5079,6 @@
         showToast(`${formatKgNumber(result.achievedWeight)}kg 적용됨`);
       } catch (error) {
         showToast(error.message || "중량을 적용하지 못했습니다.");
-      }
-    });
-
-    warmupWorkingWeightInput?.addEventListener("input", () => {
-      const value = Number(warmupWorkingWeightInput.value);
-      warmupGenState.workingWeight = Number.isFinite(value) && value >= 0 ? Math.min(1000, value) : 0;
-      renderWarmupGenerator();
-    });
-
-    warmupStepDownBtn?.addEventListener("click", () => {
-      warmupGenState.workingWeight = Math.max(0, Math.round((warmupGenState.workingWeight - 2.5) * 100) / 100);
-      if (warmupWorkingWeightInput) {
-        warmupWorkingWeightInput.value = formatKgNumber(warmupGenState.workingWeight);
-      }
-      renderWarmupGenerator();
-    });
-
-    warmupStepUpBtn?.addEventListener("click", () => {
-      warmupGenState.workingWeight = Math.min(1000, Math.round((warmupGenState.workingWeight + 2.5) * 100) / 100);
-      if (warmupWorkingWeightInput) {
-        warmupWorkingWeightInput.value = formatKgNumber(warmupGenState.workingWeight);
-      }
-      renderWarmupGenerator();
-    });
-
-    warmupPresetGrid?.addEventListener("click", (event) => {
-      const btn = event.target.closest("[data-warmup-preset]");
-      if (!btn) return;
-      warmupGenState.presetId = btn.dataset.warmupPreset || "standard";
-      renderWarmupGenerator();
-    });
-
-    warmupModeReplaceBtn?.addEventListener("click", () => {
-      warmupGenState.mode = "replace";
-      renderWarmupGenerator();
-    });
-
-    warmupModePrependBtn?.addEventListener("click", () => {
-      warmupGenState.mode = "prepend";
-      renderWarmupGenerator();
-    });
-
-    confirmWarmupInsertBtn?.addEventListener("click", () => {
-      const gen = window.JYMLog.warmupGenerator;
-      if (!gen) return;
-      const ctx = getActiveWorkoutContext();
-      if (!ctx.canEdit || !ctx.currentEntry) return;
-      const generated = gen.generateWarmupSets({
-        workingWeight: warmupGenState.workingWeight,
-        presetId: warmupGenState.presetId,
-        barWeight: warmupGenState.barWeight,
-        exercise: ctx.exercise || {}
-      });
-      if (!generated.sets.length) return;
-      const existingCount = ctx.sets.filter((s) => s?.kind === "warmup").length;
-      const mode = existingCount > 0 ? warmupGenState.mode : "prepend";
-      try {
-        const result = workout.insertWarmupSets(ctx.currentEntry.entryId, generated.sets, { mode });
-        renderWorkout();
-        layerManager?.close("warmup-generator");
-        showToast(
-          result.replacedCount > 0
-            ? `워밍업 ${result.insertedCount}세트로 교체했습니다.`
-            : `워밍업 ${result.insertedCount}세트를 추가했습니다.`
-        );
-      } catch (error) {
-        showToast(error.message || "워밍업 세트를 추가하지 못했습니다.");
       }
     });
 
@@ -4925,6 +5206,117 @@
         showToast("세트를 추가했습니다.");
       } catch (error) {
         showToast(error?.message || "세트를 추가하지 못했습니다.");
+      }
+    });
+
+    addOptionalBackoffBtn?.addEventListener("click", () => {
+      syncState();
+      if (!state.started || state.completed) {
+        return showToast("진행 중인 운동이 없습니다.");
+      }
+      const entryId = addOptionalBackoffBtn.dataset.entryId || workout.getActiveEntry?.()?.entryId;
+      if (!entryId) return;
+      try {
+        const added = workout.addOptionalBackoffSet(entryId);
+        renderWorkout();
+        showToast(`선택 백오프 ${cleanDisplayNumber(added.weight)}kg × 8~10회 추가`);
+      } catch (error) {
+        showToast(error?.message || "선택 백오프 세트를 추가하지 못했습니다.");
+      }
+    });
+
+    summaryAutoregCard?.addEventListener("change", (event) => {
+      const holdInput = event.target.closest("[data-autoreg-backoff-hold]");
+      if (!holdInput) return;
+      const index = Number(holdInput.dataset.autoregBackoffHold);
+      const rec = latestRecommendations[index];
+      if (!rec || !rec.autoregRule) return;
+      autoregBackoffHolds.set(index, Boolean(holdInput.checked));
+      const matched = findExerciseForRecommendation(rec);
+      const autoregApi = window.JYMLog.autoregProgression;
+      if (autoregApi?.evaluateExercise && matched?.exercise) {
+        const recomputed = autoregApi.evaluateExercise({
+          exercise: matched.exercise,
+          exerciseIndex: matched.exerciseIndex,
+          state: workout.state,
+          currentSessionId: rec.sessionId || null,
+          currentSessionSaved: rec.currentSessionSaved,
+          options: { holdBackoff: Boolean(holdInput.checked) }
+        });
+        if (recomputed) {
+          latestRecommendations[index] = { ...recomputed };
+          renderSummaryAutoregCard(latestRecommendations);
+        }
+      }
+    });
+
+    summaryAutoregCard?.addEventListener("click", async (event) => {
+      const btn = event.target.closest("[data-autoreg-action]");
+      if (!btn) return;
+      const action = btn.dataset.autoregAction;
+      if (action === "dismiss-deload") {
+        btn.closest("[data-autoreg-deload-banner]")?.remove();
+        showToast("전신 디로딩 제안을 보류했습니다.");
+        return;
+      }
+      if (action === "apply-full-deload") {
+        const routinesApi = window.JYMLog.routines;
+        if (!routinesApi?.activeProgramId || !routinesApi?.applyFullDeloadWeek) {
+          return showToast("활성 프로그램을 먼저 선택해 주세요.");
+        }
+        try {
+          await routinesApi.applyFullDeloadWeek(routinesApi.activeProgramId, {
+            mode: "volume",
+            intensityReductionPct: 0,
+            volumeReductionSets: 2
+          });
+          showToast("1주 전신 디로딩(무게 유지·세트 축소)을 적용했습니다.");
+          btn.closest("[data-autoreg-deload-banner]")?.remove();
+          window.JYMLog.routineUI?.refresh?.();
+        } catch (error) {
+          showToast(error?.message || "디로딩을 적용하지 못했습니다.");
+        }
+        return;
+      }
+      const index = Number(btn.dataset.autoregIndex);
+      const rec = latestRecommendations[index];
+      if (!rec) return;
+      if (action === "defer") {
+        deferredAutoregIndexes.add(index);
+        renderSummaryAutoregCard(latestRecommendations);
+        showToast(`${rec.exerciseName} 판정을 보류했습니다.`);
+        return;
+      }
+      if (action === "apply") {
+        const routinesApi = window.JYMLog.routines;
+        const matched = findExerciseForRecommendation(rec);
+        if (!routinesApi?.applyActiveRoutineProgressionTransition || !matched?.exercise) {
+          return showToast("대상 루틴 종목을 찾을 수 없습니다.");
+        }
+        btn.disabled = true;
+        try {
+          await routinesApi.applyActiveRoutineProgressionTransition(matched.exerciseIndex, {
+            isAutoreg: true,
+            autoregRule: rec.autoregRule,
+            action: rec.action,
+            sessionId: rec.sessionId || `autoreg-${Date.now()}`,
+            routineExerciseId: rec.routineExerciseId,
+            currentWeight: rec.currentWeight,
+            nextWeight: rec.nextWeight,
+            currentStageIndex: rec.currentStageIndex,
+            nextStageIndex: rec.nextStageIndex,
+            nextAutoregState: rec.nextAutoregState,
+            ...(rec.setMode === "per-set" && Array.isArray(rec.nextSetPlans)
+              ? { nextSetPlans: rec.nextSetPlans }
+              : {})
+          });
+          showToast(`${rec.exerciseName} 다음 목표를 적용했습니다.`);
+          window.JYMLog.routineUI?.refresh?.();
+          renderSummaryAutoregCard(latestRecommendations);
+        } catch (error) {
+          btn.disabled = false;
+          showToast(error?.message || "다음 목표를 적용하지 못했습니다.");
+        }
       }
     });
 

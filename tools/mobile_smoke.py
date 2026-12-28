@@ -272,7 +272,7 @@ def check(browser, engine, width, height, output):
         expect(rirs.nth(2)).to_have_value("4")
         expect(rirs.nth(3)).to_have_value("")
         toggle.tap()
-        expect(page.locator("#setList")).to_contain_text("탑세트 · RIR 0")
+        expect(page.locator("#setList")).to_contain_text("탑세트 · RPE 10 (RIR 0)")
         expect(page.locator("#setList")).to_contain_text("백오프 · RIR 4+")
         toggle.tap()
         assert page.locator("#setList").evaluate("s => s.scrollWidth <= s.clientWidth + 1")
