@@ -267,6 +267,17 @@ const addExerciseBtn =
   );
 
 const exerciseSetModeInput = document.getElementById("exerciseSetModeInput");
+const exerciseAutoregRuleInput = document.getElementById("exerciseAutoregRuleInput");
+const exerciseAutoregRuleSummary = document.getElementById("exerciseAutoregRuleSummary");
+const presetPreviewModal = document.getElementById("presetPreviewModal");
+const presetPreviewTitle = document.getElementById("presetPreviewTitle");
+const presetPreviewBody = document.getElementById("presetPreviewBody");
+const presetPreviewMessage = document.getElementById("presetPreviewMessage");
+const closePresetPreviewBtn = document.getElementById("closePresetPreviewBtn");
+const cancelPresetPreviewBtn = document.getElementById("cancelPresetPreviewBtn");
+const confirmApplyPresetBtn = document.getElementById("confirmApplyPresetBtn");
+let pendingPresetId = null;
+let presetApplyBusy = false;
 const exerciseSetPlansEditor = document.getElementById("exerciseSetPlansEditor");
 const exerciseBackoffBasisInput = document.getElementById("exerciseBackoffBasisInput");
 const exerciseSetPlanList = document.getElementById("exerciseSetPlanList");
@@ -1908,6 +1919,133 @@ function readExerciseStageDrafts() {
   return stages;
 }
 
+function syncAutoregRuleSummary() {
+  if (!exerciseAutoregRuleSummary || !exerciseAutoregRuleInput) return;
+  const ruleId = exerciseAutoregRuleInput.value || "";
+  const meta = window.JYMLog.autoregProgression?.RULE_META?.[ruleId];
+  exerciseAutoregRuleSummary.textContent = meta
+    ? meta.summary
+    : "기존 v0.7.0 더블 프로그레션 규칙으로 동작합니다.";
+}
+
+function openPresetPreviewModal(presetId) {
+  const presetsApi = window.JYMLog.programPresets;
+  const preset = presetsApi?.getPresetById?.(presetId);
+  if (!preset || !presetPreviewModal || !presetPreviewBody) return;
+  pendingPresetId = preset.id;
+  if (presetPreviewTitle) {
+    presetPreviewTitle.textContent = preset.shortName || preset.name;
+  }
+  const alreadyExists = (window.JYMLog.routines?.programs || []).some((p) => p.templateId === preset.id);
+  const routineCards = preset.routines.map((r) => {
+    const dayTag = r.scheduleDay
+      ? ({ monday: "월요일", tuesday: "화요일", thursday: "목요일", friday: "금요일 (기본)" }[r.scheduleDay] || r.scheduleDay)
+      : "예비 (미배정)";
+    const items = (r.exercises || []).map((ex) => {
+      const targetText = ex.setMode === "per-set"
+        ? `탑·백오프 ${ex.sets}세트`
+        : `${ex.sets}×${ex.min === ex.max ? ex.min : `${ex.min}~${ex.max}`}`;
+      const ruleTag = ex.autoregRule ? " · 자동조절" : "";
+      return `<li><span>${escapeProgramHtml(ex.name)}</span><span>${escapeProgramHtml(targetText + ruleTag)}</span></li>`;
+    }).join("");
+    return `
+      <div class="preset-routine-card">
+        <div class="preset-routine-head">
+          <strong>${escapeProgramHtml(r.name)}</strong>
+          <span class="preset-routine-day">${escapeProgramHtml(dayTag)}</span>
+        </div>
+        <ul class="preset-routine-list">${items}</ul>
+      </div>
+    `;
+  }).join("");
+  presetPreviewBody.innerHTML = `
+    <div class="preset-preview-meta">
+      <strong>비파괴 적용 안내</strong><br>
+      기존 루틴과 운동 기록을 삭제하지 않고 <strong>${preset.routines.length}개 루틴</strong>과 주간 일정(월·화·목·금A), <strong>12주 주기화</strong>(7주 디로딩 · 11주 테이퍼 · 12주 5회 RPE 9 측정)를 추가합니다.
+    </div>
+    ${routineCards}
+  `;
+  if (presetPreviewMessage) {
+    presetPreviewMessage.textContent = alreadyExists
+      ? "이미 적용된 프리셋입니다. 중복 방지를 위해 추가 적용이 안내됩니다."
+      : "적용 후에도 모든 루틴·메모·규칙을 자유롭게 편집할 수 있습니다.";
+    presetPreviewMessage.classList.remove("is-error");
+  }
+  if (confirmApplyPresetBtn) {
+    confirmApplyPresetBtn.disabled = false;
+    confirmApplyPresetBtn.textContent = alreadyExists ? "이미 적용됨" : "원탭 적용하기";
+  }
+  if (layerManager?.open) {
+    layerManager.open("preset-preview");
+  } else {
+    presetPreviewModal.classList.add("show");
+    presetPreviewModal.setAttribute("aria-hidden", "false");
+  }
+}
+
+function closePresetPreviewModal() {
+  if (presetApplyBusy) return false;
+  pendingPresetId = null;
+  if (layerManager?.isOpen?.("preset-preview")) {
+    layerManager.close("preset-preview");
+  } else if (presetPreviewModal) {
+    presetPreviewModal.classList.remove("show");
+    presetPreviewModal.setAttribute("aria-hidden", "true");
+  }
+  return true;
+}
+
+async function handleConfirmApplyPreset() {
+  if (presetApplyBusy || !pendingPresetId) return;
+  const presetsApi = window.JYMLog.programPresets;
+  const routinesApi = window.JYMLog.routines;
+  const preset = presetsApi?.getPresetById?.(pendingPresetId);
+  if (!preset || !routinesApi?.applyProgramPreset) return;
+
+  presetApplyBusy = true;
+  if (confirmApplyPresetBtn) {
+    confirmApplyPresetBtn.disabled = true;
+    confirmApplyPresetBtn.textContent = "적용 중...";
+  }
+  if (presetPreviewMessage) {
+    presetPreviewMessage.textContent = "5개 루틴과 주간 일정·12주 프로그램을 추가하고 있습니다.";
+    presetPreviewMessage.classList.remove("is-error");
+  }
+  try {
+    const result = await routinesApi.applyProgramPreset(preset);
+    if (result?.alreadyExists) {
+      if (presetPreviewMessage) {
+        presetPreviewMessage.textContent = "이미 동일한 v3.1 프리셋이 적용되어 있어 중복 추가를 건너뛰었습니다.";
+      }
+      showToast("이미 적용된 v3.1 프리셋입니다.");
+      if (confirmApplyPresetBtn) {
+        confirmApplyPresetBtn.disabled = false;
+        confirmApplyPresetBtn.textContent = "이미 적용됨";
+      }
+      return;
+    }
+    showToast(`"${preset.shortName}" 5개 루틴 적용 완료`);
+    programPanelMessage = `"${preset.shortName}" 프리셋(${result.routines.length}개 루틴 · 월/화/목/금A)을 추가했습니다.`;
+    presetApplyBusy = false;
+    closePresetPreviewModal();
+    refresh();
+  } catch (error) {
+    console.error("[JYM Log] 프리셋 적용 실패", error);
+    const msg = error?.message || "프리셋을 적용하지 못했습니다.";
+    if (presetPreviewMessage) {
+      presetPreviewMessage.textContent = msg;
+      presetPreviewMessage.classList.add("is-error");
+    }
+    showToast(msg);
+    if (confirmApplyPresetBtn) {
+      confirmApplyPresetBtn.disabled = false;
+      confirmApplyPresetBtn.textContent = "원탭 적용하기";
+    }
+  } finally {
+    presetApplyBusy = false;
+  }
+}
+
 function openExerciseEditor(
   exerciseIndex
 ) {
@@ -1948,6 +2086,10 @@ function openExerciseEditor(
     getExerciseStrategy(exercise);
 
   recommendationMode.value = exercise.progressionPolicy?.recommendationMode || "legacy";
+  if (exerciseAutoregRuleInput) {
+    exerciseAutoregRuleInput.value = exercise.autoregRule || "";
+    syncAutoregRuleSummary();
+  }
   exerciseGoalInput.value = window.JYMLog.progressionPolicy.normalizeGoal(exercise.goal);
   exerciseTypeInput.value =
     exerciseStrategy;
@@ -2024,6 +2166,7 @@ function openExerciseEditor(
 
   syncExerciseTypeFields();
   loadSetPlansForEditor(exercise);
+  window.JYMLog.customSelect?.syncAll?.(exerciseEditorModal);
   if (exerciseCatalogDetails) {
     const suggestionEl = document.getElementById("exerciseTemplateSuggestion");
     exerciseCatalogDetails.open = Boolean(suggestionEl && !suggestionEl.classList.contains("hidden"));
@@ -2057,6 +2200,10 @@ function openExerciseCreator() {
     "";
 
   recommendationMode.value = "legacy";
+  if (exerciseAutoregRuleInput) {
+    exerciseAutoregRuleInput.value = "";
+    syncAutoregRuleSummary();
+  }
   exerciseGoalInput.value = "unspecified";
   exerciseTypeInput.value =
     "rep-range";
@@ -2110,6 +2257,7 @@ function openExerciseCreator() {
 
   syncExerciseTypeFields();
   loadSetPlansForEditor(null);
+  window.JYMLog.customSelect?.syncAll?.(exerciseEditorModal);
   if (exerciseCatalogDetails) {
     exerciseCatalogDetails.open = true;
   }
@@ -2292,6 +2440,11 @@ async function saveExerciseEditor(
 
     progressionStrategy:
       strategy,
+
+    autoregRule:
+      exerciseAutoregRuleInput
+        ? (exerciseAutoregRuleInput.value || null)
+        : undefined,
 
     requiredSuccesses:
       Number(
@@ -2708,6 +2861,28 @@ function renderProgramPanel() {
   const activeProgram = routinesApi.activeProgram || null;
   const templates = programApi.getTemplates();
   const running = workout.state.started && !workout.state.completed;
+  const presets = window.JYMLog.programPresets?.getPresets?.() || [];
+  const featuredPresetsHtml = presets.map((preset) => {
+    const applied = allPrograms.some((p) => p.templateId === preset.id);
+    return `
+      <div class="preset-featured-card" data-preset-card="${escapeProgramHtml(preset.id)}">
+        <div class="preset-featured-top">
+          <strong>${escapeProgramHtml(preset.name)}</strong>
+          <span class="preset-featured-badge ${applied ? "is-applied" : ""}">${applied ? "적용됨" : "원탭 추천"}</span>
+        </div>
+        <p class="preset-featured-desc">${escapeProgramHtml(preset.summary)}</p>
+        <button
+          type="button"
+          class="${applied ? "ghost-btn" : "primary-btn"} preset-featured-btn"
+          data-program-action="preview-preset"
+          data-preset-id="${escapeProgramHtml(preset.id)}"
+          ${programPanelBusy || running ? "disabled" : ""}
+        >
+          ${applied ? "구성 다시 보기" : "미리보기 · 원탭 적용"}
+        </button>
+      </div>
+    `;
+  }).join("");
 
   const templateCardsHtml = templates.map((tpl) => {
     const blockLabel = programApi.BLOCK_TYPES[tpl.blockType] || tpl.blockType;
@@ -2776,6 +2951,7 @@ function renderProgramPanel() {
           <strong>${progress.deloadSource === "manual" ? "수동 디로딩 활성" : "계획된 디로딩 주차"}</strong> · ${escapeProgramHtml(deloadSummary)}<br>
           증량 연속 성공·실패 판정이 자동으로 보호됩니다.
         </div>` : `<p class="program-panel-meta home-program-meta" style="margin-top:8px">디로딩 주차: ${(activeProgram.deloadWeeks || []).map((w) => `${w}주차`).join(", ") || "없음"} (${escapeProgramHtml(deloadSummary)})</p>`}
+        ${activeProgram.weekNotes?.[String(activeProgram.currentWeek)] ? `<p class="program-week-note">${escapeProgramHtml(activeProgram.weekNotes[String(activeProgram.currentWeek)])}</p>` : ""}
         <div class="program-card-actions" style="margin-top:10px">
           <button type="button" class="ghost-btn" data-program-action="toggle-deload" data-program-id="${escapeProgramHtml(activeProgram.id)}" ${programPanelBusy || running ? "disabled" : ""}>
             ${activeProgram.manualDeload ? "수동 디로딩 해제" : "디로딩 전환"}
@@ -2811,6 +2987,7 @@ function renderProgramPanel() {
     : "";
 
   programPanel.innerHTML = `
+    ${featuredPresetsHtml}
     ${activeCardHtml}
     <details class="program-panel-details" ${activeProgram ? "" : ""}>
       <summary>프로그램 · 주기화 템플릿 (${templates.length}종)</summary>
@@ -2837,7 +3014,12 @@ async function handleProgramAction(event) {
   renderHomeProgramCard();
   renderProgramPanel();
   try {
-    if (action === "create-template") {
+    if (action === "preview-preset") {
+      const presetId = button.dataset.presetId;
+      programPanelBusy = false;
+      openPresetPreviewModal(presetId);
+      return;
+    } else if (action === "create-template") {
       const templateId = button.dataset.templateId;
       const result = await routinesApi.createProgramFromTemplate(templateId);
       programPanelMessage = `"${result.program.name}" 프로그램을 생성했습니다 (${result.routines.length}개 루틴).`;
@@ -3096,6 +3278,19 @@ function initialize(options = {}) {
   }
 
   recommendationMode.addEventListener("change", syncExerciseTypeFields);
+  exerciseAutoregRuleInput?.addEventListener("change", syncAutoregRuleSummary);
+  closePresetPreviewBtn?.addEventListener("click", closePresetPreviewModal);
+  cancelPresetPreviewBtn?.addEventListener("click", closePresetPreviewModal);
+  confirmApplyPresetBtn?.addEventListener("click", () => { void handleConfirmApplyPreset(); });
+  layerManager?.register({
+    id: "preset-preview",
+    element: presetPreviewModal,
+    showClass: "show",
+    initialFocus: () => confirmApplyPresetBtn || closePresetPreviewBtn,
+    closeOnBackdrop: true,
+    canClose: () => !presetApplyBusy,
+    onRequestClose: closePresetPreviewModal
+  });
 
   exerciseSetModeInput?.addEventListener("change", () => {
     setPlanMode = exerciseSetModeInput.value === "per-set" ? "per-set" : "uniform";

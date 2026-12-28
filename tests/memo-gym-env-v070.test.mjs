@@ -408,7 +408,7 @@ test("운동 화면 상단 직전 수행 비교 포맷 및 세트 카드 중복 
   // 세트 카드 하단 요약 중복 제거: per-set(hasPlanMeta=true)일 때 유형 라벨 생략
   assert.equal(formatSetDetailSummary({ kind: "top", rir: null }, { hasPlanMeta: true }), "");
   assert.equal(formatSetDetailSummary({ kind: "backoff", rir: null }, { hasPlanMeta: true }), "");
-  assert.equal(formatSetDetailSummary({ kind: "backoff", rir: 2 }, { hasPlanMeta: true }), "RIR 2");
+  assert.equal(formatSetDetailSummary({ kind: "backoff", rir: 2 }, { hasPlanMeta: true }), "RPE 8 (RIR 2)");
   // uniform(hasPlanMeta=false)일 때는 워밍업 라벨 유지
   assert.equal(formatSetDetailSummary({ kind: "warmup", rir: null }, { hasPlanMeta: false }), "워밍업");
   assert.equal(formatSetDetailSummary({ kind: "work", rir: null }, { hasPlanMeta: false }), "");
@@ -438,6 +438,6 @@ test("정적 자산 등록·스타일 순서·버전/캐시/스키마 유지 검
   assert.match(swJs, /"\.\/css\/memo-gym-env\.css\?v=v070"/);
   assert.match(swJs, /"\.\/js\/gym-environment\.js\?v=v070"/);
 
-  assert.match(configJs, /version:\s*"v0\.7\.0"/);
-  assert.match(swJs, /const CACHE_NAME = "jym-log-v0\.7\.0";/);
+  assert.match(configJs, /version:\s*"v0\.7\.1"/);
+  assert.match(swJs, /const CACHE_NAME = "jym-log-v0\.7\.1";/);
 });

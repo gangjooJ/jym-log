@@ -36,6 +36,7 @@
   <link rel="stylesheet" href="./css/reorder-motion.css?v=v053" />
   <link rel="stylesheet" href="./css/plate-warmup.css?v=v070" />
   <link rel="stylesheet" href="./css/memo-gym-env.css?v=v070" />
+  <link rel="stylesheet" href="./css/autoreg-preset.css?v=v071" />
   <link rel="stylesheet" href="./css/modal-system.css?v=v053" />
 </head>
 
@@ -452,6 +453,7 @@
       <p id="setOptionsHelp" class="hidden">RIR은 세트를 마친 뒤 더 할 수 있었던 횟수예요. 입력은 선택 사항입니다.</p>
       <div class="sets" id="setList"></div>
       <button type="button" class="secondary-btn full" id="addSessionSetBtn" style="margin-top:8px;min-height:44px">+ 세트 추가</button>
+      <button type="button" class="optional-backoff-btn" id="addOptionalBackoffBtn" hidden>+ 선택 백오프 1×8~10 추가</button>
 
       <div
         class="timer-card hidden"
@@ -516,6 +518,13 @@
         </div>
         <div class="summary-pr-list" id="summaryPrList"></div>
       </div>
+
+      <section
+        class="card summary-autoreg-card"
+        id="summaryAutoregCard"
+        hidden
+        aria-live="polite"
+      ></section>
 
       <div
         class="recommendation"
@@ -2729,6 +2738,23 @@
                 목표 세트와 반복을 달성하면 설정한 중량만큼 증가합니다.
               </small>
             </div>
+
+            <div class="exercise-editor-field">
+              <label for="exerciseAutoregRuleInput">자동 조절 규칙 (RPE/RIR)</label>
+              <select id="exerciseAutoregRuleInput" aria-describedby="exerciseAutoregRuleSummary">
+                <option value="">기본(더블 프로그레션)</option>
+                <option value="LOGIC_STEP_DOWN">스텝다운 (4×5→4×4→3×3)</option>
+                <option value="LOGIC_TOP_BACK">탑·백오프 독립 증량</option>
+                <option value="LOGIC_OHP_STEP_DOWN">OHP 반복 누적 스텝다운</option>
+                <option value="LOGIC_DEADLIFT_RPE">데드리프트 RPE 차등</option>
+              </select>
+              <small
+                class="autoreg-rule-summary"
+                id="exerciseAutoregRuleSummary"
+              >
+                기존 v0.7.0 더블 프로그레션 규칙으로 동작합니다.
+              </small>
+            </div>
           </div>
 
           <div class="exercise-editor-field full">
@@ -3528,6 +3554,42 @@
   </div>
 </div>
 
+<div
+  class="modal"
+  id="presetPreviewModal"
+  data-layer="preset-preview"
+  data-modal-variant="sheet"
+  data-layer-backdrop
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="presetPreviewTitle"
+  aria-hidden="true"
+>
+  <div class="sheet preset-preview-sheet">
+    <div class="sheet-handle"></div>
+    <div class="home-routine-sheet-head">
+      <div>
+        <p class="eyebrow">추천 프리셋 미리보기</p>
+        <h2 id="presetPreviewTitle">주 4회 파워빌딩 v3.1</h2>
+      </div>
+      <button
+        type="button"
+        class="exercise-editor-close modal-close-btn"
+        id="closePresetPreviewBtn"
+        aria-label="프리셋 미리보기 닫기"
+      >
+        ×
+      </button>
+    </div>
+    <div class="preset-preview-body" id="presetPreviewBody"></div>
+    <p class="preset-preview-message" id="presetPreviewMessage" role="status" aria-live="polite"></p>
+    <div class="preset-preview-footer">
+      <button type="button" class="ghost-btn" id="cancelPresetPreviewBtn">닫기</button>
+      <button type="button" class="primary-btn" id="confirmApplyPresetBtn">원탭 적용하기</button>
+    </div>
+  </div>
+</div>
+
 <dialog id="exerciseGuideDialog" aria-labelledby="exerciseGuideTitle">
   <div class="guide-head">
     <strong id="exerciseGuideTitle"></strong>
@@ -3535,7 +3597,7 @@
   </div>
   <p role="status" id="exerciseGuideStatus"></p>
 </dialog>
-<script src="./js/config.js?v=v070"></script>
+<script src="./js/config.js?v=v071"></script>
 <script src="./js/layer-manager.js?v=v053"></script>
 <script src="./js/reorder-motion.js?v=v053"></script>
 <script src="./js/app-dialog.js?v=v051"></script>
@@ -3553,11 +3615,13 @@
 <script src="./js/numeric-scrubber.js?v=v040"></script>
 <script src="./js/custom-select.js?v=v053"></script>
 <script src="./js/progression-policy.js"></script>
+<script src="./js/autoreg-progression.js?v=v071"></script>
 <script src="./js/program-periodization.js?v=v050"></script>
-<script src="./js/workout.js?v=v070"></script>
+<script src="./js/program-presets.js?v=v071"></script>
+<script src="./js/workout.js?v=v071"></script>
 <script src="./js/progression-engine.js"></script>
-<script src="./js/workout-ui.js?v=v070"></script>
-<script src="./js/routine-ui.js?v=v070"></script>
+<script src="./js/workout-ui.js?v=v071"></script>
+<script src="./js/routine-ui.js?v=v071"></script>
 <script src="./js/progression-history.js"></script>
 <script src="./js/history-ui.js"></script>
 <script src="./js/analysis-charts.js"></script>
@@ -3568,7 +3632,7 @@
 <script src="./js/accessibility.js?v=v040"></script>
 <script
   type="module"
-  src="./js/routine-schedule.js?v=v053"
+  src="./js/routine-schedule.js?v=v071"
 ></script>
 
 <script

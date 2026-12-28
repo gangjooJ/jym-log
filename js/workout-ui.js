@@ -608,6 +608,16 @@
     document.getElementById(
       "addSessionSetBtn"
     );
+  const addOptionalBackoffBtn =
+    document.getElementById(
+      "addOptionalBackoffBtn"
+    );
+  const summaryAutoregCard =
+    document.getElementById(
+      "summaryAutoregCard"
+    );
+  const deferredAutoregIndexes = new Set();
+  const autoregBackoffHolds = new Map();
 
   const confirmSetDeleteModal =
     document.getElementById(
@@ -806,11 +816,19 @@
     };
   }
 
+  function formatRirRpeText(rir) {
+    if (!policy.isRir(rir)) return "";
+    if (rir >= 4) return "RIR 4+";
+    const rpe = policy.rirToRpe ? policy.rirToRpe(rir) : (10 - rir);
+    const fmt = (n) => Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10);
+    return `RPE ${fmt(rpe)} (RIR ${fmt(rir)})`;
+  }
+
   function detailText(set, options = {}) {
     const hasPlanMeta = Boolean(options?.hasPlanMeta);
     const kind = Object.hasOwn(policy.setKinds, set.kind) ? policy.setKinds[set.kind] : "미분류";
     const kindToken = hasPlanMeta || kind === "작업 세트" ? "" : kind;
-    const rir = policy.isRir(set.rir) ? "RIR " + (set.rir === 4 ? "4+" : set.rir) : "";
+    const rir = formatRirRpeText(set.rir);
     return [kindToken, rir, set.maxEffort === true ? "최대 반복 평가" : ""].filter(Boolean).join(" · ");
   }
 
@@ -818,6 +836,21 @@
     const lastAdaptive = index === totalSets-1 && exercise.progressionPolicy?.recommendationMode === "adaptive";
     const options = (labels, value) => Object.entries(labels).map(([id, label]) =>
       `<option value="${id}" ${id === String(value) ? "selected" : ""}>${label}</option>`
+    ).join("");
+    const rpeOptions = [
+      ["3", "RPE 7 (RIR 3)"],
+      ["2.5", "RPE 7.5 (RIR 2.5)"],
+      ["2", "RPE 8 (RIR 2)"],
+      ["1.5", "RPE 8.5 (RIR 1.5)"],
+      ["1", "RPE 9 (RIR 1)"],
+      ["0.5", "RPE 9.5 (RIR 0.5)"],
+      ["0", "RPE 10 (RIR 0)"],
+      ["4", "RIR 4+"],
+      ["3.5", "RPE 6.5 (RIR 3.5)"]
+    ];
+    const currentRirKey = policy.isRir(set.rir) ? String(set.rir) : "";
+    const rpeOptionsHtml = rpeOptions.map(([val, label]) =>
+      `<option value="${val}" ${val === currentRirKey ? "selected" : ""}>${label}</option>`
     ).join("");
     const title = (index + 1) + "세트 ";
     const setIdAttr = set?.setId ? `data-set-id="${escapeRecommendationHtml(set.setId)}"` : "";
@@ -838,9 +871,9 @@
           ${!Object.hasOwn(policy.setKinds, set.kind) ? '<option value="" disabled selected>미분류</option>' : ""}
           ${options(policy.setKinds, set.kind)}
         </select>
-        <select data-detail="rir" aria-label="${title}RIR">
-          <option value="">RIR 선택</option>
-          ${options(["RIR 0", "RIR 1", "RIR 2", "RIR 3", "RIR 4+"], set.rir)}
+        <select data-detail="rir" aria-label="${title}RPE/RIR">
+          <option value="">RPE/RIR 선택</option>
+          ${rpeOptionsHtml}
         </select>
         ${lastAdaptive ? `<label class="set-assessment" ${set.kind==="work"&&set.rir===0?"":"hidden"}>
           <input type="checkbox" data-detail="maxEffort" ${set.maxEffort===true?"checked":""}>
@@ -913,6 +946,9 @@
     }
     if (addSessionSetBtn) {
       addSessionSetBtn.hidden = !visible;
+    }
+    if (addOptionalBackoffBtn && !visible) {
+      addOptionalBackoffBtn.hidden = true;
     }
     if (!visible) {
       document.getElementById("setOptionsHelp")?.classList.add("hidden");
@@ -1074,8 +1110,34 @@
           : `${exercise.min}–${exercise.max}`
       }`;
 
-    if (exercise.progressionPolicy?.recommendationMode === "adaptive" && exercise.plannedReps) {
+    const autoregApi = window.JYMLog.autoregProgression;
+    const autoregTarget = exercise.autoregRule && autoregApi?.getRuleTarget
+      ? autoregApi.getRuleTarget(exercise, exercise.autoregState)
+      : null;
+    if (exercise.autoregRule === "LOGIC_OHP_STEP_DOWN" && autoregTarget) {
+      targetText.textContent = `${cleanDisplayNumber(exercise.weight)}kg · ${autoregTarget.successSetTargets.join(" / ")} · RPE ${cleanDisplayNumber(autoregTarget.targetRpe)}`;
+    } else if (exercise.progressionPolicy?.recommendationMode === "adaptive" && exercise.plannedReps) {
       targetText.textContent = cleanDisplayNumber(exercise.weight) + "kg · " + exercise.setTargets.join(" / ") + "회";
+    }
+    if (addOptionalBackoffBtn) {
+      const entrySets = currentEntry?.sets || [];
+      const hasBackoffAlready = entrySets.some((s) => s?.kind === "backoff");
+      const canOfferBackoff = Boolean(
+        usingPlan &&
+        currentEntry?.status === "active" &&
+        !hasBackoffAlready &&
+        autoregTarget &&
+        (exercise.autoregRule === "LOGIC_STEP_DOWN" || exercise.autoregRule === "LOGIC_OHP_STEP_DOWN") &&
+        autoregTarget.stageIndex === 2
+      );
+      addOptionalBackoffBtn.hidden = !canOfferBackoff;
+      if (canOfferBackoff) {
+        const boSpec = autoregApi?.buildOptionalBackoffSet?.(exercise.weight, exercise, 0.75);
+        addOptionalBackoffBtn.textContent = boSpec
+          ? `+ 선택 백오프 1×8~10 추가 (${cleanDisplayNumber(boSpec.targetWeight)}kg)`
+          : "+ 선택 백오프 1×8~10 추가";
+        addOptionalBackoffBtn.dataset.entryId = currentEntry.entryId;
+      }
     }
     const prevComparison = formatPreviousPerformanceComparison(
       exercise.previous,
@@ -1160,7 +1222,7 @@
         const repsLabel = set.minReps != null && set.maxReps != null
           ? (set.minReps === set.maxReps ? `${set.minReps}회` : `${set.minReps}–${set.maxReps}회`)
           : "";
-        const rirLabel = set.targetRir != null ? ` · RIR ${set.targetRir === 4 ? "4+" : set.targetRir}` : "";
+        const rirLabel = set.targetRir != null ? ` · ${formatRirRpeText(set.targetRir)}` : "";
         const overrideLabel = set.manualWeightOverride ? " · 수동" : "";
         planMetaMarkup = `
           <div class="set-plan-meta">
@@ -1168,6 +1230,22 @@
             <span class="set-plan-target-text">목표 ${Number(set.targetWeight ?? set.weight ?? 0)}kg × ${escapeRecommendationHtml(repsLabel)}${escapeRecommendationHtml(rirLabel + overrideLabel)}</span>
           </div>
         `;
+      } else if (
+        autoregTarget &&
+        exercise.autoregRule === "LOGIC_OHP_STEP_DOWN" &&
+        set.kind !== "warmup" &&
+        set.kind !== "backoff"
+      ) {
+        const targetRepsForSet = autoregTarget.successSetTargets?.[setIndex];
+        if (targetRepsForSet != null) {
+          const rpeLabel = autoregTarget.targetRpe != null ? ` · RPE ${cleanDisplayNumber(autoregTarget.targetRpe)}` : "";
+          planMetaMarkup = `
+            <div class="set-autoreg-target-strip">
+              <span>목표 ${cleanDisplayNumber(exercise.weight)}kg × ${targetRepsForSet}회${escapeRecommendationHtml(rpeLabel)}</span>
+              <span>${setIndex + 1}세트</span>
+            </div>
+          `;
+        }
       }
 
       const hasPlanMeta = Boolean(planMetaMarkup);
@@ -1695,6 +1773,7 @@
     recommendation
   ) {
     if (
+      recommendation?.autoregRule ||
       !isProgressionAction(
         recommendation?.action
       )
@@ -1833,6 +1912,8 @@
     action
   ) {
     if (action === "add-rep") return {label:"반복 증가", className:"advance"};
+    if (action === "step-down") return {label:"단계 하향", className:"repeat"};
+    if (action === "reset-proposal") return {label:"리셋 제안", className:"repeat"};
     if (action === "review") return {label:"검토", className:"repeat"};
     if (action === "skip") return {label:"판정 보류", className:"manual"};
     if (action === "increase") {
@@ -2024,6 +2105,114 @@
     `;
   }
 
+  function getAutoregBadgeLabel(action, isDeload) {
+    if (isDeload) return "디로딩 동결";
+    if (action === "increase") return "증량";
+    if (action === "advance-stage") return "반복 누적";
+    if (action === "step-down") return "단계 하향";
+    if (action === "reset-proposal") return "리셋 제안";
+    if (action === "maintain") return "유지";
+    return "보류";
+  }
+
+  function renderSummaryAutoregCard(recommendations) {
+    if (!summaryAutoregCard) return;
+    const autoregApi = window.JYMLog.autoregProgression;
+    const autoregItems = (Array.isArray(recommendations) ? recommendations : [])
+      .map((rec, index) => ({ rec, index }))
+      .filter(({ rec }) => Boolean(rec?.autoregRule));
+    if (autoregItems.length === 0) {
+      summaryAutoregCard.hidden = true;
+      summaryAutoregCard.innerHTML = "";
+      return;
+    }
+
+    const deloadEval = autoregApi?.evaluateDeloadVsReset
+      ? autoregApi.evaluateDeloadVsReset(autoregItems.map((x) => x.rec))
+      : { recommendation: "none" };
+
+    const deloadBannerHtml = deloadEval.recommendation === "full_deload"
+      ? `<div class="autoreg-deload-banner" data-autoreg-deload-banner>
+          <strong>전신 디로딩 권장 (1주)</strong>
+          <p>${escapeRecommendationHtml(deloadEval.reason)}</p>
+          <p>권장 계획: 무게 유지 · 세트 50% 축소 · 자동 조절 상태 동결</p>
+          <div class="autoreg-verdict-actions">
+            <button type="button" class="primary-btn" data-autoreg-action="apply-full-deload">1주 디로딩 적용</button>
+            <button type="button" class="ghost-btn" data-autoreg-action="dismiss-deload">보류</button>
+          </div>
+        </div>`
+      : "";
+
+    const itemsHtml = autoregItems.map(({ rec, index }) => {
+      const badgeClass = rec.isDeload ? "is-deload" : `is-${rec.action}`;
+      const badgeLabel = getAutoregBadgeLabel(rec.action, rec.isDeload);
+      const isDeferred = deferredAutoregIndexes.has(index);
+      const holdBackoff = autoregBackoffHolds.get(index) ?? Boolean(rec.holdBackoff);
+      const matched = findExerciseForRecommendation(rec);
+      const alreadyApplied = Boolean(
+        rec.sessionId &&
+        matched?.exercise?.lastRecommendationSession === rec.sessionId
+      );
+      const canApplyAction = Boolean(
+        !rec.isDeload &&
+        !isDeferred &&
+        !alreadyApplied &&
+        matched?.exercise &&
+        ["increase", "advance-stage", "step-down", "reset-proposal"].includes(rec.action)
+      );
+      const holdToggleHtml = rec.supportsBackoffHold && !rec.isDeload
+        ? `<label class="autoreg-backoff-hold-toggle">
+            <input type="checkbox" data-autoreg-backoff-hold="${index}" ${holdBackoff ? "checked" : ""}>
+            <span>백오프 피로 보류 (백오프 중량 유지)</span>
+          </label>`
+        : "";
+      let actionHtml = "";
+      if (alreadyApplied) {
+        actionHtml = `<p class="autoreg-verdict-status">다음 세션 목표에 적용 완료</p>`;
+      } else if (isDeferred) {
+        actionHtml = `<p class="autoreg-verdict-status is-deferred">이번 제안은 보류했습니다.</p>`;
+      } else if (canApplyAction) {
+        const applyLabel = rec.action === "reset-proposal"
+          ? "리셋 적용"
+          : rec.action === "step-down"
+            ? "단계 전환 적용"
+            : "다음 목표 적용";
+        actionHtml = `
+          <div class="autoreg-verdict-actions">
+            <button type="button" class="primary-btn" data-autoreg-action="apply" data-autoreg-index="${index}">${applyLabel}</button>
+            <button type="button" class="ghost-btn" data-autoreg-action="defer" data-autoreg-index="${index}">보류</button>
+          </div>
+        `;
+      }
+      return `
+        <article class="autoreg-verdict-item" data-autoreg-rule="${escapeRecommendationHtml(rec.autoregRule)}" data-autoreg-verdict-action="${escapeRecommendationHtml(rec.action)}">
+          <div class="autoreg-verdict-top">
+            <span class="autoreg-verdict-name">${escapeRecommendationHtml(rec.exerciseName)}</span>
+            <span class="autoreg-verdict-badge ${badgeClass}">${escapeRecommendationHtml(badgeLabel)}</span>
+          </div>
+          <div class="autoreg-verdict-headline">${escapeRecommendationHtml(rec.text)}</div>
+          <p class="autoreg-verdict-reason">${escapeRecommendationHtml(rec.reason)}</p>
+          ${rec.incrementReason ? `<p class="autoreg-verdict-note">${escapeRecommendationHtml(rec.incrementReason)}</p>` : ""}
+          ${holdToggleHtml}
+          ${actionHtml}
+        </article>
+      `;
+    }).join("");
+
+    summaryAutoregCard.innerHTML = `
+      <div class="summary-autoreg-head">
+        <div class="summary-autoreg-head-left">
+          <span class="summary-autoreg-eyebrow">RPE/RIR 자동 조절</span>
+          <h2>다음 세션 자동 판정</h2>
+        </div>
+        <span class="summary-autoreg-count">${autoregItems.length}개 종목</span>
+      </div>
+      ${deloadBannerHtml}
+      <div class="summary-autoreg-list">${itemsHtml}</div>
+    `;
+    summaryAutoregCard.hidden = false;
+  }
+
   function renderRecommendationList(
     recommendations
   ) {
@@ -2038,6 +2227,7 @@
           ...recommendation
         })
       );
+    renderSummaryAutoregCard(latestRecommendations);
 
     selectedRecommendationIndexes =
       new Set(
@@ -4925,6 +5115,117 @@
         showToast("세트를 추가했습니다.");
       } catch (error) {
         showToast(error?.message || "세트를 추가하지 못했습니다.");
+      }
+    });
+
+    addOptionalBackoffBtn?.addEventListener("click", () => {
+      syncState();
+      if (!state.started || state.completed) {
+        return showToast("진행 중인 운동이 없습니다.");
+      }
+      const entryId = addOptionalBackoffBtn.dataset.entryId || workout.getActiveEntry?.()?.entryId;
+      if (!entryId) return;
+      try {
+        const added = workout.addOptionalBackoffSet(entryId);
+        renderWorkout();
+        showToast(`선택 백오프 ${cleanDisplayNumber(added.weight)}kg × 8~10회 추가`);
+      } catch (error) {
+        showToast(error?.message || "선택 백오프 세트를 추가하지 못했습니다.");
+      }
+    });
+
+    summaryAutoregCard?.addEventListener("change", (event) => {
+      const holdInput = event.target.closest("[data-autoreg-backoff-hold]");
+      if (!holdInput) return;
+      const index = Number(holdInput.dataset.autoregBackoffHold);
+      const rec = latestRecommendations[index];
+      if (!rec || !rec.autoregRule) return;
+      autoregBackoffHolds.set(index, Boolean(holdInput.checked));
+      const matched = findExerciseForRecommendation(rec);
+      const autoregApi = window.JYMLog.autoregProgression;
+      if (autoregApi?.evaluateExercise && matched?.exercise) {
+        const recomputed = autoregApi.evaluateExercise({
+          exercise: matched.exercise,
+          exerciseIndex: matched.exerciseIndex,
+          state: workout.state,
+          currentSessionId: rec.sessionId || null,
+          currentSessionSaved: rec.currentSessionSaved,
+          options: { holdBackoff: Boolean(holdInput.checked) }
+        });
+        if (recomputed) {
+          latestRecommendations[index] = { ...recomputed };
+          renderSummaryAutoregCard(latestRecommendations);
+        }
+      }
+    });
+
+    summaryAutoregCard?.addEventListener("click", async (event) => {
+      const btn = event.target.closest("[data-autoreg-action]");
+      if (!btn) return;
+      const action = btn.dataset.autoregAction;
+      if (action === "dismiss-deload") {
+        btn.closest("[data-autoreg-deload-banner]")?.remove();
+        showToast("전신 디로딩 제안을 보류했습니다.");
+        return;
+      }
+      if (action === "apply-full-deload") {
+        const routinesApi = window.JYMLog.routines;
+        if (!routinesApi?.activeProgramId || !routinesApi?.applyFullDeloadWeek) {
+          return showToast("활성 프로그램을 먼저 선택해 주세요.");
+        }
+        try {
+          await routinesApi.applyFullDeloadWeek(routinesApi.activeProgramId, {
+            mode: "volume",
+            intensityReductionPct: 0,
+            volumeReductionSets: 2
+          });
+          showToast("1주 전신 디로딩(무게 유지·세트 축소)을 적용했습니다.");
+          btn.closest("[data-autoreg-deload-banner]")?.remove();
+          window.JYMLog.routineUI?.refresh?.();
+        } catch (error) {
+          showToast(error?.message || "디로딩을 적용하지 못했습니다.");
+        }
+        return;
+      }
+      const index = Number(btn.dataset.autoregIndex);
+      const rec = latestRecommendations[index];
+      if (!rec) return;
+      if (action === "defer") {
+        deferredAutoregIndexes.add(index);
+        renderSummaryAutoregCard(latestRecommendations);
+        showToast(`${rec.exerciseName} 판정을 보류했습니다.`);
+        return;
+      }
+      if (action === "apply") {
+        const routinesApi = window.JYMLog.routines;
+        const matched = findExerciseForRecommendation(rec);
+        if (!routinesApi?.applyActiveRoutineProgressionTransition || !matched?.exercise) {
+          return showToast("대상 루틴 종목을 찾을 수 없습니다.");
+        }
+        btn.disabled = true;
+        try {
+          await routinesApi.applyActiveRoutineProgressionTransition(matched.exerciseIndex, {
+            isAutoreg: true,
+            autoregRule: rec.autoregRule,
+            action: rec.action,
+            sessionId: rec.sessionId || `autoreg-${Date.now()}`,
+            routineExerciseId: rec.routineExerciseId,
+            currentWeight: rec.currentWeight,
+            nextWeight: rec.nextWeight,
+            currentStageIndex: rec.currentStageIndex,
+            nextStageIndex: rec.nextStageIndex,
+            nextAutoregState: rec.nextAutoregState,
+            ...(rec.setMode === "per-set" && Array.isArray(rec.nextSetPlans)
+              ? { nextSetPlans: rec.nextSetPlans }
+              : {})
+          });
+          showToast(`${rec.exerciseName} 다음 목표를 적용했습니다.`);
+          window.JYMLog.routineUI?.refresh?.();
+          renderSummaryAutoregCard(latestRecommendations);
+        } catch (error) {
+          btn.disabled = false;
+          showToast(error?.message || "다음 목표를 적용하지 못했습니다.");
+        }
       }
     });
 

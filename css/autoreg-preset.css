@@ -1,0 +1,449 @@
+/* v0.7.1: RPE/RIR Autoregulation & Powerbuilding v3.1 Preset UI */
+
+[hidden] {
+  display: none !important;
+}
+
+/* Editor autoregulation summary */
+.autoreg-rule-summary {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* Optional backoff quick button on workout screen (3x3 stage) */
+.optional-backoff-btn {
+  margin-top: 8px;
+  min-height: 44px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--primary, #2563eb);
+  background: var(--surface, var(--card));
+  color: var(--primary, #2563eb);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.optional-backoff-btn:active {
+  transform: scale(0.99);
+}
+
+/* Per-set asymmetric target indicator on uniform autoreg exercises */
+.set-autoreg-target-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Summary: Autoregulation next-session verdict card */
+.summary-autoreg-card {
+  margin: 0 0 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.summary-autoreg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.summary-autoreg-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.summary-autoreg-eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--primary, #2563eb);
+  text-transform: uppercase;
+}
+
+.summary-autoreg-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.summary-autoreg-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.summary-autoreg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.autoreg-verdict-item {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface, var(--bg));
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.autoreg-verdict-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.autoreg-verdict-name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.autoreg-verdict-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--primary, #2563eb);
+}
+
+.autoreg-verdict-badge.is-increase,
+.autoreg-verdict-badge.is-advance-stage {
+  background: rgba(16, 185, 129, 0.16);
+  color: #059669;
+}
+
+.autoreg-verdict-badge.is-step-down,
+.autoreg-verdict-badge.is-reset-proposal {
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+}
+
+.autoreg-verdict-badge.is-deload,
+.autoreg-verdict-badge.is-maintain {
+  background: rgba(100, 116, 139, 0.16);
+  color: var(--muted);
+}
+
+[data-theme="dark"] .autoreg-verdict-badge.is-increase,
+[data-theme="dark"] .autoreg-verdict-badge.is-advance-stage {
+  color: #34d399;
+}
+
+[data-theme="dark"] .autoreg-verdict-badge.is-step-down,
+[data-theme="dark"] .autoreg-verdict-badge.is-reset-proposal {
+  color: #fbbf24;
+}
+
+.autoreg-verdict-headline {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.autoreg-verdict-reason {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.autoreg-verdict-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text);
+  opacity: 0.85;
+}
+
+.autoreg-backoff-hold-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.autoreg-backoff-hold-toggle input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary, #2563eb);
+}
+
+.autoreg-verdict-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.autoreg-verdict-actions button {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.autoreg-verdict-status {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary, #2563eb);
+}
+
+.autoreg-verdict-status.is-deferred {
+  color: var(--muted);
+}
+
+.autoreg-deload-banner {
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.autoreg-deload-banner strong {
+  font-size: 14px;
+  color: #b45309;
+}
+
+[data-theme="dark"] .autoreg-deload-banner strong {
+  color: #fbbf24;
+}
+
+.autoreg-deload-banner p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+/* Featured Preset Card inside Routine/Program panel */
+.preset-featured-card {
+  margin-bottom: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preset-featured-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.preset-featured-top strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+  min-width: 0;
+}
+
+.preset-featured-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--primary, #2563eb);
+}
+
+.preset-featured-badge.is-applied {
+  background: rgba(16, 185, 129, 0.16);
+  color: #059669;
+}
+
+[data-theme="dark"] .preset-featured-badge.is-applied {
+  color: #34d399;
+}
+
+.preset-featured-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.preset-featured-btn {
+  min-height: 44px;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.program-week-note {
+  margin: 8px 0 0;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+/* Preset Preview Sheet */
+.preset-preview-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 85vh;
+}
+
+.preset-preview-body {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+
+.preset-preview-meta {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface, var(--bg));
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.preset-routine-card {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--surface, var(--bg));
+  border: 1px solid var(--border);
+}
+
+.preset-routine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.preset-routine-head strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.preset-routine-day {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--primary, #2563eb);
+  white-space: nowrap;
+}
+
+.preset-routine-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.preset-routine-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.preset-routine-list li span:first-child {
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preset-routine-list li span:last-child {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.preset-preview-footer {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.preset-preview-footer button {
+  flex: 1 1 0;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.preset-preview-message {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.preset-preview-message.is-error {
+  color: var(--danger, #dc2626);
+}

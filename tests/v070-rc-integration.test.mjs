@@ -57,15 +57,16 @@ test("v0.7.0 릴리스 메타데이터·SW 캐시·pwa_smoke·CHANGELOG·로드�
   const roadmap = read("docs/product-roadmap.md");
   const rules = read("firestore.rules");
 
-  assert.match(config, /version:\s*"v0\.7\.0"/);
-  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.7\.0";/);
-  assert.match(pwaSmoke, /await caches\.open\('jym-log-v0\.6\.0'\);/);
-  assert.match(pwaSmoke, /"jym-log-v0\.6\.0" not in keys and "jym-log-v0\.7\.0" in keys/);
-  assert.match(pwaSmoke, /config\.js\?v=v070/);
-  assert.match(pwaSmoke, /workout\.js\?v=v070/);
+  assert.match(config, /version:\s*"v0\.7\.1"/);
+  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.7\.1";/);
+  assert.match(pwaSmoke, /await caches\.open\('jym-log-v0\.7\.0'\);/);
+  assert.match(pwaSmoke, /"jym-log-v0\.7\.0" not in keys and "jym-log-v0\.7\.1" in keys/);
+  assert.match(pwaSmoke, /config\.js\?v=v071/);
+  assert.match(pwaSmoke, /workout\.js\?v=v071/);
   assert.match(changelog, /^## \[v0\.7\.0\] - 2026-12-28/m);
   assert.match(roadmap, /\*\*v0\.6\.0\*\*.*출시 완료/);
-  assert.match(roadmap, /\*\*v0\.7\.0\*\*.*출시 후보\(RC\) 완료/);
+  assert.match(roadmap, /\*\*v0\.7\.0\*\*.*출시 완료/);
+  assert.match(roadmap, /\*\*v0\.7\.1\*\*.*출시 후보\(RC\) 완료/);
   assert.match(roadmap, /## v0\.7\.0 · 헬스장 실전 편의 기능/);
 
   const schemaChecks = rules.match(/request\.resource\.data\.schemaVersion\s*==\s*\d+/g) || [];
@@ -82,10 +83,10 @@ test("정적 자산 등록·쿼리 버전(?v=v070)·ESM 중복 인스턴스 방�
   const requiredV070Assets = [
     "./css/plate-warmup.css?v=v070",
     "./css/memo-gym-env.css?v=v070",
-    "./js/config.js?v=v070",
-    "./js/workout.js?v=v070",
-    "./js/workout-ui.js?v=v070",
-    "./js/routine-ui.js?v=v070",
+    "./js/config.js?v=v071",
+    "./js/workout.js?v=v071",
+    "./js/workout-ui.js?v=v071",
+    "./js/routine-ui.js?v=v071",
     "./js/app.js?v=v070",
     "./js/plate-calculator.js?v=v070",
     "./js/warmup-generator.js?v=v070",

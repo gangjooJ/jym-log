@@ -292,6 +292,7 @@ function buildProgressionSignature(
     weight: Number(exercise.weight),
     strategy: policy.strategy,
     recommendationMode: policy.recommendationMode,
+    autoregRule: exercise.autoregRule || null,
     min: Number(exercise.min),
     enabled: policy.enabled,
     requiredSuccesses:
@@ -614,6 +615,24 @@ function validateExerciseInput(
     delete baseExercise.memo;
   }
 
+  const normalizedAutoregRule = progressionPolicy.normalizeAutoregRule
+    ? progressionPolicy.normalizeAutoregRule(
+        input.autoregRule !== undefined ? input.autoregRule : currentExercise?.autoregRule
+      )
+    : null;
+  if (normalizedAutoregRule) {
+    baseExercise.autoregRule = normalizedAutoregRule;
+  } else {
+    delete baseExercise.autoregRule;
+    delete baseExercise.autoregState;
+  }
+  const incomingTargetRir = input.targetRir !== undefined ? input.targetRir : currentExercise?.targetRir;
+  if (progressionPolicy.isRir(incomingTargetRir)) {
+    baseExercise.targetRir = incomingTargetRir;
+  } else {
+    delete baseExercise.targetRir;
+  }
+
   if (
     input.setMode === "per-set" &&
     Array.isArray(input.setPlans) &&
@@ -679,7 +698,18 @@ function validateExerciseInput(
               currentStageIndex: 0,
               successStreak: 0,
               failureStreak: 0
-            }
+            },
+      ...(normalizedAutoregRule
+        ? {
+            autoregRule: normalizedAutoregRule,
+            autoregState:
+              currentNormalized.autoregRule === normalizedAutoregRule && currentNormalized.autoregState
+                ? currentNormalized.autoregState
+                : (window.JYMLog.autoregProgression?.normalizeAutoregState
+                    ? window.JYMLog.autoregProgression.normalizeAutoregState(normalizedAutoregRule, null, baseExercise)
+                    : { stageIndex: 0, stallCount: 0, highRpeStreak: 0 })
+          }
+        : {})
     },
     exerciseIndex
   );
@@ -2227,6 +2257,78 @@ async function applyActiveRoutineProgressionTransition(
     currentExercise.setMode === "per-set" &&
     Array.isArray(currentExercise.setPlans) &&
     currentExercise.setPlans.length > 0;
+  const isAutoreg = Boolean(
+    currentExercise.autoregRule &&
+    (transitionInput.isAutoreg || transitionInput.autoregRule)
+  );
+  if (isAutoreg) {
+    if (
+      transitionInput.sessionId &&
+      currentExercise.lastRecommendationSession === transitionInput.sessionId &&
+      transitionInput.action !== "maintain"
+    ) {
+      throw new Error("이미 반영한 자동 조절 판정입니다. 현재 목표를 확인해 주세요.");
+    }
+    const nextAutoregState = window.JYMLog.autoregProgression?.normalizeAutoregState
+      ? window.JYMLog.autoregProgression.normalizeAutoregState(
+          currentExercise.autoregRule,
+          transitionInput.nextAutoregState ?? currentExercise.autoregState,
+          currentExercise
+        )
+      : (transitionInput.nextAutoregState ?? currentExercise.autoregState ?? null);
+    const nextExerciseDraft = {
+      ...currentExercise,
+      weight: Number.isFinite(Number(transitionInput.nextWeight))
+        ? Math.max(0, Math.round(Number(transitionInput.nextWeight) * 100) / 100)
+        : currentExercise.weight,
+      autoregRule: currentExercise.autoregRule,
+      autoregState: nextAutoregState,
+      lastRecommendationSession: transitionInput.sessionId || currentExercise.lastRecommendationSession || null
+    };
+    if (isPerSet && Array.isArray(transitionInput.nextSetPlans) && transitionInput.nextSetPlans.length > 0) {
+      const normalizedPlans = progressionPolicy.normalizeSetPlans(
+        transitionInput.nextSetPlans,
+        currentExercise
+      );
+      const nextRep = progressionPolicy.getRepresentativeSetPlan(normalizedPlans) || normalizedPlans[0];
+      nextExerciseDraft.setMode = "per-set";
+      nextExerciseDraft.setPlans = normalizedPlans;
+      nextExerciseDraft.sets = normalizedPlans.length;
+      if (nextRep) {
+        nextExerciseDraft.weight = nextRep.targetWeight;
+        nextExerciseDraft.min = nextRep.minReps;
+        nextExerciseDraft.max = nextRep.maxReps;
+      }
+      if (nextExerciseDraft.autoregState?.groupProgression) {
+        const topP = normalizedPlans.find((p) => p.kind === "top");
+        const backP = normalizedPlans.find((p) => p.kind === "backoff");
+        if (topP) nextExerciseDraft.autoregState.groupProgression.top.targetWeight = topP.targetWeight;
+        if (backP) nextExerciseDraft.autoregState.groupProgression.backoff.targetWeight = backP.targetWeight;
+      }
+    } else if (window.JYMLog.autoregProgression?.getRuleTarget) {
+      const ruleTarget = window.JYMLog.autoregProgression.getRuleTarget(nextExerciseDraft, nextAutoregState);
+      if (ruleTarget) {
+        nextExerciseDraft.sets = ruleTarget.setCount;
+        nextExerciseDraft.min = ruleTarget.minReps;
+        nextExerciseDraft.max = ruleTarget.maxReps;
+        nextExerciseDraft.progressionState = {
+          currentStageIndex: ruleTarget.stageIndex,
+          successStreak: 0,
+          failureStreak: nextAutoregState?.stallCount ?? 0
+        };
+      }
+    }
+    const updatedAutoregExercise = normalizeRoutineExercise(
+      targetRoutine.id,
+      nextExerciseDraft,
+      exerciseIndex
+    );
+    const nextExercises = targetRoutine.exercises.map((ex, idx) =>
+      idx === exerciseIndex ? updatedAutoregExercise : ex
+    );
+    await saveActiveRoutineExercises(nextExercises, targetRoutine);
+    return updatedAutoregExercise;
+  }
   const adaptive = policy.recommendationMode === "adaptive";
   if (
     adaptive &&
@@ -2715,6 +2817,189 @@ async function createProgramFromTemplate(templateId) {
   };
 }
 
+async function applyProgramPreset(presetSpec, options = {}) {
+  const userId = activeRoutine?.userId;
+  if (!userId) {
+    throw new Error("로그인 사용자를 확인할 수 없습니다.");
+  }
+  const programApi = getProgramApi();
+  if (!programApi) {
+    throw new Error("프로그램 모듈을 불러오지 못했습니다.");
+  }
+  const preset = presetSpec && typeof presetSpec === "object" ? presetSpec : null;
+  if (!preset || !Array.isArray(preset.routines) || preset.routines.length === 0) {
+    throw new Error("적용할 프리셋 정보를 확인할 수 없습니다.");
+  }
+  const existingProgram = programs.find((p) => p.templateId === preset.id);
+  if (existingProgram && !options.force) {
+    return {
+      alreadyExists: true,
+      program: cloneData(existingProgram),
+      routines: []
+    };
+  }
+  if (availableRoutines.length + preset.routines.length > MAX_ROUTINE_COUNT) {
+    throw new Error(
+      `루틴은 최대 ${MAX_ROUTINE_COUNT}개까지 만들 수 있습니다. 현재 ${availableRoutines.length}개이며 프리셋 적용 시 ${preset.routines.length}개가 추가됩니다.`
+    );
+  }
+
+  const programId = createProgramId();
+  const reservedNames = new Set();
+  const createdRoutines = [];
+  const programDays = [];
+  const scheduleMap = {};
+  let dayIdxCounter = 0;
+
+  for (const routineSpec of preset.routines) {
+    const routineId = createRoutineId();
+    const routineName = createUniqueRoutineName(routineSpec.name, reservedNames);
+    const isProgramDay = Boolean(routineSpec.programDayLabel);
+    const assignedDayIndex = isProgramDay ? dayIdxCounter++ : null;
+    const normalizedExercises = (routineSpec.exercises || []).map((exercise, exIdx) =>
+      normalizeRoutineExercise(
+        routineId,
+        {
+          ...cloneData(exercise),
+          id: createExerciseId(),
+          routineId,
+          order: exIdx,
+          progressionState: {
+            currentStageIndex: 0,
+            successStreak: 0,
+            failureStreak: 0
+          }
+        },
+        exIdx
+      )
+    );
+    const routineDoc = {
+      id: routineId,
+      userId,
+      schemaVersion: ROUTINE_SCHEMA_VERSION,
+      name: routineName,
+      code: routineId,
+      description: normalizeDescription(routineSpec.description),
+      isActive: true,
+      programContext: isProgramDay
+        ? {
+            programId,
+            programName: preset.name,
+            templateId: preset.id,
+            blockType: preset.blockType || "powerbuilding",
+            baseBlockType: preset.blockType || "powerbuilding",
+            weekIndex: 1,
+            totalWeeks: preset.totalWeeks || 12,
+            dayIndex: assignedDayIndex,
+            dayLabel: routineSpec.programDayLabel,
+            totalDays: preset.routines.filter((r) => Boolean(r.programDayLabel)).length,
+            isDeload: false,
+            deloadSource: null,
+            deloadConfig: null
+          }
+        : null,
+      exercises: normalizedExercises
+    };
+    await setDoc(
+      getRoutineDocument(userId, routineId),
+      {
+        ...routineDoc,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }
+    );
+    replaceRoutineInCache(routineDoc);
+    createdRoutines.push(routineDoc);
+    if (isProgramDay) {
+      programDays.push({
+        dayIndex: assignedDayIndex,
+        label: routineSpec.programDayLabel,
+        routineId,
+        routineName
+      });
+    }
+    if (routineSpec.scheduleDay) {
+      scheduleMap[routineSpec.scheduleDay] = {
+        type: "routine",
+        routineId
+      };
+    }
+  }
+
+  const program = programApi.normalizeProgram({
+    schemaVersion: ROUTINE_SCHEMA_VERSION,
+    id: programId,
+    name: preset.name,
+    templateId: preset.id,
+    blockType: preset.blockType || "powerbuilding",
+    totalWeeks: preset.totalWeeks || 12,
+    currentWeek: 1,
+    currentDayIndex: 0,
+    cycleCount: 1,
+    deloadWeeks: Array.isArray(preset.deloadWeeks) ? preset.deloadWeeks : [7],
+    manualDeload: false,
+    deloadConfig: preset.deloadConfig || { mode: "volume", intensityReductionPct: 0, volumeReductionSets: 2 },
+    weekNotes: preset.weekNotes || {},
+    days: programDays,
+    completedSlots: [],
+    createdAtMillis: Date.now(),
+    updatedAtMillis: Date.now()
+  });
+
+  programs = [...programs, program];
+  activeProgramId = program.id;
+  await saveProgramPreferences(userId);
+
+  if (Object.keys(scheduleMap).length > 0 && window.JYMLog.routineSchedule?.applyPresetSchedule) {
+    try {
+      await window.JYMLog.routineSchedule.applyPresetSchedule(scheduleMap);
+    } catch (error) {
+      console.warn("[JYM Log] 프리셋 주간 일정 자동 배정 실패", error);
+    }
+  }
+
+  if (!inWorkout() && createdRoutines[0]) {
+    activeRoutine = createdRoutines[0];
+    await savePreferredRoutineId(userId, activeRoutine.id);
+    applyActiveRoutineToWorkout(true);
+  } else {
+    emitRoutineReady();
+  }
+  emitProgramChanged();
+
+  return {
+    alreadyExists: false,
+    program: cloneData(program),
+    routines: cloneData(createdRoutines),
+    scheduleMap
+  };
+}
+
+async function applyFullDeloadWeek(programId = activeProgramId, deloadConfig = null) {
+  const userId = activeRoutine?.userId;
+  if (!userId) {
+    throw new Error("로그인 사용자를 확인할 수 없습니다.");
+  }
+  const target = programs.find((p) => p.id === programId);
+  if (!target) {
+    throw new Error("활성 프로그램을 찾을 수 없습니다.");
+  }
+  const programApi = getProgramApi();
+  const nextConfig = programApi?.normalizeDeloadConfig
+    ? programApi.normalizeDeloadConfig(deloadConfig || { mode: "volume", intensityReductionPct: 0, volumeReductionSets: 2 })
+    : { mode: "volume", intensityReductionPct: 0, volumeReductionSets: 2 };
+  const updated = {
+    ...target,
+    manualDeload: true,
+    deloadConfig: nextConfig,
+    updatedAtMillis: Date.now()
+  };
+  programs = programs.map((p) => (p.id === programId ? updated : p));
+  await saveProgramPreferences(userId);
+  emitProgramChanged();
+  return cloneData(updated);
+}
+
 async function setActiveProgram(programId) {
   const userId = activeRoutine?.userId;
   if (!userId) {
@@ -2909,6 +3194,8 @@ window.JYMLog.routines =
     moveActiveRoutineExercise,
 
     createProgramFromTemplate,
+    applyProgramPreset,
+    applyFullDeloadWeek,
     setActiveProgram,
     deleteProgram,
     toggleProgramManualDeload,
@@ -2978,6 +3265,8 @@ export {
   reorderActiveRoutineExercises,
   moveActiveRoutineExercise,
   createProgramFromTemplate,
+  applyProgramPreset,
+  applyFullDeloadWeek,
   setActiveProgram,
   deleteProgram,
   toggleProgramManualDeload,
