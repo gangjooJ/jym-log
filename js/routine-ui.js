@@ -124,6 +124,11 @@ const exerciseNameInput =
     "exerciseNameInput"
   );
 
+const exerciseMemoInput =
+  document.getElementById(
+    "exerciseMemoInput"
+  );
+
 const recommendationMode = document.getElementById("exerciseRecommendationMode");
 const exerciseGoalInput = document.getElementById("exerciseGoalInput");
 const exerciseTypeInput =
@@ -1992,6 +1997,10 @@ function openExerciseEditor(
   exerciseRestInput.value =
     exercise.rest;
 
+  if (exerciseMemoInput) {
+    exerciseMemoInput.value = exercise.memo || "";
+  }
+
   loadIncrement(exercise);
 
   window.JYMLog
@@ -2075,6 +2084,10 @@ function openExerciseCreator() {
 
   exerciseRestInput.value =
     90;
+
+  if (exerciseMemoInput) {
+    exerciseMemoInput.value = "";
+  }
 
   loadIncrement();
 
@@ -2268,6 +2281,11 @@ async function saveExerciseEditor(
 
     name:
       exerciseNameInput.value,
+
+    memo:
+      exerciseMemoInput
+        ? exerciseMemoInput.value
+        : "",
 
     type:
       typeLabels[strategy],

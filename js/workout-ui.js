@@ -283,6 +283,68 @@
       "openWarmupGenBtn"
     );
 
+  const openWorkoutMemoBtn =
+    document.getElementById(
+      "openWorkoutMemoBtn"
+    );
+
+  const workoutMemoBanner =
+    document.getElementById(
+      "workoutMemoBanner"
+    );
+
+  const workoutMemoText =
+    document.getElementById(
+      "workoutMemoText"
+    );
+
+  const editWorkoutMemoBannerBtn =
+    document.getElementById(
+      "editWorkoutMemoBannerBtn"
+    );
+
+  const openWorkoutMemoFromMoreBtn =
+    document.getElementById(
+      "openWorkoutMemoFromMoreBtn"
+    );
+
+  const exerciseMemoModal =
+    document.getElementById(
+      "exerciseMemoModal"
+    );
+
+  const exerciseMemoSubtitle =
+    document.getElementById(
+      "exerciseMemoSubtitle"
+    );
+
+  const closeExerciseMemoBtn =
+    document.getElementById(
+      "closeExerciseMemoBtn"
+    );
+
+  const workoutMemoTextarea =
+    document.getElementById(
+      "workoutMemoTextarea"
+    );
+
+  const workoutMemoCounter =
+    document.getElementById(
+      "workoutMemoCounter"
+    );
+
+  const clearWorkoutMemoBtn =
+    document.getElementById(
+      "clearWorkoutMemoBtn"
+    );
+
+  const saveWorkoutMemoBtn =
+    document.getElementById(
+      "saveWorkoutMemoBtn"
+    );
+
+  let memoEditTarget = null;
+
   const openPlateCalcFromMoreBtn =
     document.getElementById(
       "openPlateCalcFromMoreBtn"
@@ -745,6 +807,9 @@
     if (workoutQuickTools) {
       workoutQuickTools.hidden = !visible;
     }
+    if (!visible && workoutMemoBanner) {
+      workoutMemoBanner.hidden = true;
+    }
     if (workoutSetSectionTitle) {
       workoutSetSectionTitle.hidden = !visible;
     }
@@ -866,6 +931,24 @@
 
     workoutTitle.textContent =
       exercise.name;
+
+    const currentMemo = typeof policy.normalizeExerciseMemo === "function"
+      ? policy.normalizeExerciseMemo(exercise.memo)
+      : String(exercise.memo || "").trim();
+    if (workoutMemoBanner && workoutMemoText) {
+      if (currentMemo) {
+        workoutMemoBanner.hidden = false;
+        workoutMemoText.textContent = currentMemo;
+        workoutMemoText.classList.remove("is-expanded");
+        workoutMemoText.setAttribute("aria-expanded", "false");
+      } else {
+        workoutMemoBanner.hidden = true;
+        workoutMemoText.textContent = "";
+      }
+    }
+    if (openWorkoutMemoBtn) {
+      openWorkoutMemoBtn.classList.toggle("has-memo", Boolean(currentMemo));
+    }
 
     const guideButton = document.getElementById("workoutGuide");
     if (guideButton) {
@@ -1180,10 +1263,14 @@
       false
     );
 
-    try {
-      navigator.vibrate?.([120, 60, 120]);
-    } catch {
-      // 진동 미지원 환경은 무시합니다.
+    if (window.JYMLog.gymEnvironment?.notifyRestFinished) {
+      window.JYMLog.gymEnvironment.notifyRestFinished();
+    } else {
+      try {
+        navigator.vibrate?.([160, 80, 160]);
+      } catch {
+        // 진동 미지원 환경은 무시합니다.
+      }
     }
 
     showToast(
@@ -1192,6 +1279,7 @@
   }
 
   function startRest(seconds) {
+    window.JYMLog.gymEnvironment?.unlockAudioContext?.();
     setRestTimerVisible(
       true
     );
@@ -1266,6 +1354,8 @@
       ...workoutContext,
       programContext
     });
+    window.JYMLog.gymEnvironment?.unlockAudioContext?.();
+    window.JYMLog.gymEnvironment?.setWorkoutScreenActive?.(true);
     window.JYMLog.routineUI?.refresh();
 
     syncState();
@@ -3250,6 +3340,7 @@
 
       if (!state.completed) {
         workout.finishWorkout(document.getElementById("workoutStopReason")?.value);
+        window.JYMLog.gymEnvironment?.setWorkoutScreenActive?.(false);
         window.JYMLog.routineUI?.refresh();
         syncState();
       }
@@ -4372,6 +4463,97 @@
       });
     }
 
+    function updateMemoCounter() {
+      if (!workoutMemoCounter || !workoutMemoTextarea) return;
+      const maxLen = policy.MAX_EXERCISE_MEMO_LENGTH || 300;
+      const len = String(workoutMemoTextarea.value || "").length;
+      workoutMemoCounter.textContent = `${len} / ${maxLen}`;
+    }
+
+    function openExerciseMemoModal() {
+      if (!exerciseMemoModal || !workoutMemoTextarea) return;
+      const ctx = getActiveWorkoutContext();
+      if (!ctx.exercise) {
+        showToast("진행 중인 종목이 없습니다.");
+        return;
+      }
+      memoEditTarget = {
+        entryId: ctx.currentEntry?.entryId ?? ctx.exerciseIndex,
+        exerciseIndex: ctx.exerciseIndex,
+        exerciseId: ctx.currentEntry?.originExerciseId || ctx.exercise?.id || "",
+        routineId: state.routineId || ""
+      };
+      if (exerciseMemoSubtitle) {
+        exerciseMemoSubtitle.textContent = ctx.exercise.name || "종목 메모";
+      }
+      workoutMemoTextarea.value = ctx.exercise.memo || "";
+      updateMemoCounter();
+      layerManager?.open("exercise-memo");
+    }
+
+    if (exerciseMemoModal) {
+      layerManager?.register({
+        id: "exercise-memo",
+        element: exerciseMemoModal,
+        showClass: "show",
+        initialFocus: "#workoutMemoTextarea",
+        closeOnBackdrop: true,
+        onRequestClose: () => layerManager?.close("exercise-memo")
+      });
+    }
+
+    workoutMemoText?.addEventListener("click", () => {
+      const expanded = workoutMemoText.classList.toggle("is-expanded");
+      workoutMemoText.setAttribute("aria-expanded", String(expanded));
+    });
+    openWorkoutMemoBtn?.addEventListener("click", openExerciseMemoModal);
+    editWorkoutMemoBannerBtn?.addEventListener("click", openExerciseMemoModal);
+    openWorkoutMemoFromMoreBtn?.addEventListener("click", () => {
+      closeWorkoutMore({ restoreFocus: false });
+      openExerciseMemoModal();
+    });
+    closeExerciseMemoBtn?.addEventListener("click", () => layerManager?.close("exercise-memo"));
+    workoutMemoTextarea?.addEventListener("input", updateMemoCounter);
+    clearWorkoutMemoBtn?.addEventListener("click", () => {
+      if (!workoutMemoTextarea) return;
+      workoutMemoTextarea.value = "";
+      updateMemoCounter();
+      workoutMemoTextarea.focus();
+    });
+    saveWorkoutMemoBtn?.addEventListener("click", async () => {
+      if (!memoEditTarget || !workoutMemoTextarea) return;
+      const rawValue = workoutMemoTextarea.value;
+      const memo = typeof policy.normalizeExerciseMemo === "function"
+        ? policy.normalizeExerciseMemo(rawValue)
+        : String(rawValue || "").replace(/\r\n?/g, "\n").trim().slice(0, 300);
+      saveWorkoutMemoBtn.disabled = true;
+      try {
+        workout.updateSessionEntryMemo?.(memoEditTarget.entryId, memo);
+        let syncedRoutine = false;
+        if (memoEditTarget.exerciseId && typeof window.JYMLog.routines?.updateExerciseMemo === "function") {
+          try {
+            const res = await window.JYMLog.routines.updateExerciseMemo(
+              memoEditTarget.routineId,
+              memoEditTarget.exerciseId,
+              memo
+            );
+            syncedRoutine = Boolean(res?.updated);
+          } catch (error) {
+            console.warn("[JYM Log] 원본 루틴 메모 동기화 실패:", error);
+          }
+        }
+        renderWorkout();
+        layerManager?.close("exercise-memo");
+        if (!memo) {
+          showToast(syncedRoutine ? "종목 메모를 비웠습니다." : "오늘 세션의 메모를 비웠습니다.");
+        } else {
+          showToast(syncedRoutine ? "메모를 저장하고 루틴에 반영했습니다." : "오늘 세션에 메모를 저장했습니다.");
+        }
+      } finally {
+        saveWorkoutMemoBtn.disabled = false;
+      }
+    });
+
     openPlateCalcBtn?.addEventListener("click", openPlateCalculatorModal);
     openWarmupGenBtn?.addEventListener("click", openWarmupGeneratorModal);
     openPlateCalcFromMoreBtn?.addEventListener("click", () => {
@@ -4715,6 +4897,7 @@
         exercises[0]?.routineId ||
         "main";
       workout.resetWorkout({ routineId: preserveRoutineId });
+      window.JYMLog.gymEnvironment?.setWorkoutScreenActive?.(false);
       const saved = workout.saveState();
       syncState();
       renderRestTimer(0);

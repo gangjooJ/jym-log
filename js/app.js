@@ -703,6 +703,14 @@ function renderScreen(
     normalizedName
   );
 
+  window.JYMLog.gymEnvironment?.setWorkoutScreenActive?.(
+    normalizedName === "workout" && isWorkoutInProgress()
+  );
+
+  if (normalizedName === "settings") {
+    window.JYMLog.gymEnvironment?.syncSettingsUI?.();
+  }
+
   let contentLoadTask = null;
 
   if (

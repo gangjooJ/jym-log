@@ -35,6 +35,7 @@
   <link rel="stylesheet" href="./css/exercise-guide.css" />
   <link rel="stylesheet" href="./css/reorder-motion.css?v=v053" />
   <link rel="stylesheet" href="./css/plate-warmup.css?v=v070" />
+  <link rel="stylesheet" href="./css/memo-gym-env.css?v=v070" />
   <link rel="stylesheet" href="./css/modal-system.css?v=v053" />
 </head>
 
@@ -411,6 +412,14 @@
         <span id="workoutPlanStatus" class="workout-plan-status">오늘 운동 구성</span>
       </div>
 
+      <div class="workout-memo-banner" id="workoutMemoBanner" hidden>
+        <div class="workout-memo-body">
+          <span class="workout-memo-kicker">종목 메모</span>
+          <button type="button" class="workout-memo-text" id="workoutMemoText" aria-expanded="false"></button>
+        </div>
+        <button type="button" class="workout-memo-edit-btn" id="editWorkoutMemoBannerBtn" aria-label="종목 메모 수정">수정</button>
+      </div>
+
       <div class="card" id="workoutAllSkippedEmpty" hidden style="text-align:center;padding:24px 16px;margin:12px 0">
         <h2 style="margin:0 0 8px">모든 운동을 건너뛰었습니다.</h2>
         <p style="font-size:13px;color:var(--muted);margin:0 0 14px">
@@ -431,7 +440,12 @@
         </button>
         <button type="button" class="workout-quick-tool-btn" id="openWarmupGenBtn" aria-haspopup="dialog">
           <span class="workout-quick-tool-icon" aria-hidden="true">⚡</span>
-          <span>워밍업 생성</span>
+          <span>워밍업</span>
+        </button>
+        <button type="button" class="workout-quick-tool-btn" id="openWorkoutMemoBtn" aria-haspopup="dialog">
+          <span class="workout-quick-tool-icon" aria-hidden="true">✎</span>
+          <span>메모</span>
+          <span class="memo-indicator-dot" aria-hidden="true"></span>
         </button>
       </div>
 
@@ -1597,6 +1611,45 @@
         </label>
       </fieldset>
       <div class="section-title">
+        <h2>운동 환경</h2>
+        <small>이 기기에 저장</small>
+      </div>
+      <div class="card gym-env-card" id="gymEnvCard">
+        <div class="gym-env-row">
+          <div class="gym-env-copy">
+            <strong>화면 꺼짐 방지</strong>
+            <small id="gymEnvWakeLockStatus">운동 진행 화면에서 자동 활성화됩니다.</small>
+          </div>
+          <label class="gym-env-switch" aria-label="운동 중 화면 꺼짐 방지">
+            <input type="checkbox" id="gymEnvWakeLockToggle" checked />
+            <span class="gym-env-switch-track" aria-hidden="true"></span>
+          </label>
+        </div>
+        <div class="gym-env-row">
+          <div class="gym-env-copy">
+            <strong>휴식 종료 알림음</strong>
+            <small id="gymEnvSoundStatus">종료 시 짧은 비프음으로 알립니다.</small>
+          </div>
+          <div class="gym-env-controls">
+            <button type="button" class="gym-env-preview-btn" id="gymEnvPreviewSoundBtn">미리 듣기</button>
+            <label class="gym-env-switch" aria-label="휴식 종료 알림음">
+              <input type="checkbox" id="gymEnvRestSoundToggle" checked />
+              <span class="gym-env-switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+        </div>
+        <div class="gym-env-row">
+          <div class="gym-env-copy">
+            <strong>휴식 종료 진동</strong>
+            <small id="gymEnvVibrateStatus">휴식 종료 시 짧은 진동으로 알립니다.</small>
+          </div>
+          <label class="gym-env-switch" aria-label="휴식 종료 진동">
+            <input type="checkbox" id="gymEnvRestVibrateToggle" checked />
+            <span class="gym-env-switch-track" aria-hidden="true"></span>
+          </label>
+        </div>
+      </div>
+      <div class="section-title">
         <h2>데이터 관리</h2>
         <small>JSON 백업</small>
       </div>
@@ -2488,6 +2541,19 @@
             >
           </div>
 
+          <div class="exercise-editor-field full">
+            <label for="exerciseMemoInput">
+              메모 (자세 큐잉 · 머신 세팅)
+            </label>
+            <textarea
+              id="exerciseMemoInput"
+              class="exercise-memo-textarea"
+              rows="2"
+              maxlength="300"
+              placeholder="예: 시트 4번, 핀 7번, 견갑 하강 유지"
+            ></textarea>
+          </div>
+
           <div
             class="exercise-editor-grid exercise-metadata-grid"
           >
@@ -3233,6 +3299,10 @@
         <span>워밍업 세트 자동 생성</span>
         <span aria-hidden="true">›</span>
       </button>
+      <button type="button" class="ghost-btn full workout-more-item" id="openWorkoutMemoFromMoreBtn">
+        <span>종목 메모 편집</span>
+        <span aria-hidden="true">›</span>
+      </button>
       <button type="button" class="ghost-btn full workout-more-item" id="manageWorkoutRoutines">
         <span>운동 유지하고 루틴 관리</span>
         <span aria-hidden="true">›</span>
@@ -3413,6 +3483,56 @@
   </div>
 </div>
 
+<div
+  class="modal"
+  id="exerciseMemoModal"
+  data-layer="exercise-memo"
+  data-modal-variant="sheet"
+  data-layer-backdrop
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="exerciseMemoTitle"
+  aria-hidden="true"
+>
+  <div class="sheet exercise-memo-sheet">
+    <div class="sheet-handle"></div>
+    <div class="home-routine-sheet-head">
+      <div>
+        <p class="eyebrow" id="exerciseMemoSubtitle">종목 메모</p>
+        <h2 id="exerciseMemoTitle">자세 큐잉 · 세팅 메모</h2>
+      </div>
+      <button
+        type="button"
+        class="exercise-editor-close modal-close-btn"
+        id="closeExerciseMemoBtn"
+        aria-label="종목 메모 닫기"
+      >
+        ×
+      </button>
+    </div>
+
+    <div class="tool-sheet-section">
+      <textarea
+        id="workoutMemoTextarea"
+        class="exercise-memo-textarea"
+        rows="3"
+        maxlength="300"
+        placeholder="예: 시트 4번, 그립 어깨너비보다 1뼘 넓게, 하단 1초 멈춤"
+        aria-label="종목 메모 입력"
+      ></textarea>
+      <div class="exercise-memo-meta">
+        <span>저장 시 오늘 세션과 원본 루틴에 함께 반영됩니다.</span>
+        <span class="exercise-memo-counter" id="workoutMemoCounter">0 / 300</span>
+      </div>
+    </div>
+
+    <div class="exercise-memo-footer">
+      <button type="button" class="ghost-btn" id="clearWorkoutMemoBtn">비우기</button>
+      <button type="button" class="primary-btn" id="saveWorkoutMemoBtn">메모 저장</button>
+    </div>
+  </div>
+</div>
+
 <dialog id="exerciseGuideDialog" aria-labelledby="exerciseGuideTitle">
   <div class="guide-head">
     <strong id="exerciseGuideTitle"></strong>
@@ -3479,6 +3599,11 @@
 <script
   type="module"
   src="./js/warmup-generator.js"
+></script>
+
+<script
+  type="module"
+  src="./js/gym-environment.js"
 ></script>
 
 <script
