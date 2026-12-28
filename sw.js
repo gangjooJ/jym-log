@@ -1,4 +1,4 @@
-const CACHE_NAME = "jym-log-v0.6.0";
+const CACHE_NAME = "jym-log-v0.7.0";
 
 const APP_SHELL = [
   "./",
@@ -27,7 +27,7 @@ const APP_SHELL = [
   "./css/memo-gym-env.css?v=v070",
   "./css/modal-system.css?v=v053",
 
-  "./js/config.js?v=v060",
+  "./js/config.js?v=v070",
   "./js/layer-manager.js?v=v053",
   "./js/reorder-motion.js?v=v053",
   "./js/app-dialog.js?v=v051",
@@ -47,9 +47,9 @@ const APP_SHELL = [
   "./js/history.js",
   "./js/analysis.js?v=v060",
   "./js/analytics-engine.js",
-  "./js/plate-calculator.js",
-  "./js/warmup-generator.js",
-  "./js/gym-environment.js",
+  "./js/plate-calculator.js?v=v070",
+  "./js/warmup-generator.js?v=v070",
+  "./js/gym-environment.js?v=v070",
   "./js/auth.js?v=v060",
   "./js/home-insights.js?v=v060",
   "./js/backup.js?v=v040",
@@ -64,17 +64,17 @@ const APP_SHELL = [
   "./js/custom-select.js?v=v053",
   "./js/progression-policy.js",
   "./js/program-periodization.js?v=v050",
-  "./js/workout.js?v=v053",
+  "./js/workout.js?v=v070",
   "./js/progression-engine.js",
   "./js/progression-comparison.js",
   "./js/performance.js",
   "./js/progression-replay.js",
   "./js/progression-preview.js",
-  "./js/workout-ui.js?v=v060",
-  "./js/routine-ui.js?v=v053",
+  "./js/workout-ui.js?v=v070",
+  "./js/routine-ui.js?v=v070",
   "./js/routine-schedule.js?v=v053",
   "./js/routine-override.js",
-  "./js/app.js?v=v060",
+  "./js/app.js?v=v070",
   "./js/pwa-update.js?v=v040",
   "./js/accessibility.js?v=v040",
 

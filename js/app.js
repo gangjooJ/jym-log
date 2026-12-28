@@ -1782,6 +1782,11 @@ window.addEventListener(
         animate: false,
         force: true
       });
+    } else if (
+      currentScreen === "workout" &&
+      isWorkoutInProgress()
+    ) {
+      window.JYMLog.gymEnvironment?.setWorkoutScreenActive?.(true);
     }
   }
 );

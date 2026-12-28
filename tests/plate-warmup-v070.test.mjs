@@ -429,10 +429,10 @@ test("정적 자산 등록 및 버전/캐시 유지 점검", () => {
   assert.match(indexHtml, /data-modal-variant="sheet"[\s\S]*warmup-gen-sheet/);
 
   assert.match(swJs, /"\.\/css\/plate-warmup\.css\?v=v070"/);
-  assert.match(swJs, /"\.\/js\/plate-calculator\.js"/);
-  assert.match(swJs, /"\.\/js\/warmup-generator\.js"/);
+  assert.match(swJs, /"\.\/js\/plate-calculator\.js\?v=v070"/);
+  assert.match(swJs, /"\.\/js\/warmup-generator\.js\?v=v070"/);
 
   // 이번 묶음에서 유지해야 하는 버전 및 캐시명
-  assert.match(configJs, /version:\s*"v0\.6\.0"/);
-  assert.match(swJs, /const CACHE_NAME = "jym-log-v0\.6\.0";/);
+  assert.match(configJs, /version:\s*"v0\.7\.0"/);
+  assert.match(swJs, /const CACHE_NAME = "jym-log-v0\.7\.0";/);
 });
