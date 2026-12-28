@@ -1496,6 +1496,77 @@ window.JYMLog.workout = (() => {
     return newSet;
   }
 
+  function insertWarmupSets(entryId, warmupSets, options = {}) {
+    assertEditableWorkout();
+    const entries = state.sessionPlan.entries;
+    const entry = entries.find((item) => item.entryId === entryId);
+    if (!entry) {
+      throw new Error("워밍업 세트를 추가할 운동을 찾을 수 없습니다.");
+    }
+    if (entry.status !== "active") {
+      throw new Error("활성 상태의 운동에만 워밍업 세트를 추가할 수 있습니다.");
+    }
+    if (!Array.isArray(warmupSets) || warmupSets.length === 0) {
+      throw new Error("추가할 워밍업 세트가 없습니다.");
+    }
+    if (!Array.isArray(entry.sets)) {
+      entry.sets = [];
+    }
+    const mode = options.mode === "prepend" ? "prepend" : "replace";
+    const existingWarmups = entry.sets.filter((item) => item?.kind === "warmup");
+    const remainingSets = mode === "replace"
+      ? entry.sets.filter((item) => item?.kind !== "warmup")
+      : [...entry.sets];
+    if (remainingSets.length + warmupSets.length > 20) {
+      throw new Error("세트는 운동당 최대 20개까지 추가할 수 있습니다.");
+    }
+    const isPerSet = entry.exercise?.setMode === "per-set";
+    const createdSets = warmupSets.map((item, idx) => {
+      const weight = Math.max(0, Math.min(1000, Math.round((Number(item?.weight) || 0) * 100) / 100));
+      const reps = Math.max(1, Math.min(100, Math.floor(Number(item?.reps) || 1)));
+      const set = {
+        setId: createPlanId("set"),
+        order: idx,
+        weight,
+        reps,
+        kind: "warmup",
+        rir: null,
+        done: false,
+        target: {
+          weight,
+          minReps: reps,
+          maxReps: reps,
+          rir: null
+        },
+        progression: null
+      };
+      if (isPerSet) {
+        set.planSetId = null;
+        set.targetWeight = weight;
+        set.minReps = reps;
+        set.maxReps = reps;
+        set.targetRir = null;
+        set.progressionRole = "excluded";
+        set.link = null;
+        set.manualWeightOverride = false;
+      }
+      return set;
+    });
+    entry.sets = [...createdSets, ...remainingSets];
+    if (entry.exercise) {
+      entry.exercise.sets = entry.sets.length;
+    }
+    state.sessionPlan.modified = true;
+    syncLegacyStateFromSessionPlan();
+    saveState();
+    return {
+      insertedCount: createdSets.length,
+      replacedCount: mode === "replace" ? existingWarmups.length : 0,
+      totalSets: entry.sets.length,
+      sets: cloneData(createdSets)
+    };
+  }
+
   function removeSessionSet(entryId, setId, options = {}) {
     assertEditableWorkout();
     const entries = state.sessionPlan.entries;
@@ -2640,6 +2711,7 @@ window.JYMLog.workout = (() => {
     removeSessionEntry,
     replaceSessionEntry,
     addSessionSet,
+    insertWarmupSets,
     removeSessionSet,
     moveSessionSet,
     reorderSessionSet,

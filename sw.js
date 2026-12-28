@@ -23,6 +23,7 @@ const APP_SHELL = [
   "./css/numeric-scrubber.css?v=v040",
   "./css/program-periodization.css?v=v050",
   "./css/reorder-motion.css?v=v053",
+  "./css/plate-warmup.css?v=v070",
   "./css/modal-system.css?v=v053",
 
   "./js/config.js?v=v060",
@@ -45,6 +46,8 @@ const APP_SHELL = [
   "./js/history.js",
   "./js/analysis.js?v=v060",
   "./js/analytics-engine.js",
+  "./js/plate-calculator.js",
+  "./js/warmup-generator.js",
   "./js/auth.js?v=v060",
   "./js/home-insights.js?v=v060",
   "./js/backup.js?v=v040",
