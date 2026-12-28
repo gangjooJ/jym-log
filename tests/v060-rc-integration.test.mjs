@@ -367,21 +367,24 @@ test("v0.6.0 release metadata, SW cache, pwa_smoke, CHANGELOG, roadmap, and sche
   const roadmap = read("docs/product-roadmap.md");
   const rules = read("firestore.rules");
 
-  assert.match(config, /version:\s*"v0\.6\.0"/);
-  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.6\.0";/);
+  assert.match(config, /version:\s*"v0\.7\.0"/);
+  assert.match(sw, /const CACHE_NAME = "jym-log-v0\.7\.0";/);
   assert.match(pwaSmoke, /jym-log-v0\.5\.3/);
   assert.match(pwaSmoke, /jym-log-v0\.6\.0/);
-  assert.match(pwaSmoke, /config\.js\?v=v060/);
+  assert.match(pwaSmoke, /jym-log-v0\.7\.0/);
+  assert.match(pwaSmoke, /config\.js\?v=v070/);
   assert.match(changelog, /^## \[v0\.6\.0\]/m);
-  assert.match(roadmap, /\*\*v0\.6\.0\*\*.*출시 후보\(RC\) 완료/);
+  assert.match(changelog, /^## \[v0\.7\.0\]/m);
+  assert.match(roadmap, /\*\*v0\.6\.0\*\*.*출시 완료/);
+  assert.match(roadmap, /\*\*v0\.7\.0\*\*.*출시 후보\(RC\) 완료/);
 
   for (const asset of [
     "./css/home-insights.css?v=v060",
     "./css/exercise-analysis.css?v=v060",
-    "./js/config.js?v=v060",
-    "./js/workout-ui.js?v=v060",
+    "./js/config.js?v=v070",
+    "./js/workout-ui.js?v=v070",
     "./js/analysis-ui.js?v=v060",
-    "./js/app.js?v=v060",
+    "./js/app.js?v=v070",
     "./js/auth.js?v=v060",
     "./js/home-insights.js?v=v060",
     "./js/restore.js?v=v060",

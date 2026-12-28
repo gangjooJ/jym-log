@@ -436,8 +436,8 @@ test("정적 자산 등록·스타일 순서·버전/캐시/스키마 유지 검
   assert.equal(lastStylesheet, "./css/modal-system.css?v=v053");
 
   assert.match(swJs, /"\.\/css\/memo-gym-env\.css\?v=v070"/);
-  assert.match(swJs, /"\.\/js\/gym-environment\.js"/);
+  assert.match(swJs, /"\.\/js\/gym-environment\.js\?v=v070"/);
 
-  assert.match(configJs, /version:\s*"v0\.6\.0"/);
-  assert.match(swJs, /const CACHE_NAME = "jym-log-v0\.6\.0";/);
+  assert.match(configJs, /version:\s*"v0\.7\.0"/);
+  assert.match(swJs, /const CACHE_NAME = "jym-log-v0\.7\.0";/);
 });
